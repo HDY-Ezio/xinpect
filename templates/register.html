@@ -23,16 +23,16 @@
             <form method="POST" action="{{ url_for('register') }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
-                    <label class="form-label">邮箱地址</label>
-                    <input type="email" name="email" class="form-input {% if error_email %}error{% endif %}" placeholder="your@email.com" value="{{ email or '' }}" required>
+                    <label class="form-label" for="reg-email">邮箱地址</label>
+                    <input id="reg-email" type="email" name="email" class="form-input {% if error_email %}error{% endif %}" placeholder="your@email.com" value="{{ email or '' }}" required>
                     {% if error_email %}
                     <div class="form-error">{{ error_email }}</div>
                     {% endif %}
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">密码</label>
-                    <input type="password" name="password" class="form-input {% if error_password %}error{% endif %}" placeholder="至少 6 位字符" required>
+                    <label class="form-label" for="reg-password">密码</label>
+                    <input id="reg-password" type="password" name="password" class="form-input {% if error_password %}error{% endif %}" placeholder="至少 6 位字符" required>
                     <div class="form-hint">密码至少 6 位，建议包含字母和数字</div>
                     {% if error_password %}
                     <div class="form-error">{{ error_password }}</div>
@@ -40,16 +40,16 @@
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">确认密码</label>
-                    <input type="password" name="confirm_password" class="form-input {% if error_confirm %}error{% endif %}" placeholder="再次输入密码" required>
+                    <label class="form-label" for="reg-confirm">确认密码</label>
+                    <input id="reg-confirm" type="password" name="confirm_password" class="form-input {% if error_confirm %}error{% endif %}" placeholder="再次输入密码" required>
                     {% if error_confirm %}
                     <div class="form-error">{{ error_confirm }}</div>
                     {% endif %}
                 </div>
 
                 <div class="form-group" id="ref-code-group" style="display:none;">
-                    <label class="form-label">推荐码 <span style="color:var(--text-muted);font-weight:400;font-size:12px;">（选填）</span></label>
-                    <input type="text" name="ref_code" class="form-input" placeholder="如好友推荐，请输入6位推荐码" maxlength="10" style="text-transform:uppercase;letter-spacing:2px;font-family:monospace;">
+                    <label class="form-label" for="reg-ref">推荐码 <span style="color:var(--text-muted);font-weight:400;font-size:12px;">（选填）</span></label>
+                    <input id="reg-ref" type="text" name="ref_code" class="form-input" placeholder="如好友推荐，请输入6位推荐码" maxlength="10" style="text-transform:uppercase;letter-spacing:2px;font-family:monospace;">
                     <div class="form-hint">好友推荐码为空时可不填，直接注册即可</div>
                 </div>
 

@@ -18,19 +18,19 @@
 
             <form method="POST" action="{{ url_for('login') }}">
                 <div class="form-group">
-                    <label class="form-label">邮箱地址</label>
-                    <input type="email" name="email" class="form-input {% if error_email %}error{% endif %}" placeholder="your@email.com" value="{{ email or '' }}" required>
+                    <label class="form-label" for="login-email">邮箱地址</label>
+                    <input id="login-email" type="email" name="email" class="form-input {% if error_email %}error{% endif %}" placeholder="your@email.com" value="{{ email or '' }}" required>
                     {% if error_email %}
                     <div class="form-error">{{ error_email }}</div>
                     {% endif %}
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">
+                    <label class="form-label" for="login-password">
                         密码
                         <a href="{{ url_for('forgot_password') }}" style="float:right;font-size:13px;color:var(--text-muted);font-weight:400;">忘记密码？</a>
                     </label>
-                    <input type="password" name="password" class="form-input {% if error_password %}error{% endif %}" placeholder="请输入密码" required>
+                    <input id="login-password" type="password" name="password" class="form-input {% if error_password %}error{% endif %}" placeholder="请输入密码" required>
                     {% if error_password %}
                     <div class="form-error">{{ error_password }}</div>
                     {% endif %}
