@@ -702,9 +702,12 @@ fi
 # 国内必须走 npmmirror：直连 CDN 实测 10 分钟下一半就卡死。
 E2E_RC=0
 E2E_PY=/opt/xinpect-e2e/venv/bin/python
-# 独立解释器跑的守卫：不归 pytest 收集（要 venv 的 playwright），但每轮必须跑。
-# 这个变量是 test_qa_mount_completeness.py 的唯一事实来源，加文件就往这里加一行。
+# 独立解释器跑的守卫：不归 pytest 收集，但每轮必须跑。
+# 浏览器守卫要 venv 里的 playwright；业务链要系统环境里的 Flask 和扫描配置。
+# 两个清单都是 test_qa_mount_completeness.py 的事实来源，加文件就加进对应清单。
 STANDALONE_GUARDS="tests/test_try_page_e2e.py tests/test_invoice_page_e2e.py tests/test_orders_page_e2e.py tests/test_e2e_proc_leak.py tests/test_public_usability.py"
+SYSTEM_GUARDS="tests/test_business_journey.py"
+SYSTEM_PY=/usr/bin/python3
 if [ ! -x "$E2E_PY" ]; then
     echo "[$(date '+%F %T')] ❌ 前端实点守卫环境缺失（$E2E_PY），这一层没跑，不能算绿" | tee -a "$REPORTS/extended_tests.log"
     E2E_RC=1
@@ -730,6 +733,27 @@ else
         echo "[$(date '+%F %T')] 独立守卫造坏自检 $_g 结束 rc=$_src"
     done
 fi
+
+# 系统环境守卫不能放进上面的 venv：那个环境只有浏览器依赖，没有 Flask。
+# 它也不能依赖浏览器环境是否存在，所以独立循环、独立判退出码。
+for _g in $SYSTEM_GUARDS; do
+    if [ ! -f "$APP/$_g" ]; then
+        echo "[$(date '+%F %T')] ❌ 系统守卫缺失: $_g" | tee -a "$REPORTS/extended_tests.log"
+        E2E_RC=1
+        continue
+    fi
+    echo "[$(date '+%F %T')] 系统守卫 $_g 开始"
+    env PYTHONDONTWRITEBYTECODE=1 "$SYSTEM_PY" "$APP/$_g" 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _rc=${PIPESTATUS[0]}
+    [ "$_rc" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] 系统守卫 $_g 结束 rc=$_rc"
+
+    echo "[$(date '+%F %T')] 系统守卫造坏自检 $_g 开始"
+    env PYTHONDONTWRITEBYTECODE=1 "$SYSTEM_PY" "$APP/$_g" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _src=${PIPESTATUS[0]}
+    [ "$_src" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] 系统守卫造坏自检 $_g 结束 rc=$_src"
+done
 
 echo "=========================================================="
 

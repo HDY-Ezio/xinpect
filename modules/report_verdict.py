@@ -208,12 +208,14 @@ def _sort_key(item):
             str(issue.get("file") or ""), int(issue.get("line") or 0))
 
 
-def build(issues, gaps=None):
+def build(issues, gaps=None, locked_count=0):
     """把一堆 issue 分成三层，并给出第一屏要用的全部数字。
 
     gaps：这次没查全的地方（人话短句列表），由调用方从引擎台账得出。
           报告页和 Markdown 导出都传同一份，保证「页面说没查全、导出说查得很好」
           这种事不会再发生。0 个问题 + 有缺口时，第一句不许说「没有问题」。
+    locked_count：已查出、但因当前版本未解锁而不展示详情的问题数。
+          它不等于没有问题，也不能混进可见问题里泄漏付费详情。
 
     返回 dict：
         tiers       {must: [...], should: [...], excluded: [...]}  每项 {issue, verdict}
@@ -246,7 +248,9 @@ def build(issues, gaps=None):
         "tiers": tiers,
         "counts": counts,
         "by_kind": by_kind,
-        "conclusion": _apply_gaps(_conclusion(tiers, counts, by_kind), counts, gaps),
+        "conclusion": _apply_locked(
+            _apply_gaps(_conclusion(tiers, counts, by_kind), counts, gaps),
+            counts, locked_count, gaps=gaps),
         "top": _top_fixes(tiers[TIER_MUST], limit=5),
         "score_basis": "按必须修的问题数量与严重度扣分；复核未采纳的不计入",
     }
@@ -276,6 +280,35 @@ def _apply_gaps(conclusion, counts, gaps):
         "detail": detail + "。",
         "tone": "warn",
     }
+
+
+def _apply_locked(conclusion, counts, locked_count, gaps=None):
+    """把「查到了但没权限看」写进结论，绝不冒充扫描干净。"""
+    try:
+        locked = max(0, int(locked_count or 0))
+    except (TypeError, ValueError):
+        locked = 0
+    if not locked:
+        return conclusion
+
+    out = dict(conclusion)
+    visible = sum(counts.get(t, 0) for t in (TIER_MUST, TIER_SHOULD, TIER_EXCLUDED))
+    if not visible:
+        out['headline'] = '发现 %d 条待解锁问题' % locked
+        first = '免费版只展示规范层结果；升级后可查看这 %d 条问题的位置与修复建议。' % locked
+        # 没有检测缺口时，丢掉零可见问题那句默认解释；否则它会和
+        # 「发现待解锁问题」拼成「有待解锁问题，另：没有发现可处理的问题」。
+        # 有缺口则保留：没查全和未解锁是两件事，不能互相盖住。
+        prior = (out.get('detail') or '') if gaps else ''
+        out['detail'] = first + (('另：' + prior) if prior else '')
+        out['tone'] = 'warn'
+        return out
+
+    note = '另有 %d 条待解锁问题，升级后查看位置与修复建议。' % locked
+    out['detail'] = ((out.get('detail') or '') + '；' + note) if out.get('detail') else note
+    if out.get('tone') == 'good':
+        out['tone'] = 'warn'
+    return out
 
 
 def _top_fixes(must_items, limit=5):

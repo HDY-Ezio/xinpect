@@ -51,13 +51,13 @@ def parse_lists(script_text):
 
 
 def parse_standalone(script_text):
-    """独立解释器跑的守卫：脚本里显式写 `STANDALONE_GUARDS="tests/a.py ..."`。
+    """独立运行的守卫：浏览器清单和网站系统环境清单都算正式挂载。
 
-    这类文件不能进 pytest 清单（它们要 venv 里的 playwright / 独立浏览器），
-    但同样必须每轮真跑。原来「挂载」只有一种定义（pytest 清单），
+    浏览器守卫要 venv 里的 playwright，业务链守卫要系统环境里的 Flask；
+    它们不能进 pytest 清单，但同样必须每轮真跑。原来「挂载」只有一种定义，
     于是给试扫页新写的真浏览器守卫一落盘就被判红——判红是对的（它在提醒
     「有个测试没进体检」），错的是它认不出「我用另一种方式挂了」。
-    这里补上第二种挂载方式，文字写死在这里、执行写死在 6o 段，两处同名。
+    这里补上独立挂载方式；清单名和执行段必须一致，写进注释不算挂载。
 
     只认非注释行：把文件名写进注释不算挂上，那是最省事的一种假绿。
     """
@@ -66,7 +66,7 @@ def parse_standalone(script_text):
         s = ln.strip()
         if not s or s.startswith("#"):
             continue
-        m = re.match(r"""^STANDALONE_GUARDS=["']?(.+?)["']?\s*$""", s)
+        m = re.match(r"""^(?:STANDALONE_GUARDS|SYSTEM_GUARDS)=["']?(.+?)["']?\s*$""", s)
         if m:
             names.update(re.findall(r"test_[a-z_0-9]+\.py", m.group(1)))
     return names
@@ -138,6 +138,8 @@ def test_guard_can_fail():
     # 第二种挂载方式：显式清单必须被认出来，否则新增守卫永远判红
     got = parse_standalone('STANDALONE_GUARDS="tests/test_a.py tests/test_b.py"')
     assert got == {"test_a.py", "test_b.py"}, got
+    got = parse_standalone('SYSTEM_GUARDS="tests/test_system.py"')
+    assert got == {"test_system.py"}, got
     # 只写在注释里不算挂上 —— 这是最容易糊弄过去的一种假绿
     assert parse_standalone('# STANDALONE_GUARDS="tests/test_x.py"') == set()
     # 认出来之后，它必须真的能免掉漏挂

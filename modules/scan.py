@@ -1334,6 +1334,7 @@ def report_page(scan_id):
 
     dimensions = _build_dimensions(all_issues, vip, _ledger, _unsupported_n, _trimmed_n)
     visible_issues = _format_visible_issues(all_issues, vip)
+    paywalled_count = max(0, len(all_issues) - len(visible_issues))
     _issue_tier_assignment(visible_issues)
     
     # 误报反馈闭环：过滤用户已标记的误报
@@ -1359,7 +1360,8 @@ def report_page(scan_id):
     # AI 写了分析说「无需修复」，报告照单全收，还把其中两条排进「推荐优先修复」。
     # gaps 一起传进去：0 条问题 + 有引擎没跑成时，第一句不许说「没有问题」。
     _gaps = _detection_gaps(_ledger, _unsupported_n, _trimmed_n, scan['file_count'])
-    _verdict = report_verdict.build(visible_issues, gaps=_gaps)
+    _verdict = report_verdict.build(
+        visible_issues, gaps=_gaps, locked_count=paywalled_count)
     _must_items = _verdict['tiers'][TIER_MUST]
     _should_items = _verdict['tiers'][TIER_SHOULD]
     _excluded_items = _verdict['tiers'][TIER_EXCLUDED]
@@ -1635,8 +1637,12 @@ def _build_md_header(scan, all_issues, vip):
     # 结论与报告页同源：同一个 build，同一份缺口清单。
     # 改之前这里走 _build_conclusion（按 severity 五档计数），页面走三层分层，
     # 同一份报告「页面说必须修 2 个、导出的 MD 说 4 个高危建议优先修复」。
+    _md_visible = all_issues if vip else [
+        i for i in all_issues if str(i.get('brain_id')) in FREE_BRAIN_ID_SET
+    ]
     _md_verdict = report_verdict.build(
-        all_issues, gaps=_detection_gaps(_led_md, _uns_md, _trim_md))
+        _md_visible, gaps=_detection_gaps(_led_md, _uns_md, _trim_md),
+        locked_count=max(0, len(all_issues) - len(_md_visible)))
     _conc = _md_verdict['conclusion']
     md_lines.append(f'**结论：** {_conc["headline"]}')
     md_lines.append('')
@@ -1653,9 +1659,7 @@ def _build_md_header(scan, all_issues, vip):
             md_lines.append(f'| {tier["name"]} | {tier["subtitle"]} | {ts["score"]} | {ts["grade"]} | {ts["issue_count"]} |')
     md_lines.append('')
 
-    visible_issues = all_issues if vip else [
-        i for i in all_issues if str(i.get('brain_id')) in FREE_BRAIN_ID_SET
-    ]
+    visible_issues = _md_visible
     md_lines.append(f'**问题总数：** {len(visible_issues)}')
     if not vip:
         md_lines.append(f'> ⚡ 免费版仅展示规范层结果，[升级专业版](https://xinpect.xingwangzhineng.com) 解锁全部 7 大规则引擎 + AI 语义 + PoC 验证')

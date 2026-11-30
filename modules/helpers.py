@@ -73,19 +73,26 @@ def is_vip_user():
 # --- Announcements ---
 
 def get_unread_announcements(user_id):
-    """获取用户未读的活跃公告列表（Markdown内容自动转HTML）"""
+    """获取一条与用户相关的未读公告（Markdown 自动转 HTML）。
+
+    新用户不继承注册前的历史公告；老用户一次只看最新一条，完整历史去版本页。
+    否则四条长篇更新公告会把充值、扫描等正事全部挤到几屏之后。
+    """
     if not user_id:
         return []
     db = get_db()
     rows = db.execute('''
         SELECT a.* FROM announcements a
+        JOIN users u ON u.id = ?
         WHERE a.is_active = 1
+          AND a.created_at >= u.created_at
           AND a.id NOT IN (
               SELECT announcement_id FROM user_announcement_read
               WHERE user_id = ?
           )
         ORDER BY a.created_at DESC
-    ''', (user_id,)).fetchall()
+        LIMIT 1
+    ''', (user_id, user_id)).fetchall()
     result = []
     for r in rows:
         d = dict(r)

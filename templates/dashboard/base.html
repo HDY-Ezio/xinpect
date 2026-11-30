@@ -183,7 +183,8 @@
                 </div>
                 <div class="ann-content" style="flex:1;">
                     <div class="ann-title" style="font-weight:600;margin-bottom:2px;">{{ ann.title }}</div>
-                    <div class="ann-desc" style="opacity:.9;">{{ ann.content | safe }}</div>
+                    <div class="ann-desc" style="opacity:.9;max-height:120px;overflow:auto;">{{ ann.content | safe }}</div>
+                    <a href="{{ url_for('dashboard_page', page='versions') }}" style="display:inline-block;margin-top:6px;font-weight:600;">查看完整公告 →</a>
                 </div>
                 <button onclick="closeAnnouncement({{ ann.id }}, this)" class="ann-close"
                         style="flex-shrink:0;background:transparent;border:none;cursor:pointer;font-size:18px;opacity:.7;padding:0 4px;line-height:1;"
@@ -437,10 +438,7 @@ function closeAnnouncement(id, btn) {
         var code = document.getElementById('modal-referral-code').textContent;
         if (!code || code === '--') return;
         var link = window.location.origin + '/register?ref=' + code;
-        var pitch = '推荐你用煋鉴代码质检，我自己项目一直在用。\n' +
-                    '10大检测引擎+AI深度分析，扫一遍能找出安全漏洞、性能问题、架构隐患，比人工review快多了。\n' +
-                    '通过我的链接注册你还能得50积分：' + link + '\n' +
-                    '注册后充值我也有奖励，双赢～';
+{% include 'dashboard/_referral_pitch_js.html' %}
         if (navigator.clipboard) {
             navigator.clipboard.writeText(pitch).then(function() { showToast('推荐语已复制，快去分享吧'); });
         } else {

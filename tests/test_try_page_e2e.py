@@ -52,19 +52,6 @@ if os.path.isdir(_PW_BROWSERS) and not os.environ.get('PLAYWRIGHT_BROWSERS_PATH'
 # 一段什么都不像的输入。用户 11-21 连试 8 次就卡在这种东西上（"1"、"a = 1"）。
 NOT_CODE = '1'
 
-# 一段真会被判高危的 Python：只用来看「正常链路还能不能出报告」。
-VULN_CODE = (
-    'import sqlite3\n'
-    'from flask import request\n'
-    '\n'
-    'def login():\n'
-    "    user = request.args.get('user')\n"
-    "    conn = sqlite3.connect('db.sqlite')\n"
-    '    conn.execute("SELECT * FROM users WHERE name=\'" + user + "\'")\n'
-    '    return "ok"\n'
-)
-
-
 def _log(msg):
     print(msg, flush=True)
 
@@ -164,19 +151,26 @@ def _case_not_scannable(page, base, expected_error, timeout=60000):
 
 
 def _case_vuln_code(page, base):
-    """场景 B：真代码必须照常出报告 —— 修 A 不能把正常链路改坏。"""
+    """场景 B：真点示例按钮，确认填入、统计和真实扫描结果都正常。"""
     problems = []
-    page.fill('#code-input', VULN_CODE)
+    page.click('button:has-text("手上没代码？用这段示例试试")')
+    sample = page.input_value('#code-input').strip()
+    if len(sample) < 20:
+        return ['点击示例按钮后输入框仍为空或过短：%r' % sample[:120]]
+    stats = page.inner_text('#code-stats').strip()
+    if not re.search(r'[1-9]\d* 行', stats):
+        return ['示例填入后行数统计没有更新：%r' % stats]
     page.click('#scan-btn')
     try:
         page.wait_for_selector('#result-content', state='visible', timeout=120000)
     except Exception as exc:
-        return ['正常代码没出报告（%s）' % str(exc).splitlines()[0]]
+        return ['示例代码没出报告（%s）' % str(exc).splitlines()[0]]
     text = page.inner_text('#result-content')
     if len(text.strip()) < 20:
         problems.append('结果区是空的：%r' % text[:120])
     if '网络错误' in text:
         problems.append('结果区显示网络错误')
+    _log('      示例统计：%s' % stats)
     _log('      结果区前 240 字：%s' % text.strip().replace('\n', ' / ')[:240])
     return problems
 
