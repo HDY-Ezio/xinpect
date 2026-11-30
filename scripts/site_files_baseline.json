@@ -9,7 +9,7 @@
     "content/blog/2026-11-03-ai-code-pre-launch-checklist.md": "9f9e9ca69a47ae3448833c8181059a67",
     "content/blog/2026-11-03-how-to-verify-code-quality-without-coding.md": "08ed40b66447b730b7b028f325083732",
     "content/blog/2026-11-03-missing-authorization-ai-generated-code.md": "4ddb757aee667b1235ad5349567ce929",
-    "content/blog/2026-11-04-false-positive-rate-2740-projects.md": "605e15b971f741f31744979e21dbccb9",
+    "content/blog/2026-11-04-false-positive-rate-2740-projects.md": "4e12b319f60f5e5078b278b52e4ccb3f",
     "content/blog/2026-11-08-code-review-vs-authorization.md": "5cf1e5b398fbc6c937fb8e3b398bc461",
     "content/blog/2026-11-09-cwe-top25-2025-authorization-surge.md": "dfd0b5d13b437e8c36194422ca059250",
     "content/blog/2026-11-11-sonarqube-what-it-catches-and-misses.md": "5ffa555e511f3adf17c5ad390912309e",
@@ -396,7 +396,7 @@
     "static/img/blog/fig2-bad-code-32E.png": "e24e50b365cce263f8d917df7b3c7e09",
     "static/js/main.js": "b40b43652a478a900b143b8cc6d944f8",
     "static/js/scan-fx.js": "75411dc6815fbc11bc52e8291afd4dfe",
-    "static/llms.txt": "a9e062a4a2328129064de623bdf8e5a6",
+    "static/llms.txt": "c52ecb95b2028883fbd56529d7f86112",
     "static/og-default.png": "9ede0743fc7477448c3f15b1aa6554a1",
     "static/pages/about.html": "172deb684107dd539d33debb4fb0d431",
     "static/pages/product.html": "15c5664316beba1d37c017f2d0c10775",
@@ -555,7 +555,7 @@
     "tests/verify_visitor_scope.py": "93a14f06666e976e8a710a9f38730435",
     "tests/verify_visitor_scope_selftest.py": "bdca822ed73161d12622531ed5a56ca3"
   },
-  "generated_at": "2026-11-30T13:32:32+08:00",
+  "generated_at": "2026-11-30T13:42:34+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -572,9 +572,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "0cd774d41101ceb7d3e7fdb4fc14a662935134a0dd0935529f11026e5a9c30b5",
+  "integrity": "bcbe414fc97b14f472dae5a9724417d7245c8a89f11e6f2c65a400e5bdaa4f54",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "公开页体验检查单与首轮整改；同步线上博文"
+  "task": "恢复误报率现行口径"
 }
