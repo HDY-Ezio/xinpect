@@ -1,5 +1,5 @@
 {
-  "count": 555,
+  "count": 556,
   "files": {
     "app.py": "64d46dadc029c31e8e6497c2537f1015",
     "codeact/scripts/monitor_user15.py": "a799821d86174779fa0d641a9aec54f6",
@@ -21,6 +21,7 @@
     "content/blog/2026-11-25-tiny-project-security-review-scope.md": "54449cffd9602a2ce6882a8d28c6ed38",
     "content/blog/2026-11-27-dengbao2-supply-chain-evidence.md": "77aa24e4f9f1108801a58a4632aaf528",
     "content/blog/2026-11-30-sensitive-data-three-exits.md": "4c5aca05bd05a836c7eada5dc10fd0be",
+    "content/blog/2026-12-03-regex-ast-authorization-gap.md": "c44510556283775430a62224fabc57ec",
     "design.md": "dc0cc187c74573f5ec5215563fdb6c85",
     "docker-deploy/Dockerfile": "cfc49122f08c437dcae093deb6ad0e39",
     "docker-deploy/deploy.sh": "340bc0499a8602bd3098bba8aa3afcef",
@@ -396,7 +397,7 @@
     "static/img/blog/fig2-bad-code-32E.png": "e24e50b365cce263f8d917df7b3c7e09",
     "static/js/main.js": "b40b43652a478a900b143b8cc6d944f8",
     "static/js/scan-fx.js": "75411dc6815fbc11bc52e8291afd4dfe",
-    "static/llms.txt": "c52ecb95b2028883fbd56529d7f86112",
+    "static/llms.txt": "d7248942a6c3d3486c26290f79e993ec",
     "static/og-default.png": "9ede0743fc7477448c3f15b1aa6554a1",
     "static/pages/about.html": "172deb684107dd539d33debb4fb0d431",
     "static/pages/product.html": "15c5664316beba1d37c017f2d0c10775",
@@ -557,7 +558,7 @@
     "tests/verify_visitor_scope.py": "93a14f06666e976e8a710a9f38730435",
     "tests/verify_visitor_scope_selftest.py": "bdca822ed73161d12622531ed5a56ca3"
   },
-  "generated_at": "2026-11-30T16:30:31+08:00",
+  "generated_at": "2026-12-03T14:17:23+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -574,9 +575,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "d97b9c9fbe596503f78c4014d82557c8baef2ad4b1bce6de471511549d5ae930",
+  "integrity": "0c54bce897d318ab194ef5170a712afb19165dd5fbd42a7a481d690be085433a",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "业务链自测：报告、公告、充值、真实示例与双环境巡检挂载"
+  "task": "统一新文章为 LF 换行并复核交付内容"
 }
