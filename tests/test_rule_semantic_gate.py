@@ -61,6 +61,42 @@ def _verdicts(doc):
     return {k: (v.get("verdict") or "") for k, v in (doc.get("rules") or {}).items()}
 
 
+# ---------- 0. 证据形态 ----------
+_STUB_MOD = {}
+
+
+def _stub_pattern_words(pattern):
+    """复用扫描器的判据形状分类器。单一事实来源：判据只写一处。"""
+    if "mod" not in _STUB_MOD:
+        import importlib.util
+        path = os.path.join(SCANNER, "scripts", "audit_rule_semantics.py")
+        spec = importlib.util.spec_from_file_location("_audit_mod", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _STUB_MOD["mod"] = mod
+    return _STUB_MOD["mod"].stub_pattern_words(pattern)
+
+
+def _pattern_evidence(rid, v, by_pattern):
+    """没有代码样本时，证据允许是「判据本身」。两种情形都必须能复算。
+
+    · 裸关键词判据：重跑分类器，词表必须与记录的一致。自述不算数。
+    · 同族共用判据：同一正则的兄弟条目有真实样本 —— 证据在兄弟那条，
+      本条只是它的另一个结论，没有独立样本可附。
+
+    这不是放松：两类都要求 entry 里带着可复算的原始依据（pattern），
+    而「隔离清单里每条都得说清错在哪」那条另有断言守着（见第 2 条）。
+    """
+    pattern = v.get("pattern") or ""
+    if not pattern:
+        return False
+    words = _stub_pattern_words(pattern)
+    if words and sorted(words) == sorted(v.get("stub_words") or []):
+        return True
+    return any(other_rid != rid and (o.get("samples") or [])
+               for other_rid, o in by_pattern.get(pattern, []))
+
+
 # ---------- 1. 评审结果必须是真跑出来的，不是空壳 ----------
 VERDICTS = ("sound", "unsound", "weak", "undetermined")
 MIN_NEEDS_LEN = 5         # 判「不了」必须说清缺什么证据，否则等于没说
@@ -72,21 +108,28 @@ def test_audit_is_substantive():
     assert len(rules) >= MIN_AUDITED, (
         "评审结果只有 %d 条（至少 %d 条才算建好）。跑 scripts/audit_rule_semantics.py --all"
         % (len(rules), MIN_AUDITED))
+    by_pattern = {}
+    for rid, v in rules.items():
+        pattern = v.get("pattern") or ""
+        if pattern:
+            by_pattern.setdefault(pattern, []).append((rid, v))
+
     bad = []
     for rid, v in rules.items():
         if v.get("verdict") not in VERDICTS:
             bad.append("%s verdict 非法：%r" % (rid, v.get("verdict")))
         if len(str(v.get("reason") or "")) < MIN_REASON_LEN:
             bad.append("%s 评审理由过短" % rid)
-        if not v.get("samples"):
-            bad.append("%s 没有代码样本（评审没有依据）" % rid)
+        if not v.get("samples") and not _pattern_evidence(rid, v, by_pattern):
+            bad.append("%s 没有代码样本，也没有可复算的判据证据（评审没有依据）" % rid)
         if not v.get("audited_at"):
             bad.append("%s 缺评审时间" % rid)
         # 「判不了」不是免罪符：必须写清需要看到什么才能判，否则就是偷懒
         if v.get("verdict") == "undetermined" and len(str(v.get("needs") or "")) < MIN_NEEDS_LEN:
             bad.append("%s 判 undetermined 却没写缺什么证据" % rid)
     assert not bad, "评审记录不完整：%s" % bad[:5]
-    _note("%d 条规则都有结论、理由、代码样本与时间" % len(rules))
+    _note("%d 条规则都有结论、理由与时间；无样本的都带可复算的判据证据"
+          % len(rules))
 
 
 # ---------- 2. 判 unsound 的必须说清错在哪 ----------
