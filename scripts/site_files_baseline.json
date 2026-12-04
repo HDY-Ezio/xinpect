@@ -526,7 +526,7 @@
     "tests/test_report_export.py": "559c5e738c488803098cec6b170a91a9",
     "tests/test_retention.py": "c73499971f54942ac7b86b80059ff1b2",
     "tests/test_retired_rules_gate.py": "d58f2d3701825e39186273025661013a",
-    "tests/test_rule_semantic_gate.py": "c276f0100693bfb244b31914663abf38",
+    "tests/test_rule_semantic_gate.py": "6eaae6b051b13f8cf85f296cad87aaa5",
     "tests/test_safe_write_contract.py": "9cbae83e6d6a9bbad7abd4b5fe49fd6b",
     "tests/test_scan_cache_retention.py": "939e9d299c42c46a7f33caa2b5441492",
     "tests/test_scan_chunk_yield.py": "2ab1d9821e8f595a14d60381ae8b6484",
@@ -538,7 +538,7 @@
     "tests/test_severity_semantics.py": "0e6b9645c30113029c0aff478e09875a",
     "tests/test_style_not_scored.py": "ce9d93b32ad3860ede24e776c57494d1",
     "tests/test_template_attr_blocks.py": "fc227ce080af1f5bcf5e9d4ad7698a99",
-    "tests/test_try_page_e2e.py": "3996d6d2211915ad8c90d3c8e2e9fd4e",
+    "tests/test_try_page_e2e.py": "1c320ea4fd715287c01dd861b900e375",
     "tests/test_try_quota.py": "9467f4f694864804ae837d5e7e7d5335",
     "tests/test_upgrade_url_is_reachable.py": "823edd656d6c09446ae7281393b33907",
     "tests/test_uptime_watchdog.py": "8533341c2fbb0b634936a384c9f026cb",
@@ -562,7 +562,7 @@
     "tests/verify_visitor_scope.py": "93a14f06666e976e8a710a9f38730435",
     "tests/verify_visitor_scope_selftest.py": "bdca822ed73161d12622531ed5a56ca3"
   },
-  "generated_at": "2026-12-04T15:35:52+08:00",
+  "generated_at": "2026-12-04T20:01:57+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -579,9 +579,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "82e6f75b34515e95a698f309247e5c97c39e49943d395a7da7c4af164e712801",
+  "integrity": "3498274140bfcb5ce48a448393d169aa81903ef74ba013274887ea55ec5d095c",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "12-04 内容与入口修正：llms.txt 订正回已核准口径（2740 是用例数、不给跨样本百分比）；12 篇博文补 utm 归因；/try 一键示例 autoScan；注册页承接 /try 来源；新增漏斗/日报/回信三个脚本；两条测试判据从「钉签名/钉字节」改为判行为"
+  "task": "守卫三态 + 试扫页真跑"
 }
