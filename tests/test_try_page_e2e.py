@@ -199,7 +199,11 @@ def run(base, shot_dir, selftest=False):
 
     failures = []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(args=['--no-sandbox'])
+        exe = _chromium_exe()
+        if exe:
+            browser = pw.chromium.launch(args=['--no-sandbox'], executable_path=exe)
+        else:
+            browser = pw.chromium.launch(args=['--no-sandbox'])
 
         # ---- 场景 A ----
         js_errors.clear()
@@ -280,12 +284,55 @@ def run(base, shot_dir, selftest=False):
     return (1 if failures else 0), failures
 
 
-def main(argv):
-    selftest = '--self-test' in argv
+def _chromium_exe():
+    """已装 chromium 的绝对路径，找不到返回 None。
+
+    为什么要显式指定：playwright 版本与浏览器版本是绑定的，借来的
+    site-packages 与机器上已装的 chromium 往往对不上号（12-05：包要 1223，
+    机器上只有 1255），默认 launch 直接报 Executable doesn't exist。
+    用 executable_path 指向实际存在的二进制，就绕开了这层绑定。
+    与 tests/verify_cool_palette.py 取 exe 的方式一致。
+    """
+    import glob
+    env = os.environ.get('XP_CHROMIUM')
+    if env and os.path.isfile(env):
+        return env
+    cand = sorted(glob.glob(os.path.join(_PW_BROWSERS, 'chromium-*/chrome-linux64/chrome')))
+    cand += sorted(glob.glob('/root/.cache/ms-playwright/chromium-*/chrome-linux64/chrome'))
+    return cand[-1] if cand else None
+
+
+def _ensure_playwright():
+    """确保能 import playwright，必要时借用用户态的 site-packages。
+
+    QA 以 root 跑，而 playwright 装在 /home/ubuntu/.local 下 ——
+    root 的 ~/.local 里没有。不补这一步，本层在自动门禁里永远是
+    「没跑」，而 run_qa_suite.sh 又把非零退出码记成「失败」，两头都不是真话。
+
+    做法与 tests/verify_cool_palette.py 一致（那边早就在借用户态包了），
+    同一个问题不写第二套解法。
+    """
     try:
         import playwright  # noqa: F401
+        return True
     except ImportError:
-        _log('❌ 没装 playwright（%s）。这一层没有跑，不等于前端没问题。' % sys.executable)
+        pass
+    import glob
+    for base in sorted(glob.glob('/home/*/.local/lib/python3*/site-packages')):
+        if base not in sys.path:
+            sys.path.append(base)
+    try:
+        import playwright  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def main(argv):
+    selftest = '--self-test' in argv
+    if not _ensure_playwright():
+        _log('❌ 没装 playwright（%s，已尝试借用 /home/*/.local 下的包）。'
+             '这一层没有跑，不等于前端没问题。' % sys.executable)
         return 2
 
     tmp = tempfile.mkdtemp(prefix='xp-e2e-')
