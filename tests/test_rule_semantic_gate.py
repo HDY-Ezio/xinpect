@@ -44,7 +44,25 @@ def _note(msg):
 
 
 def _load(path, what):
-    assert os.path.exists(path), "%s不存在：%s" % (what, path)
+    """读一份生成物。三种情况要分开报，别把「看不见」说成「没有」。
+
+    为什么不用 os.path.exists：它在 stat 被拒时也返回 False（EACCES 被吞掉）。
+    本守卫跨仓库读 /opt/xinpect-scanner-green/rules/，那个目录是
+    drwxr-x--- xinpect-scan，换个身份跑就会 stat 失败，
+    报出来的却是「文件不存在」——2026-12-05 在 QA 里真踩了一次。
+    """
+    try:
+        os.stat(path)
+    except FileNotFoundError:
+        raise AssertionError(
+            "%s不存在：%s（先跑 /opt/xinpect-scanner-green/scripts/"
+            "audit_rule_semantics.py --emit-quarantine 生成）" % (what, path))
+    except PermissionError:
+        raise AssertionError(
+            "%s读不到：%s —— 这是权限问题，不是文件不存在。"
+            "跑守卫的身份（uid=%d）必须能读扫描器 rules/ 目录，"
+            "父目录 /opt/xinpect-scanner-green 是 drwxr-x--- xinpect-scan。"
+            % (what, path, os.getuid()))
     with open(path, encoding="utf-8") as f:
         return json.load(f)
 
@@ -445,3 +463,39 @@ if __name__ == "__main__":
     if "--self-test" in sys.argv:
         sys.exit(_self_test())
     sys.exit(_run_all())
+
+
+# ---------- 9. 三态判据：不存在 / 读不到 不能混 ----------
+def test_load_says_permission_not_missing(monkeypatch):
+    """stat 被拒时必须说「读不到」，不能说「不存在」。
+
+    这一条守的是 2026-12-05 真踩过的坑：审计文件 1.4MB 好好在那，
+    QA 却报「不存在」，因为测试身份进不去扫描器目录。
+    """
+    import pytest
+
+    def _denied(_p):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(os, "stat", _denied)
+    with pytest.raises(AssertionError) as ei:
+        _load("/opt/does-not-matter.json", "语义评审结果")
+    msg = str(ei.value)
+    assert "读不到" in msg, "应当报权限问题，实际：%s" % msg
+    assert "不存在" not in msg.replace("不是文件不存在", ""), \
+        "不该把权限问题说成不存在，实际：%s" % msg
+
+
+def test_load_says_missing_when_really_missing(monkeypatch):
+    """真不存在时仍要报「不存在」，别把「没有」说成别的。"""
+
+    def _enoent(_p):
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(os, "stat", _enoent)
+    try:
+        _load("/opt/does-not-matter.json", "隔离清单")
+    except AssertionError as e:
+        assert "不存在" in str(e), "实际：%s" % e
+    else:
+        raise AssertionError("文件不存在时必须判红")
