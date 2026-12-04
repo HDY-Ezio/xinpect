@@ -275,7 +275,13 @@ def register():
         flash('注册成功，欢迎使用煋鉴！', 'success')
         return redirect(url_for('dashboard_page'))
 
-    resp = make_response(render_template('register.html'))
+    # 从 /try 点「免费注册，解锁完整报告」过来的人，落地页得接着刚才那份报告说。
+    #
+    # 2026-11-27 实测：有个真人试扫了 4 次、点了一次注册 CTA，落到 /register 之后
+    # **5 秒**就退回首页 —— 他看到的是「创建账号」+ 三个空输入框，跟刚才那份报告
+    # 完全无关，等于从头开始。所以这一版按来源换标题和副标题。
+    from_try = '/try' in (request.referrer or '')
+    resp = make_response(render_template('register.html', from_try=from_try))
     ref_code = request.args.get('ref', '').strip()
     if ref_code:
         resp.set_cookie('ref_code', ref_code, max_age=REFERRAL_COOKIE_MAX_AGE)

@@ -190,8 +190,13 @@ def test_try_page_offers_sample_for_people_without_code():
     """
     app, client = _client()
     html = _html(client, '/try')
-    assert 'onclick="loadSampleCode()"' in html, '试扫页没有「用示例试试」按钮'
-    assert 'function loadSampleCode()' in html, '按钮 onclick 指向 loadSampleCode，但页面上没有这个函数（点了会全无反应）'
+    # 按「函数存在且被 onclick 引用」判，不按签名原文：
+    # 模板给 loadSampleCode 加了 autoScan 参数（一键示例 + 自动开扫），
+    # 页面照常能点，但钉死 `function loadSampleCode()` 会让守卫自己变成帮凶。
+    import re as _re
+    assert _re.search(r'onclick="loadSampleCode\s*\(', html), '试扫页没有「用示例试试」按钮'
+    assert _re.search(r'function\s+loadSampleCode\s*\(', html), (
+        '按钮 onclick 指向 loadSampleCode，但页面上没有这个函数（点了会全无反应）')
     assert 'sample_code|tojson' not in html, '模板变量没渲染，页面上出现 {{ sample_code|tojson }} 字面量'
     print('    示例按钮在页面上，且内容走服务端注入')
 

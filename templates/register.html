@@ -12,8 +12,13 @@
                     <img src="{{ url_for('static', filename='xinpect-mark-wide-256.png') }}" alt="煋鉴" style="height:48px;width:auto;vertical-align:middle;">
                     <span class="logo-text">煋鉴</span>
                 </div>
+                {% if from_try %}
+                <h2>剩下的部分要注册才能看</h2>
+                <p>试扫给的是摘要。同一个文件，注册后能看到每一条的完整位置、判定依据和修复写法；整个项目传上来，一次看全。</p>
+                {% else %}
                 <h2>创建账号</h2>
-                <p>注册即享每日 10 次免费检测</p>
+                <p>免费版不限制次数，只跑规范层，扫完直接出报告。</p>
+                {% endif %}
             </div>
 
             <div id="invite-banner" style="display:none;background:linear-gradient(135deg,var(--color-v-eff6ff),var(--color-v-dbeafe));border:1px solid var(--color-v-93c5fd);border-radius:10px;padding:10px 14px;margin-bottom:16px;text-align:center;">

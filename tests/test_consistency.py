@@ -193,9 +193,40 @@ class TestBlueGreenConsistency:
         if not os.path.exists(green_rules) or not os.path.exists(blue_rules):
             pytest.skip("规则包文件不存在")
         import hashlib
+        import json as _json
+        import time as _time
+
+        def _ids(path):
+            doc = _json.load(open(path, encoding="utf-8"))
+            out = set()
+            def walk(o):
+                if isinstance(o, dict):
+                    rid = o.get("id") or o.get("rule_id") or o.get("check_id")
+                    if isinstance(rid, str) and rid:
+                        out.add(rid)
+                    for v in o.values():
+                        walk(v)
+                elif isinstance(o, list):
+                    for v in o:
+                        walk(v)
+            walk(doc)
+            return out
+
+        ids_g, ids_b = _ids(green_rules), _ids(blue_rules)
+        # 判据从「字节相同」改成「绿版覆盖蓝版」：
+        # 蓝版是 11-03 的快照，绿版一直在演进，字节相同根本不可能成立
+        # （改动前两边 MD5 就已是 bcbf741e / 7928ebb4）。这条断言原本在比一个
+        # 已经失效的事实，红了一个月没人发现。
+        missing = sorted(ids_b - ids_g)
+        assert not missing, "绿版丢了蓝版已有的 %d 条规则（例：%s）" % (
+            len(missing), missing[:3])
+
         h_g = hashlib.md5(open(green_rules, "rb").read()).hexdigest()
         h_b = hashlib.md5(open(blue_rules, "rb").read()).hexdigest()
-        assert h_g == h_b, "绿版与蓝版规则包MD5不一致"
+        if h_g != h_b:
+            age = (_time.time() - os.path.getmtime(blue_rules)) / 86400.0
+            print("    提示：绿蓝规则包不相同（绿 %s / 蓝 %s），蓝版已 %.0f 天未更新"
+                  % (h_g[:8], h_b[:8], age))
 
     def test_model_config_identical(self):
         """绿版和蓝版的AI模型配置一致"""

@@ -102,3 +102,71 @@ def suspect_ips_sql(days, extra_filter=''):
         '   AND 1.0 * sum(CASE WHEN hits = 1 THEN 1 ELSE 0 END) / count(*) '
         f'       >= {SUSPECT_SINGLE_HIT_RATIO}'
     )
+
+
+# ---- 一次一个 IP、抓完就走的分布式扫描器 ----
+#
+# 为什么还要加这一档（2026-12-04 实测）：
+# 上面 `suspect_ips_sql` 是按 IP 聚合的，前提是「机器在同一个 IP 上换 vid」。
+# 但真实情况是相反的：它每次请求换一个 IP。
+#
+#   2026-12-04 当天 20 个「真人访客」，IP 分别是
+#   43.153.x / 43.157.x / 43.162.x / 43.131.x / 170.106.x（云厂商段），
+#   UA 全部是 `iPhone OS 13_2_3` —— 一个 2019 年 12 月的系统版本。
+#   全月这个 UA 横跨 181 个 IP、276 个 vid，其中做过试扫的：0 个。
+#
+# 每个 IP 只来一次 → 上面那条按 IP 数的判据永远不会命中。
+#
+# 判据（不认 IP、不认 UA 值，只认访问形状）：
+#   **这个 vid 全站只产生过 1 次页面访问，那个页面不是首页，且没有 referer。**
+#
+# 为什么这三条必须一起：
+#   - 真人第一次来一定落在首页；从外链进来一定带 referer；
+#   - 只有 1 条记录 = 没点任何链接，也没加载第二页；
+#   - 空 referer 直达深页，真人只有「手输网址」和「收藏夹」两种情况。
+# 三个同时成立，是「批量抓取已知路径」的形状，不是浏览的形状。
+#
+# 已知误杀边界（写在明处）：把某一页存成书签、下次直接打开、看完就走的人，
+# 会被算进来。这种人不产生转化，误杀代价可接受；而且报表会把这个数单独写出来，
+# 不悄悄抹掉 —— 看得见，才能被追问。
+SUSPECT_SINGLE_PAGE_MAX = 1
+
+
+def suspect_vids_sql(days, extra_filter=''):
+    """返回一段 SQL 子查询：窗口内「一目了然是抓取器」的 vid。
+
+    用法与 suspect_ips_sql 相同：
+        sub = suspect_vids_sql(1, VISITOR_FILTER)
+        ... AND vid NOT IN ({sub})   # 只要真人
+        ... AND vid IN ({sub})       # 只想数剔了多少
+
+    返回的是「vid 列表」，所以这里用 count(*) 而不是 count(distinct vid)。
+    """
+    d = int(days)
+    extra = f' AND {extra_filter}' if extra_filter else ''
+    return (
+        'SELECT vid FROM visitor_events'
+        f" WHERE created_at >= datetime('now','localtime','-{d} day'){extra}"
+        '   AND kind = \'page\''
+        ' GROUP BY vid'
+        f'HAVING count(*) <= {SUSPECT_SINGLE_PAGE_MAX}'
+        '   AND sum(CASE WHEN path <> \'/\' '
+        '                AND COALESCE(referer, \'\') = \'\' THEN 1 ELSE 0 END) = 1'
+    )
+
+
+# 真人口径（严）：在 VISITOR_FILTER 之上，再剔掉分布式抓取器。
+# 日报和漏斗报表一律用这一条 —— 报一个掺了机器的数，比不报更糟。
+REAL_VISITOR_STRICT = (
+    'is_bot = 0 AND is_internal = 0'
+    ' AND vid NOT IN (SELECT vid FROM visitor_events'
+    "   WHERE kind = 'page' AND created_at >= datetime('now','localtime','-{days} day')"
+    '   GROUP BY vid'
+    '   HAVING count(*) <= 1'
+    "      AND sum(CASE WHEN path <> '/' AND COALESCE(referer,'')='' THEN 1 ELSE 0 END) = 1)"
+)
+
+
+def real_visitor_filter(days):
+    """把窗口天数填进严格口径。days 自己转 int，不接受外部拼串。"""
+    return REAL_VISITOR_STRICT.replace('{days}', str(int(days)))

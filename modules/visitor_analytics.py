@@ -233,6 +233,58 @@ def _trusted_ip():
     return request.remote_addr or ''
 
 
+# ── 首次触达归因（UTM）───────────────────────────────────────────────
+#
+# 2026-12-04 加。起因：4 周发了 15 篇文，掘金每篇阅读 2400~2650，累计约 3.8 万，
+# 但全站新增真实注册 **0**，而 visitor_events 里一条掘金/CSDN 的 referer 都没有。
+# 想回答「文章到底能不能带人」，却发现根本算不出来——_insert 只记 request.path，
+# query string 全丢，链接上有没有带来源、带的是哪一篇，库里一个字都没留。
+#
+# 所以从今天起：文章里的外链统一带 utm_source / utm_medium / utm_campaign，
+# 落地页把这三个值记进 session，之后每次页面访问都写进 detail。
+#
+# 三条设计约束：
+#   1. **只记第一次**。同一个人从同一篇点进来十次，只算一次触达；
+#      后面的页面跳转不再带 utm，不靠 session 记住的话，注册那一步归因就断了。
+#   2. **放 before_request，不放 after_request**。Flask 是在生成响应时才把
+#      session 写回 cookie 的，after_request 里改 session 不会持久化，等于白改。
+#   3. **没有 utm 就写 None**。detail 在事件记录里另有语义（试扫参数等），
+#      不能被一个空 JSON 污染，否则按 detail 聚合会多出一堆 '{}'。
+_UTM_KEYS = ('utm_source', 'utm_medium', 'utm_campaign', 'utm_content')
+
+
+@app.before_request
+def _capture_utm():
+    """首次带 utm 的访问，把来源记进 session。任何异常都吞掉。"""
+    try:
+        if session.get('utm_first'):
+            return None
+        fresh = {}
+        for k in _UTM_KEYS:
+            v = request.args.get(k)
+            if v:
+                fresh[k] = v[:60]
+        if fresh:
+            session['utm_first'] = fresh
+    except Exception as exc:  # noqa: BLE001 - 归因永不影响业务
+        try:
+            logger.debug('[访客埋点] utm 捕获失败（已忽略）: %s', exc)
+        except Exception:
+            pass
+    return None
+
+
+def _utm_detail():
+    """本请求该带的归因串；没有来源时返回 None。"""
+    try:
+        utm = dict(session.get('utm_first') or {})
+        if not utm:
+            return None
+        return json.dumps(utm, ensure_ascii=False)[:300]
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _insert(vid, *, kind, path, method=None, status=None, detail=None):
     """唯一的写入口。页面记录和事件记录都走这里，表结构只在这一个地方被拼。"""
     conn = sqlite3.connect(DB_PATH, timeout=1)
@@ -365,7 +417,7 @@ def _record_visitor(response):
         if (_is_trackable(request.path, request.method)
                 and response.status_code < 400):
             _insert(vid, kind='page', path=request.path, method=request.method,
-                    status=response.status_code)
+                    status=response.status_code, detail=_utm_detail())
 
         # 新 vid 要下发给浏览器，哪怕这个请求本身不进访问记录
         # （POST /api/try-scan 就是这种：不记页面，但试扫额度要靠这个 vid 记账）。

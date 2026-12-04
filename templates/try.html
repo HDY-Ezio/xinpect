@@ -108,6 +108,7 @@
                 <span id="code-stats">0 行 · 0 KB</span>
                 <span>单文件上限 100KB（约 2500 行）。整个项目请注册后上传仓库或 ZIP。</span>
             </div>
+            <button type="button" onclick="loadSampleCode(true)" class="btn btn-lg" style="font-size:15px;padding:12px 20px;white-space:nowrap;border:1px solid var(--border-color);background:var(--bg-card);color:var(--text-primary);">手上没代码？用示例跑一次</button>
             <button id="scan-btn" onclick="doTryScan()" class="btn btn-primary btn-lg" style="font-size:16px;padding:12px 26px;white-space:nowrap;">
                 开始免费检测
             </button>
@@ -190,7 +191,7 @@ function updateCodeStats() {
 // 语言交给服务端自动识别，前端不替用户指定——认错语言的漏报是静默的。
 const SAMPLE_CODE = {{ sample_code|tojson }};
 
-function loadSampleCode() {
+function loadSampleCode(autoScan) {
     // 内容来自服务端 free_try.SAMPLE_CODE（页面用 tojson 注入），
     // 不在前端写死：测试要拿同一段去真扫，两处抄会漂。
     const el = document.getElementById('code-input');
@@ -199,9 +200,16 @@ function loadSampleCode() {
     const sel = document.getElementById('language');
     if (sel) { sel.value = 'auto'; sel.style.borderColor = ''; sel.style.boxShadow = ''; }
     updateCodeStats();
-    trackEvent('try.sample_loaded', {lines: SAMPLE_CODE.split('\n').length});
+    trackEvent('try.sample_loaded', {lines: SAMPLE_CODE.split('\n').length, autoscan: autoScan ? 1 : 0});
     el.focus();
     el.scrollTop = 0;
+    // 2026-12-04：加 autoScan。原因是漏斗数据里最难看的一环——
+    // 30 天 49 个人到了 /try，只有 4 个人真把代码贴进去。剩下 45 个看了页面就走。
+    // 让第一次来的人「一次点击就看到结果」，比让他先找代码再点一次扫，少两步。
+    // 扫的是真引擎、真规则，不是演示动画；示例代码本身带真漏洞。
+    if (autoScan) {
+        doTryScan();
+    }
 }
 
 // 「这次没有检查」的结论卡。刻意不用红色：这不是报错，是我们看过之后的回答。
