@@ -670,14 +670,26 @@ fi
 REPO_RC=0
 REPO_GUARD=/opt/xinpect-website/tests/verify_repo_drift.py
 if [ -f "$REPO_GUARD" ]; then
-    echo "[$(date '+%F %T')] 仓库漂移守卫开始"
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$REPO_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
-    _repolerc=${PIPESTATUS[0]}
-    [ "$_repolerc" -ne 0 ] && REPO_RC=1
+    # 两个仓库都要查。此前只查官网，而扫描器仓库当时躺着 7855 个第三方语料
+    # 和 228 个未提交的线上代码，repo= 红了几个星期没人知道 —— 出问题的正是
+    # 没被守的那个。守卫本身早就支持 XP_SITE，缺的只是没人拿它去查扫描器。
+    for _repo in /opt/xinpect-website /opt/xinpect-scanner-green; do
+        if [ ! -d "$_repo/.git" ]; then
+            echo "[$(date '+%F %T')] ❌ 仓库不存在，套件不能绿: $_repo" | tee -a "$REPORTS/extended_tests.log"
+            REPO_RC=1
+            continue
+        fi
+        echo "[$(date '+%F %T')] 仓库漂移守卫开始 $_repo"
+        env PYTHONDONTWRITEBYTECODE=1 XP_SITE="$_repo" /usr/bin/python3 "$REPO_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
+        _repolerc=${PIPESTATUS[0]}
+        [ "$_repolerc" -ne 0 ] && REPO_RC=1
+        echo "[$(date '+%F %T')] 仓库漂移守卫结束 $_repo rc=$_repolerc"
+    done
+    # 造坏自检只跑一次：它自建临时仓库，与具体根目录无关
     env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$REPO_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _reposrc=${PIPESTATUS[0]}
     [ "$_reposrc" -ne 0 ] && REPO_RC=1
-    echo "[$(date '+%F %T')] 仓库漂移守卫结束 rc=$_repolerc 自检 rc=$_reposrc"
+    echo "[$(date '+%F %T')] 仓库漂移造坏自检 rc=$_reposrc"
 else
     echo "[$(date '+%F %T')] ❌ 仓库漂移守卫缺失，套件不能绿: $REPO_GUARD" | tee -a "$REPORTS/extended_tests.log"
     REPO_RC=1
