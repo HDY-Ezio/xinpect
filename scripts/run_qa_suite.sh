@@ -861,6 +861,53 @@ else
     echo "[$(date '+%F %T')] 高危档抽验结论守卫造坏自检 结束 rc=$_src"
 fi
 
+# nginx 两 server 块口径守卫（2026-12-06 审计整改新增）。
+# HTTP :80 块已收敛成「只有 ACME + 全量 308 跳 HTTPS」，原来那 9 条明文代理
+# location 逐条核过后全删（实测两侧状态码完全一致，明文侧无独立价值）。
+# 判据：两块防扫描正则一致 / 无备份文件躺在 sites-enabled / 跳转码必须 308
+# （301 会把 POST 降级成 GET 丢 body）。
+NGX_GUARD=/opt/xinpect-website/tests/verify_nginx_blocks.py
+if [ ! -f "$NGX_GUARD" ]; then
+    echo "[$(date '+%F %T')] ❌ nginx 块口径守卫缺失: $NGX_GUARD" | tee -a "$REPORTS/extended_tests.log"
+    E2E_RC=1
+else
+    echo "[$(date '+%F %T')] nginx 块口径守卫 开始"
+    /usr/bin/python3 "$NGX_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _rc=${PIPESTATUS[0]}
+    [ "$_rc" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] nginx 块口径守卫 结束 rc=$_rc"
+
+    echo "[$(date '+%F %T')] nginx 块口径守卫造坏自检 开始"
+    /usr/bin/python3 "$NGX_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _src=${PIPESTATUS[0]}
+    [ "$_src" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] nginx 块口径守卫造坏自检 结束 rc=$_src"
+fi
+
+# 微信回调端点守卫（2026-12-06 审计整改新增）。
+# 原缺陷：json.loads 排在验签之前，空 body / 畸形 body 抛 JSONDecodeError
+# 被兜底 except 捕获成 500 —— 微信支付对回调有重试机制，5xx 会触发重复回调，
+# 且任何人都能用一个空 POST 让端点报 500。
+# QA 轮只跑静态判据（验签顺序 + 两条 400 分支）；--live 要真打线上回调路径，
+# 每 6 小时一轮会往微信支付平台留噪声，处置动作后人工跑一次。
+WX_GUARD=/opt/xinpect-pay/tests/verify_wechat_notify.py
+if [ ! -f "$WX_GUARD" ]; then
+    echo "[$(date '+%F %T')] ❌ 微信回调端点守卫缺失: $WX_GUARD" | tee -a "$REPORTS/extended_tests.log"
+    E2E_RC=1
+else
+    echo "[$(date '+%F %T')] 微信回调端点守卫 开始"
+    /usr/bin/python3 "$WX_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _rc=${PIPESTATUS[0]}
+    [ "$_rc" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] 微信回调端点守卫 结束 rc=$_rc"
+
+    echo "[$(date '+%F %T')] 微信回调端点守卫造坏自检 开始"
+    /usr/bin/python3 "$WX_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _src=${PIPESTATUS[0]}
+    [ "$_src" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] 微信回调端点守卫造坏自检 结束 rc=$_src"
+fi
+
 echo "=========================================================="
 
 # 六段各自的退出码都要算进来：之前只算 QA_RC/PY_RC，分类守卫和引擎守卫

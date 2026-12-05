@@ -8,7 +8,7 @@
   也就是说：唯一拦住扫描器的规则，装在几乎没有流量的入口上。
   同一份配置里两个块各写各的，没有守卫就一定会漂（这条在记忆里已经犯过多次）。
 
-判据（3 条）：
+判据（4 条）：
   1. 两个块都必须有防扫描正则，且正则字面量完全一致。
   2. HTTPS 块的 location 集合必须是 HTTP 块的超集（HTTP 缺的会落到 `/` 被 301，
      行为正确；HTTPS 缺的是真缺口）。
@@ -16,7 +16,7 @@
      —— nginx 会把目录下所有文件当配置加载，造成 server_name 冲突被忽略。
      2026-12-06 我自己就踩了这个坑，nginx -t 报 6 条 conflicting server name。
 
-自检（--self-test）：造 3 个坏例，必须全部判红；返回 0 表示自检通过。
+自检（--self-test）：造 4 个坏例，必须全部判红；返回 0 表示自检通过。
 """
 import io
 import os
@@ -30,16 +30,25 @@ BOT_RE = re.compile(
     r"location\s+~\s+/\((?P<alts>[^)]*)\)\s*\{\s*return\s+444;",
     re.S)
 
-# HTTP 块上这些明文代理 location 是已知的、故意保留的：
-# scan_channel_health_check.py:25 用 http://127.0.0.1:80/api/pay/wechat/notify 做健康检查。
-# 不当漂移报，但要在输出里列出来提醒。
+# [2026-12-06 审计整改] HTTP :80 块已收敛成「只有 ACME + 全量 308 跳 HTTPS」。
+# 原来这里登记了 9 条明文代理 location，逐条核过后全部删除（实测，非推测）：
+#   /api/pay/wechat/notify —— 真实 notify_url 是 https://pay.xingwangzhineng.com/...
+#     （门房 server.py:147），走 pay 域名的 443 块，根本不走 xinpect 的明文 80。
+#     原先登记的依赖方 scan_channel_health_check.py 未被任何 cron/systemd/QA 调度，
+#     且它自己另外两条检查本来就是红的（免费扫描链路 410、微信回调无 body 500）
+#     —— 拿一个自己红着的脚本当保留理由不成立。
+#   /api/internal/scan、/api/scan/remote、/pay/、/pdf-pro/api/ ——
+#     实测 HTTP 与 HTTPS 两侧状态码完全一致（401/405/404），明文侧无独立价值。
+#   = /api/scan、/api/scan/health、/api/scan/order、/api/scan/report ——
+#     两侧同为 410，删掉后落到 / 跳 HTTPS，行为不变。
+# 现在只剩 ACME 必须留明文（Let's Encrypt 约定）。
 KNOWN_HTTP_ONLY = {
-    "= /api/scan", "= /api/scan/health", "= /api/scan/order",
-    "/api/internal/scan", "/api/scan/report", "/pdf-pro/api/", "/pay/",
-    "/api/pay/wechat/notify", "/api/scan/remote",
-    # ACME 证书续期必须走明文 HTTP（Let'"'"'s Encrypt 约定），不是绕过 301 的代理
     "/.well-known/acme-challenge/",
 }
+
+# 跳转码必须是 308 不是 301：被跳的路径全是 POST 接口，
+# 301 会把 POST 降级成 GET 并丢请求体。308 保留方法与 body。
+REQUIRE_REDIRECT = "308"
 
 
 def parse_blocks(text):
@@ -87,6 +96,15 @@ def check(sites_enabled=SITES_ENABLED, target=TARGET):
     if not http or not https:
         return ["解析不到 HTTP 或 HTTPS 块（HTTP=%d HTTPS=%d）" % (len(http), len(https))], [], []
 
+    # 判据 4：HTTP 块的跳转必须是 308（POST 接口不能被 301 降级成 GET）
+    http_raw = "\n".join(http[0]["raw"])
+    m = re.search(r"return\s+(\d{3})\s+https://\$host\$request_uri", http_raw)
+    if not m:
+        errs.append("HTTP 块找不到跳 HTTPS 的 return 语句")
+    elif m.group(1) != REQUIRE_REDIRECT:
+        errs.append("HTTP 块跳转码是 %s，必须是 %s：301 会把 POST 降级成 GET 并丢请求体"
+                    % (m.group(1), REQUIRE_REDIRECT))
+
     # 判据 3：sites-enabled 里不许有备份文件
     for f in sorted(os.listdir(sites_enabled)):
         if re.search(r"\.(pre_|bak|old|orig|save)", f) or f.endswith("~"):
@@ -121,7 +139,7 @@ def check(sites_enabled=SITES_ENABLED, target=TARGET):
 
 
 def self_test():
-    """造 3 个坏例，必须全部判红。返回 0 = 自检通过。"""
+    """造 4 个坏例，必须全部判红。返回 0 = 自检通过。"""
     # 好例必须用「真实配置的多行写法」，否则自检是在验一个生产里不存在的形状
     good = """
 server {
@@ -132,7 +150,7 @@ server {
     server_name x.example;
     location /.well-known/acme-challenge/ { root /var/www; }
     location /api/scan { proxy_pass http://127.0.0.1:8620; }
-    location / { return 301 https://$host$request_uri; }
+    location / { return 308 https://$host$request_uri; }
 }
 server {
     location ~ /(wp-admin|wp-login|\\.git|\\.env) {
@@ -154,6 +172,7 @@ server {
             "        return 444;\n    }\n    listen 443 ssl;",
             "location ~ /(wp-admin) {\n        return 444;\n    }\n    listen 443 ssl;"),
         "sites-enabled 里有备份文件": good,
+        "跳转码用了 301": good.replace("return 308", "return 301"),
     }
     fails = []
     for name, text in cases.items():
@@ -179,7 +198,7 @@ server {
         for f in fails:
             print("SELF_TEST FAIL:", f)
         return 1
-    print("SELF_TEST PASS：3 个坏例全红 + 好例全绿")
+    print("SELF_TEST PASS：4 个坏例全红 + 好例全绿")
     return 0
 
 
