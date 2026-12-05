@@ -1,0 +1,10 @@
+{
+  "task": "产品介绍/关于我们两页换成首页同源风格（深色 Hero + 代码墙 + Inter/Noto 字体 + 共享 subpage.css）",
+  "files": [
+    "static/pages/product.html",
+    "static/pages/about.html",
+    "static/css/subpage.css",
+    "tests/verify_site_consistency.py",
+    "scripts/subpages_manifest.json"
+  ]
+}

@@ -270,6 +270,7 @@ def check_decor_warm(root):
                 errs.append(f"S5 首页 .kicker 颜色解析不出色值: {m.group(1).strip()}")
             elif is_warm(hx):
                 errs.append(f"S5 首页 .kicker 小字是暖色 #{hx}（装饰忌红橙土黄）")
+    sub_css = read(root, "static/css/subpage.css") or ""
     for rel in ("static/pages/product.html", "static/pages/about.html"):
         t = read(root, rel)
         if t is None:
@@ -277,16 +278,33 @@ def check_decor_warm(root):
             continue
         if "🔥" in t:
             errs.append(f"S5 {rel} 品牌位仍是火焰 emoji（暖色装饰）")
-        blk = re.search(r"\.page-header\s+\.brand-logo\s*\{([^}]*)\}", t)
-        if not blk or "color:" not in blk.group(1):
-            errs.append(f"S5 {rel} 品牌方块没声明冷色")
+        # 2026-12-05：两页换成首页同源样式，老 .page-header .brand-logo 已随之删除，
+        # 装饰色声明也一并搬进了共享的 static/css/subpage.css。
+        # 判据守的是「这两页的装饰色别是暖色」，不是「必须有个品牌方块」——
+        # 方块没了还判红就是判据失去对象。改为：页面必须真挂上共享样式，
+        # 且共享样式里的装饰色消费方必须是冷色（样式只在 subpage.css 一处，
+        # 两页都挂它，所以查这一处就等于查两页）。
+        if "subpage.css" not in t:
+            errs.append(f"S5 {rel} 没挂共享样式 subpage.css，装饰色失去单一事实来源")
+        if not sub_css:
+            errs.append("S5 缺共享样式 static/css/subpage.css")
         else:
-            val = re.search(r"color:\s*([^;]+);", blk.group(1)).group(1)
-            hx = resolve_color(val, pal)
-            if not hx:
-                errs.append(f"S5 {rel} 品牌方块颜色解析不出色值: {val.strip()}")
-            elif is_warm(hx):
-                errs.append(f"S5 {rel} 品牌方块是暖色 #{hx}")
+            for sel, label in ((r"\.sub-idx\s*\{([^}]*)\}", "引擎编号徽章"),
+                               (r"\.kicker\s*\{([^}]*)\}", "kicker 小字")):
+                blk = re.search(sel, sub_css)
+                if not blk:
+                    errs.append(f"S5 subpage.css 找不到 {label} 声明（装饰色不许静默消失）")
+                    continue
+                cm = re.search(r"color:\s*([^;]+);", blk.group(1))
+                if not cm:
+                    errs.append(f"S5 subpage.css {label} 没声明冷色")
+                    continue
+                val = cm.group(1)
+                hx = resolve_color(val, pal)
+                if not hx:
+                    errs.append(f"S5 subpage.css {label} 颜色解析不出色值: {val.strip()}")
+                elif is_warm(hx):
+                    errs.append(f"S5 subpage.css {label} 是暖色 #{hx}")
     # 全站氛围层：所有直接写死的色值必须是冷色（提醒语义除外）
     fx = read(root, "static/css/cool-fx.css")
     if fx is None:
@@ -495,10 +513,23 @@ def self_test(root, base):
             r"\1#d9a877;",
             (d / "templates/index.html").read_text(encoding="utf-8"), count=1),
             encoding="utf-8"), "S5")
-    add("品牌方块换回火苗",
+    # 锚点必须跟着结构走：老判据引用的 .brand-logo 已删除，
+    # 不换锚点的话坏例根本造不出来，自检会假绿。
+    add("引擎编号徽章换回暖色",
+        lambda d: (d / "static/css/subpage.css").write_text(
+            re.sub(r"(\.sub-idx\s*\{[^}]*?color:\s*)[^;]+;",
+                   r"\1#d9a877;",
+                   (d / "static/css/subpage.css").read_text(encoding="utf-8"), count=1),
+            encoding="utf-8"), "S5")
+    add("页面不再挂共享样式",
         lambda d: (d / "static/pages/product.html").write_text(
             (d / "static/pages/product.html").read_text(encoding="utf-8").replace(
-                '<div class="brand-logo">◆</div>', '<div class="brand-logo">🔥</div>', 1),
+                "subpage.css", "gone.css", 1),
+            encoding="utf-8"), "S5")
+    add("页面里塞回火焰 emoji",
+        lambda d: (d / "static/pages/about.html").write_text(
+            (d / "static/pages/about.html").read_text(encoding="utf-8").replace(
+                "<h1>", "<h1>\U0001f525 ", 1),
             encoding="utf-8"), "S5")
     add("数字条多塞一项",
         lambda d: (d / "templates/index.html").write_text(
@@ -553,7 +584,9 @@ def self_test(root, base):
                     shutil.copy2(f, target)
             css = site / "static/css"
             css.mkdir(parents=True, exist_ok=True)
-            for n in ("tokens.css", "cool-fx.css"):
+            # subpage.css 是 S5 新判据的唯一事实来源，不复制进来的话
+            # 造坏用例会因文件不存在而崩，自检等于没验到这条判据。
+            for n in ("tokens.css", "cool-fx.css", "subpage.css"):
                 f = Path(root) / "static/css" / n
                 if f.is_file():
                     shutil.copy2(f, css / n)

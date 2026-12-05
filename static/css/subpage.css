@@ -1,0 +1,150 @@
+/* 煋鉴官网 · 二级页共享样式（2026-12-05）
+   product.html / about.html 两页共用一份，改风格只改这里。
+   颜色纪律：全文件不写裸色值，只引用 tokens.css 变量（与首页同源）。
+   装饰色一律冷色（蓝 >= 红），红橙土黄踩五行红线，守卫会判红。
+   动效纪律：只动 transform / opacity；持续动效在 prefers-reduced-motion 下全停。 */
+
+/* ---------- 骨架 ---------- */
+.wrap{max-width:1160px;margin:0 auto;padding:0 40px}
+.sub-main{flex:1 1 auto;width:100%;padding-top:64px;padding-bottom:96px}
+
+/* ---------- 深色 Hero：与首页同一套（代码墙当夜景） ---------- */
+.sub-hero{
+  position:relative;overflow:hidden;
+  background:radial-gradient(120% 90% at 70% 30%, var(--color-v-141d2b) 0%, var(--color-v-0a0f18) 55%, var(--color-v-070b12) 100%);
+  color:var(--color-v-e6ecf5);border-bottom:1px solid var(--color-v-1a2434);
+}
+/* 代码墙：这两页 Hero 比首页矮（430px vs 740px）、右侧也没有演示台提亮，
+   沿用首页的 0.26 实测几乎看不见（右侧区域像素标准差仅 4.9，等于纯色）。
+   提到 0.42 并把行色调亮一档，量到有纹理为止。 */
+.sub-hero-code{position:absolute;inset:0;z-index:0;display:flex;font-family:var(--mono);font-size:12px;line-height:2.05;color:var(--color-v-7aa2d6);overflow:hidden;opacity:.42;pointer-events:none;padding:28px 0}
+/* 结构：.sub-hero-code(flex) > .codeflow(flex:1) > #flowwrap(flex 容器，脚本填 5 个 .cfcol)
+   每列内部靠 .cfcol 自身的 overflow:hidden 裁切，整面墙由 #flowwrap 做无限上滚。
+   注意：#flowwrap 必须保持 display:flex —— 它是 5 个 .cfcol 的 flex 容器，
+   一旦被写成 block，五列会垂直堆在第一列位置、整面墙消失（实测五列 colLeft 全等于 8）。 */
+.codeflow{position:relative;flex:1 1 auto;min-width:0;height:100%;overflow:hidden}
+#flowwrap{display:flex;height:200%;animation:subflow 52s linear infinite}
+.cfcol{flex:1 1 0;min-width:0;padding:0 22px;overflow:hidden;white-space:nowrap}
+.cfcol:nth-child(2){padding-left:46px}
+.cfcol:nth-child(3){padding-left:14px}
+.cfcol:nth-child(4){padding-left:60px}
+.cfcol:nth-child(5){padding-left:30px}
+@keyframes subflow{0%{transform:translateY(0)}100%{transform:translateY(-50%)}}
+.cfline{display:block;color:var(--color-v-5b7ba6)}
+/* 遮罩：首页那条曲线是为「左标题 + 右演示台」调的（右侧 58% 之后才透出代码墙）。
+   这两页右侧没有演示台，沿用首页曲线会把整片代码墙压到看不见（实测 0.97 压满）。
+   改为只压左侧文字区，右侧放开。 */
+.sub-hero-veil{
+  position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:
+    linear-gradient(90deg, var(--hero-veil-a) 0%, var(--hero-veil-c) 40%, transparent 78%, transparent 100%),
+    linear-gradient(180deg, var(--hero-veil-band) 0%, transparent 14%, transparent 86%, var(--hero-veil-band) 100%);
+}
+.scanline{
+  position:absolute;left:0;right:0;top:0;height:100%;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg, transparent 0%, var(--color-v-f61ddfec6) 50%, transparent 100%);
+  background-size:100% 180px;background-repeat:no-repeat;
+  transform:translateY(2%);animation:subscan 11s ease-in-out infinite;
+}
+@keyframes subscan{0%,100%{transform:translateY(2%)}50%{transform:translateY(84%)}}
+
+.sub-hero-inner{position:relative;z-index:2;padding:104px 40px 108px;max-width:1160px}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--color-cool-beam);letter-spacing:.04em;margin-bottom:22px}
+.kicker .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent-glow)}
+.sub-hero h1{
+  text-wrap:balance;font-family:var(--display);font-size:48px;line-height:1.2;
+  font-weight:900;letter-spacing:-.02em;margin-bottom:20px;color:var(--color-v-f4f7fb);
+}
+.sub-hero p.lede{font-size:17px;color:var(--color-v-aeb9c9);max-width:38em;margin:0;line-height:1.75}
+
+/* ---------- 章节标题：首页 .sec-head 同源 ---------- */
+.sec-head{margin-top:64px;margin-bottom:28px}
+.sec-head:first-child{margin-top:0}
+.sec-head h2{font-family:var(--display);font-size:30px;font-weight:700;letter-spacing:-.015em;margin:0;color:var(--ink)}
+
+/* ---------- 卡片：首页 12px 圆角 + 细边 + 冷光阴影 ---------- */
+.sub-card{
+  position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:24px 26px;box-shadow:var(--shadow-cool-soft);
+  transition:transform 220ms var(--ease-out),box-shadow 220ms var(--ease-out),border-color 220ms var(--ease-out);
+}
+.sub-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-cool-raised);border-color:var(--line-strong)}
+.sub-card-wide{margin-bottom:20px}
+.sub-card-wide:last-child{margin-bottom:0}
+
+/* 引擎卡 7 张：auto-fit 会排成 3+3+1，末张孤零零。
+   固定 4 列 → 4+3，末行缺一张不显眼；窄屏逐级降到 2 列、1 列。 */
+.sub-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-bottom:8px}
+
+.sub-card h4{font-size:16.5px;font-weight:600;color:var(--ink);margin:0 0 8px;letter-spacing:.005em}
+.sub-card p{font-size:14.5px;color:var(--ink-soft);line-height:1.75;margin:0}
+.sub-card p + p{margin-top:12px}
+.sub-card-wide p{font-size:15.5px}
+
+/* 引擎编号徽章：首页 .cap-item .idx 同源（等宽、细字距、钢蓝） */
+.sub-idx{
+  display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+  /* 直接引 tokens 变量：--accent-ink 是页面内联别名，守卫调色板解析不出 */
+  color:var(--color-accent-steel-hover);background:var(--color-v-eef2f9);
+  border:1px solid var(--color-border-subtle);border-radius:5px;
+  padding:3px 8px;margin-bottom:12px;
+}
+
+/* ---------- 工商登记信息表（about 页） ---------- */
+.sub-card .info-row{display:flex;align-items:flex-start;gap:20px;padding:13px 0;border-bottom:1px solid var(--color-border-subtle)}
+.sub-card .info-row:first-child{padding-top:0}
+.sub-card .info-row:last-child{border-bottom:0;padding-bottom:0}
+.sub-card .info-label{width:148px;flex:0 0 148px;font-size:13.5px;color:var(--muted);font-weight:500}
+.sub-card .info-value{font-size:14.5px;color:var(--ink);line-height:1.6}
+
+/* ---------- 通用按钮：首页同源 ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:500;letter-spacing:.01em;padding:9px 20px;border-radius:6px;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .15s,box-shadow .15s;position:relative;overflow:hidden;text-decoration:none}
+.btn-solid{background:var(--navy);color:var(--color-text-inverse);border:1px solid var(--navy)}
+.btn-solid:hover{background:var(--navy-deep);transform:translateY(-1px)}
+.btn-lg{padding:13px 30px;font-size:15px;border-radius:7px}
+.btn-sheen::after{
+  content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;
+  background:var(--color-cool-sheen);transform:skewX(-20deg);opacity:0;pointer-events:none;
+  transition:transform 560ms var(--ease-out),opacity 560ms var(--ease-out);
+}
+.btn-sheen:hover::after{opacity:1;transform:skewX(-20deg) translateX(420%)}
+
+.sub-cta{margin-top:56px;display:flex;justify-content:center}
+
+/* ---------- 页脚：首页同色系深色 ---------- */
+.sub-footer{background:var(--color-v-0a0f18);border-top:1px solid var(--color-v-1a2434);color:var(--color-v-8fa8c8)}
+.sub-footer-inner{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding-top:26px;padding-bottom:26px;font-size:13px}
+
+/* ---------- 入场：默认可见，脚本确认后才启用隐藏（失败不能整块空白） ---------- */
+.reveal{opacity:1;transform:none}
+
+/* ---------- 响应式 ---------- */
+/* 断点选 1200：3 列在 1000 宽下会排成 3+3+1 末张孤立，
+   直接降到 2 列（4+3）比 3 列更整齐。 */
+@media(max-width:1200px){
+  .sub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .sub-hero h1{font-size:38px}
+  .sub-hero-inner{padding:64px 24px 68px}
+}
+@media(max-width:640px){
+  .wrap{padding:0 24px}
+  .sub-main{padding-top:52px;padding-bottom:72px}
+  .sub-hero h1{font-size:32px}
+  .sub-hero p.lede{font-size:15.5px}
+  .sec-head h2{font-size:25px}
+  .sub-grid{grid-template-columns:1fr}
+  .sub-card{padding:20px 20px}
+  .sub-card .info-row{flex-direction:column;gap:4px}
+  .sub-card .info-label{width:auto;flex:0 0 auto}
+  .sub-footer-inner{flex-direction:column;align-items:flex-start;gap:6px}
+}
+
+/* ---------- 减弱动效：全部停 ---------- */
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .sub-hero .flowwrap,.scanline{animation:none!important}
+  .sub-card,.btn,.btn-sheen::after{transition:none!important}
+  .sub-card:hover,.btn-solid:hover{transform:none!important}
+}

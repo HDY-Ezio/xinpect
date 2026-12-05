@@ -1,5 +1,5 @@
 {
-  "count": 854,
+  "count": 856,
   "files": {
     "app.py": "64d46dadc029c31e8e6497c2537f1015",
     "codeact/scripts/monitor_user15.py": "a799821d86174779fa0d641a9aec54f6",
@@ -158,6 +158,7 @@
     "scripts/setup_backup.sh": "32e7e5b0f8cfb3907a19daa7cbc98f60",
     "scripts/site_nav.json": "e8ba512258a0e6ccb367242794f41d78",
     "scripts/style_baseline.json": "db40b48d98db311ec5d3659c5c6c005f",
+    "scripts/subpages_manifest.json": "075571e27edc90827f0e15fc7b7ab456",
     "scripts/user_lifecycle.py": "7b7be58d636eaea83b39f856406d8f45",
     "scripts/validate_frontend.py": "4a4d5cecd8ee8ce37f5637a58ad6a738",
     "scripts/validate_js_syntax.py": "89bf1dac9805ada1566cfe3f1b3e3d33",
@@ -183,6 +184,7 @@
     "static/css/nav.css": "ef53f653c03eb66f542a5124e4208158",
     "static/css/scan-fx.css": "f2f9019bb005a111e89c720936ae6314",
     "static/css/style.css": "efe038b3ae924fee6c558c7175977406",
+    "static/css/subpage.css": "0ac0b772b44b24db988bcedaa56d0c57",
     "static/css/team.css": "7e314e67f8b3bedbe53897a58e7bf64b",
     "static/css/tokens.css": "dfe73add902f4c7ac54dd15d554761ea",
     "static/deploy/xinpect-1.0.0.vsix": "d2bf8428ae371293c729c893b69c520b",
@@ -697,8 +699,8 @@
     "static/js/scan-fx.js": "75411dc6815fbc11bc52e8291afd4dfe",
     "static/llms.txt": "dd4897302a7c9a6ca050ea7bc64c227f",
     "static/og-default.png": "9ede0743fc7477448c3f15b1aa6554a1",
-    "static/pages/about.html": "172deb684107dd539d33debb4fb0d431",
-    "static/pages/product.html": "15c5664316beba1d37c017f2d0c10775",
+    "static/pages/about.html": "11361bf32a9d91228a51bd2249f33c54",
+    "static/pages/product.html": "ca1e948b56689da6a968dd0e48813551",
     "static/robots.txt": "59703ed664406039e4ba5e7326f1f521",
     "static/whitepaper.pdf": "ea99059842c52a7b1e6c2400e9633ca9",
     "static/xinpect-logo.png": "442453c5628a5d143674d43b7e1d9cd6",
@@ -850,13 +852,13 @@
     "tests/verify_repo_drift.py": "2f789cde218acde0875a035e9811aa68",
     "tests/verify_scan_progress_truth.py": "272565e87bb22f374b1ccfa104f90f1a",
     "tests/verify_share_page.py": "1276720d26bb9210166bfce78c41c131",
-    "tests/verify_site_consistency.py": "6b7a7dced174f34744fedbc4a07a9fd3",
+    "tests/verify_site_consistency.py": "f248d1eda2569be93e29c153de5c9e01",
     "tests/verify_site_fingerprint.py": "dafc7b911284c670dee0c8f8ba54f960",
     "tests/verify_surfaces.py": "c2aa84f5498fecb7d7e3cecc6459f9de",
     "tests/verify_visitor_scope.py": "93a14f06666e976e8a710a9f38730435",
     "tests/verify_visitor_scope_selftest.py": "bdca822ed73161d12622531ed5a56ca3"
   },
-  "generated_at": "2026-12-05T15:44:35+08:00",
+  "generated_at": "2026-12-05T20:06:38+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -873,9 +875,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "0caa80e21349e55ba06c26e9da8b64cbbcaed58a40b881d0b3237ab2b87840a5",
+  "integrity": "5388333242fbbad853bd51b5cebad0e506f23fc0d6448dd063eaaec5181b5c66",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "首页落地页换新版：自动循环演示台、真实检出、Inter+Noto Sans SC 字体"
+  "task": "两页换首页同源风格：深色 Hero、代码墙、Inter/Noto 字体、共享 subpage.css；S5 判据跟着结构改读共享样式"
 }
