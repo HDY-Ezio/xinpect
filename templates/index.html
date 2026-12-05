@@ -160,7 +160,7 @@
   /* align-content:flex-start —— 标签换行后要落在代码下面那一行，
      用 align-items 会把它拉到交叉轴起点、和代码重叠（实测标签顶比代码底高 15px）。 */
   .sline{display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;padding:0 16px;position:relative;transition:background .35s var(--ease-out)}
-  .sline .ln{width:26px;flex:0 0 26px;color:var(--color-v-3f5370);font-size:11px;text-align:right;padding-right:12px;user-select:none;line-height:1.95}
+  .sline .ln{width:26px;flex:0 0 26px;color:var(--color-text-on-dark-aux);font-size:11px;text-align:right;padding-right:12px;user-select:none;line-height:1.95}
   .sline .code{white-space:pre-wrap;word-break:break-word;color:var(--color-v-8fa8c8);flex:1 1 0;min-width:0}
   .sline .code .k{color:var(--color-v-7aa2d6)}
   .sline .code .s{color:var(--color-v-a0c4b4)}
@@ -193,7 +193,7 @@
   .stage-note{margin:0;padding:8px 16px 11px;border-top:1px solid var(--color-v-1a2434);background:var(--color-v-0d1729);font-size:11.5px;color:var(--color-v-6f7f99);letter-spacing:.02em}
   .stage-metric{display:flex;align-items:baseline;gap:6px}
   .stage-metric b{font-weight:500;color:var(--color-v-dce5f0);font-size:13px}
-  .stage-metric .lab{color:var(--color-v-5b7ba6)}
+  .stage-metric .lab{color:var(--color-text-on-dark-aux)}
   .stage-sep{width:1px;height:14px;background:var(--color-v-1a2434)}
   /* 循环标记：只说明「这是常驻特效」，不是按钮，点不动 */
   .stage-loop{margin-left:auto;display:inline-flex;align-items:center;gap:6px;color:var(--color-v-8fa8c8);font-family:var(--mono);font-size:11px;letter-spacing:.06em}
@@ -246,7 +246,7 @@
   .cap-panel p{font-size:14.5px;color:var(--muted);line-height:1.75;max-width:44em}
   /* 演示区：把「这个引擎在查什么」画出来 */
   .cap-demo{padding:22px 30px 26px;background:var(--color-v-fafcff)}
-  .cap-demo-label{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--color-v-8a94a6);margin-bottom:14px}
+  .cap-demo-label{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--color-text-tertiary);margin-bottom:14px}
   .cap-demo-label.is-capability::after{content:' · 需开启对应检测模式';color:var(--color-v-9aa6b8)}
   .cap-demo-rows{display:grid;gap:9px}
   /* 默认可见，脚本确认能动起来才启用入场（失败时不能整块空白） */
@@ -268,7 +268,7 @@
   .sev-medium{color:var(--color-sev-medium);background:var(--color-sev-medium-tint)}
   .sev-low{color:var(--color-sev-low);background:var(--color-v-eef4fb)}
   .cap-demo-row .txt{font-size:13.5px;color:var(--ink-soft);line-height:1.6}
-  .cap-demo-row .where{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--color-v-8a94a6);white-space:nowrap;padding-left:12px}
+  .cap-demo-row .where{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--color-text-tertiary);white-space:nowrap;padding-left:12px}
   .cap-panel-foot{display:flex;align-items:center;gap:10px;padding:14px 30px;border-top:1px solid var(--color-border-subtle);background:var(--card);font-size:12.5px;color:var(--color-text-on-subtle)}
   .cap-panel-foot .dot{width:5px;height:5px;border-radius:50%;background:var(--color-accent-steel);flex:0 0 auto}
 
