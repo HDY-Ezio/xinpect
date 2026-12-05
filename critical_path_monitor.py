@@ -301,7 +301,11 @@ def main():
     
     # 2. 付费链路
     website_status = check_systemd_service('xinpect-website.service')
-    website_attempts = check_http_detailed('http://127.0.0.1:8621/health')
+    # 2026-12-06：改用 /health/live（只判官网自己活着，恒 200）。
+    # 原来调 /health，它会探下游扫描器 —— 扫描器一忙官网就 503，巡检记「官网挂了」。
+    # 实测 245 次 /health 503 就是这么来的（每 6 小时 1 次，正是巡检频率）。
+    # 扫描器状态第 285-298 行已经单独查过（systemd + 端口 + /health），这里不重复探。
+    website_attempts = check_http_detailed('http://127.0.0.1:8621/health/live')
     website_health = website_attempts[-1]['code']
     pay_errors = check_db_query(
         "SELECT COUNT(*) FROM error_logs WHERE method='REPORT' AND (error_type LIKE '%pay%' OR error_type LIKE '%credit%' OR endpoint LIKE '%pay%') AND timestamp >= datetime('now', '-30 minutes')"

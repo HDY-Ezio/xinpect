@@ -396,9 +396,109 @@ def terms_page():
 _SCANNER_PROBE_TIMEOUT_SECONDS = 1.2
 
 
+@app.route("/health/live")
+def health_live():
+    """探活端点：只判「我自己活着」，恒 200。
+
+    2026-12-06 拆出来的。判据只有一条 —— 进程能响应这个请求就是活的。
+    **不许在这里探下游**：下游忙/重启不该让探活变红，否则监控会去重启
+    一个正在跑客户任务的进程（实测 245 次 /health 503 就是这么来的）。
+
+    谁该用这个：systemd / nginx / LB / 巡检的「服务活着吗」检查。
+    谁不该用这个：想看「整条链路能不能干活」的诊断 —— 用 /health/deps。
+    """
+    return jsonify({
+        "status": "ok",
+        "service": "xinpect-website",
+        "check": "live",
+        "note": "只判进程存活，不探下游。下游状态见 /health/deps",
+    }), 200
+
+
+@app.route("/health/deps")
+def health_deps():
+    """依赖端点：报下游真实状态，503 只在这里出现。
+
+    与 /health/live 的分工：live 回答「我活着吗」，deps 回答「整条链路能干活吗」。
+    两者都是 200 时才代表真的健康；只有 deps 才有资格报 503。
+    """
+    import requests as _requests
+    from modules.constants import SCANNER_URL
+
+    scanner_status = "unknown"
+    scanner_info = {}
+    probe_detail = ""
+    # 瞬时抖动不该判死：连不上先重试一次再下结论。
+    # 原实现单次 ConnectionError 就判 down，而巡检打过来时扫描器可能正在重启。
+    for _attempt in (1, 2):
+        try:
+            health_url = SCANNER_URL.replace('/scan', '/health')
+            resp = _requests.get(health_url, timeout=_SCANNER_PROBE_TIMEOUT_SECONDS)
+            if resp.status_code == 200:
+                scanner_status = "ok"
+                scanner_info = resp.json()
+            else:
+                scanner_status = "degraded"
+                probe_detail = "scanner_http=%s" % resp.status_code
+            break
+        except _requests.exceptions.ConnectionError as _e:
+            scanner_status = "down"
+            probe_detail = "ConnectionError: %s: %s" % (type(_e).__name__, str(_e)[:160])
+        except _requests.exceptions.Timeout as _e:
+            # 超时多半是引擎正在处理扫描请求，不是倒了。忙不等于病。
+            scanner_status = "busy"
+            probe_detail = "Timeout after %ss" % _SCANNER_PROBE_TIMEOUT_SECONDS
+            break
+        except Exception as _e:
+            scanner_status = "down"
+            probe_detail = "%s: %s" % (type(_e).__name__, str(_e)[:160])
+
+    active_scans = 0
+    try:
+        from modules.api import count_active_scans
+        active_scans = count_active_scans()
+    except Exception:
+        pass
+
+    status = "ok" if scanner_status in ("ok", "busy") else "degraded"
+    result = {
+        "status": status,
+        "service": "xinpect-website",
+        "check": "deps",
+        "active_scans": active_scans,
+        "scanner": {
+            "status": scanner_status,
+            "version": scanner_info.get("version", ""),
+            "brains_loaded": len(scanner_info.get("brain_ids", [])),
+        },
+        "probe_detail": probe_detail,
+    }
+    http_code = 200 if status == "ok" else 503
+    if http_code != 200:
+        try:
+            from flask import g as _g
+            _g.error_reason = (
+                "/health/deps degraded: scanner=%s probe_timeout=%ss "
+                "detail=%s active_scans=%s"
+                % (scanner_status, _SCANNER_PROBE_TIMEOUT_SECONDS,
+                   probe_detail or "n/a", active_scans)
+            )
+        except Exception:
+            pass
+    return jsonify(result), http_code
+
+
 @app.route("/health")
 def health_check():
-    """健康检查端点，返回服务和引擎状态"""
+    """健康检查端点（向后兼容）。
+
+    2026-12-06：已拆成 /health/live（只判自己）与 /health/deps（报下游）。
+    本端点保留是为了不打断已有调用方，语义与 /health/deps 相同。
+
+    新调用方请按用途选：
+      探活（systemd/nginx/LB/巡检）→ /health/live，恒 200，不会因下游忙而红
+      诊断（想看整条链路）        → /health/deps，下游真挂才 503
+    """
     import requests as _requests
     from modules.constants import SCANNER_URL
 
