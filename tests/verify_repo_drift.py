@@ -162,8 +162,19 @@ def self_test():
 def main(argv):
     if '--self-test' in argv:
         return 0 if self_test() else 1
-    print('=== 仓库漂移检查（root=%s）===' % ROOT)
-    return 0 if check() else 1
+    # [2026-12-06 审计整改] 原来只认 XP_SITE 环境变量，命令行传 --root 会被
+    # 静默忽略（argparse 都没用），而标题又打的是全局 ROOT —— 于是「检查 A 目录
+    # 却显示 B 目录」这件事看不出来。现在 --root 显式支持，且标题打实际检查的目录。
+    root = ROOT
+    for i, a in enumerate(argv):
+        if a == '--root' and i + 1 < len(argv):
+            root = os.path.abspath(argv[i + 1])
+            break
+        if a.startswith('--root='):
+            root = os.path.abspath(a.split('=', 1)[1])
+            break
+    print('=== 仓库漂移检查（root=%s）===' % root)
+    return 0 if check(root) else 1
 
 
 if __name__ == '__main__':
