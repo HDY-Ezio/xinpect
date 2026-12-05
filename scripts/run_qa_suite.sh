@@ -12,6 +12,13 @@
 # ============================================================================
 set -uo pipefail
 
+# [2026-12-06 整改] 自检段输出每行加 [自检] 前缀。
+# 造坏自检的约定是「坏例必须判红 = 自检成功 = 返回 0」，所以自检段的 FAIL 行
+# 是成功的证据，不是缺陷。此前自检段与实跑段输出格式完全一样，读日志的人分不清 ——
+# 我据此把 8 条自检的预期红登记成了「8 项业务旅程缺陷」，整条任务是误判。
+# 现在 grep FAIL 时看行首有没有 [自检] 就能分清。
+# sed 插在 python 与 tee 之间，PIPESTATUS[0] 仍取 python 的退出码，判红逻辑不变。
+
 APP=/opt/xinpect-website
 REPORTS="$APP/tests/reports"
 cd "$APP" || exit 1
@@ -35,7 +42,7 @@ if [ -f "$SHARE_GUARD" ]; then
     env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$SHARE_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _sharerc=${PIPESTATUS[0]}
     [ "$_sharerc" -ne 0 ] && COST_RC=1
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$SHARE_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$SHARE_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _sharesrc=${PIPESTATUS[0]}
     [ "$_sharesrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 分享报告页守卫结束 rc=$_sharerc 自检 rc=$_sharesrc"
@@ -57,7 +64,7 @@ if [ -f "$SURFACE_GUARD" ]; then
     env XP_SITE=/opt/xinpect-website XP_BASE=http://127.0.0.1:8621 PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$SURFACE_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _surfrc=${PIPESTATUS[0]}
     [ "$_surfrc" -ne 0 ] && COST_RC=1
-    env XP_SITE=/opt/xinpect-website XP_BASE=http://127.0.0.1:8621 PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$SURFACE_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env XP_SITE=/opt/xinpect-website XP_BASE=http://127.0.0.1:8621 PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$SURFACE_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _surfsrc=${PIPESTATUS[0]}
     [ "$_surfsrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 浅底版面守卫结束 rc=$_surfrc 自检 rc=$_surfsrc"
@@ -80,7 +87,7 @@ if [ -f "$BADGE_GUARD" ]; then
     env XP_SITE=/opt/xinpect-website XP_BASE=http://127.0.0.1:8621 PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$BADGE_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _badgerc=${PIPESTATUS[0]}
     [ "$_badgerc" -ne 0 ] && COST_RC=1
-    env XP_SITE=/opt/xinpect-website XP_BASE=http://127.0.0.1:8621 PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$BADGE_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env XP_SITE=/opt/xinpect-website XP_BASE=http://127.0.0.1:8621 PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$BADGE_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _badgesrc=${PIPESTATUS[0]}
     [ "$_badgesrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 徽章接口守卫结束 rc=$_badgerc 自检 rc=$_badgesrc"
@@ -109,7 +116,7 @@ if [ -f "$METAL_GUARD" ]; then
     env XP_SITE=/opt/xinpect-website PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$METAL_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _metalrc=${PIPESTATUS[0]}
     [ "$_metalrc" -ne 0 ] && COST_RC=1
-    env XP_SITE=/opt/xinpect-website PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$METAL_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env XP_SITE=/opt/xinpect-website PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$METAL_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _metalsrc=${PIPESTATUS[0]}
     [ "$_metalsrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 金属色门禁结束 rc=$_metalrc 自检 rc=$_metalsrc"
@@ -244,7 +251,7 @@ fi
 # 那它绿着也说明不了任何事。这一段故意把窗口上限/阈值改坏，确认对应测试真能抓住。
 SCAN_COST_GUARD=/opt/xinpect-website/tests/test_scan_cost_report.py
 if [ -f "$SCAN_COST_GUARD" ]; then
-    /usr/bin/python3 "$SCAN_COST_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    /usr/bin/python3 "$SCAN_COST_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _scrc=${PIPESTATUS[0]}
     [ "$_scrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 扫描成本守卫造坏自检 rc=$_scrc"
@@ -259,7 +266,7 @@ fi
 # 这一段故意复刻那种写法，确认守卫真的会红。
 TPL_GUARD=/opt/xinpect-website/tests/test_template_attr_blocks.py
 if [ -f "$TPL_GUARD" ]; then
-    /usr/bin/python3 "$TPL_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    /usr/bin/python3 "$TPL_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _tplrc=${PIPESTATUS[0]}
     [ "$_tplrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 模板属性块守卫造坏自检 rc=$_tplrc"
@@ -273,7 +280,7 @@ fi
 # 而页面主体 overflow-x: clip，连横滑都滑不出来。这一段复刻那种写法，确认能判红。
 TOOLBAR_GUARD=/opt/xinpect-website/tests/test_narrow_toolbar_wrap.py
 if [ -f "$TOOLBAR_GUARD" ]; then
-    /usr/bin/python3 "$TOOLBAR_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    /usr/bin/python3 "$TOOLBAR_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _tbrc=${PIPESTATUS[0]}
     [ "$_tbrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 工具条换行守卫造坏自检 rc=$_tbrc"
@@ -468,7 +475,7 @@ if [ -f "$PROGRESS_GUARD" ]; then
     env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$PROGRESS_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _prc=${PIPESTATUS[0]}
     [ "$_prc" -ne 0 ] && COST_RC=1
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$PROGRESS_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$PROGRESS_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _src=${PIPESTATUS[0]}
     [ "$_src" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 进度真实性守卫结束 rc=$_prc 自检 rc=$_src"
@@ -487,7 +494,7 @@ if [ -f "$UI_GUARD" ]; then
     env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$UI_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _uirc=${PIPESTATUS[0]}
     [ "$_uirc" -ne 0 ] && COST_RC=1
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$UI_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$UI_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _uisrc=${PIPESTATUS[0]}
     [ "$_uisrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 官网 UI 门禁守卫结束 rc=$_uirc 自检 rc=$_uisrc"
@@ -507,7 +514,7 @@ if [ -f "$BACKEND_GUARD" ]; then
     env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$BACKEND_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _bgrc=${PIPESTATUS[0]}
     [ "$_bgrc" -ne 0 ] && COST_RC=1
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$BACKEND_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$BACKEND_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _bgsrc=${PIPESTATUS[0]}
     [ "$_bgsrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 后端名字完整性守卫结束 rc=$_bgrc 自检 rc=$_bgsrc"
@@ -527,7 +534,7 @@ if [ -f "$CSS_GUARD" ]; then
     env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$CSS_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _cssrc=${PIPESTATUS[0]}
     [ "$_cssrc" -ne 0 ] && COST_RC=1
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$CSS_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$CSS_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _csssrc=${PIPESTATUS[0]}
     [ "$_csssrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 颜色真值守卫结束 rc=$_cssrc 自检 rc=$_csssrc"
@@ -546,7 +553,7 @@ if [ -f "$COOL_GUARD" ]; then
     env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$COOL_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _coolrc=${PIPESTATUS[0]}
     [ "$_coolrc" -ne 0 ] && COST_RC=1
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$COOL_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$COOL_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _coolsrc=${PIPESTATUS[0]}
     [ "$_coolsrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 冷光质感守卫结束 rc=$_coolrc 自检 rc=$_coolsrc"
@@ -564,7 +571,7 @@ if [ -f "$SITE_GUARD" ]; then
     env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$SITE_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _siterc=${PIPESTATUS[0]}
     [ "$_siterc" -ne 0 ] && COST_RC=1
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$SITE_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$SITE_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _sitesrc=${PIPESTATUS[0]}
     [ "$_sitesrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 元素一致性守卫结束 rc=$_siterc 自检 rc=$_sitesrc"
@@ -583,7 +590,7 @@ if [ -f "$CLICK_GUARD" ]; then
     env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$CLICK_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _clickrc=${PIPESTATUS[0]}
     [ "$_clickrc" -ne 0 ] && COST_RC=1
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$CLICK_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$CLICK_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _clicksrc=${PIPESTATUS[0]}
     [ "$_clicksrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 点击响应守卫结束 rc=$_clickrc 自检 rc=$_clicksrc"
@@ -602,7 +609,7 @@ if [ -f "$FP_GUARD" ]; then
     env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$FP_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _fprc=${PIPESTATUS[0]}
     [ "$_fprc" -ne 0 ] && COST_RC=1
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$FP_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$FP_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _fpsrc=${PIPESTATUS[0]}
     [ "$_fpsrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 整站文件指纹守卫结束 rc=$_fprc 自检 rc=$_fpsrc"
@@ -621,7 +628,7 @@ if [ -f "$ENGINE_GUARD" ]; then
     env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$ENGINE_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _engrc=${PIPESTATUS[0]}
     [ "$_engrc" -ne 0 ] && COST_RC=1
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$ENGINE_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$ENGINE_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _engsrc=${PIPESTATUS[0]}
     [ "$_engsrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 引擎口径守卫结束 rc=$_engrc 自检 rc=$_engsrc"
@@ -638,7 +645,7 @@ if [ -f "$GROWTH_GUARD" ]; then
     env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$GROWTH_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
     _growthrc=${PIPESTATUS[0]}
     [ "$_growthrc" -ne 0 ] && COST_RC=1
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$GROWTH_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$GROWTH_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _growthsrc=${PIPESTATUS[0]}
     [ "$_growthsrc" -ne 0 ] && COST_RC=1
     echo "[$(date '+%F %T')] 转化链路守卫结束 rc=$_growthrc 自检 rc=$_growthsrc"
@@ -686,7 +693,7 @@ if [ -f "$REPO_GUARD" ]; then
         echo "[$(date '+%F %T')] 仓库漂移守卫结束 $_repo rc=$_repolerc"
     done
     # 造坏自检只跑一次：它自建临时仓库，与具体根目录无关
-    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$REPO_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "$REPO_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _reposrc=${PIPESTATUS[0]}
     [ "$_reposrc" -ne 0 ] && REPO_RC=1
     echo "[$(date '+%F %T')] 仓库漂移造坏自检 rc=$_reposrc"
@@ -739,7 +746,7 @@ else
 
         echo "[$(date '+%F %T')] 独立守卫造坏自检 $_g 开始"
         env PYTHONDONTWRITEBYTECODE=1 XP_E2E_SHOT_DIR="$REPORTS/e2e" \
-            "$E2E_PY" "$APP/$_g" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+            "$E2E_PY" "$APP/$_g" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
         _src=${PIPESTATUS[0]}
         [ "$_src" -ne 0 ] && E2E_RC=1
         echo "[$(date '+%F %T')] 独立守卫造坏自检 $_g 结束 rc=$_src"
@@ -761,7 +768,7 @@ for _g in $SYSTEM_GUARDS; do
     echo "[$(date '+%F %T')] 系统守卫 $_g 结束 rc=$_rc"
 
     echo "[$(date '+%F %T')] 系统守卫造坏自检 $_g 开始"
-    env PYTHONDONTWRITEBYTECODE=1 "$SYSTEM_PY" "$APP/$_g" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    env PYTHONDONTWRITEBYTECODE=1 "$SYSTEM_PY" "$APP/$_g" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _src=${PIPESTATUS[0]}
     [ "$_src" -ne 0 ] && E2E_RC=1
     echo "[$(date '+%F %T')] 系统守卫造坏自检 $_g 结束 rc=$_src"
@@ -783,7 +790,7 @@ else
     echo "[$(date '+%F %T')] 定时任务健康守卫 结束 rc=$_rc"
 
     echo "[$(date '+%F %T')] 定时任务健康守卫造坏自检 开始"
-    /usr/bin/python3 "$CRON_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    /usr/bin/python3 "$CRON_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _src=${PIPESTATUS[0]}
     [ "$_src" -ne 0 ] && E2E_RC=1
     echo "[$(date '+%F %T')] 定时任务健康守卫造坏自检 结束 rc=$_src"
@@ -812,7 +819,7 @@ for _rg in $REQ_GUARDS; do
     echo "[$(date '+%F %T')] 依赖清单守卫 $_rg 结束 rc=$_rc"
 
     echo "[$(date '+%F %T')] 依赖清单守卫造坏自检 $_rg 开始"
-    /usr/bin/python3 "$_rg" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    /usr/bin/python3 "$_rg" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _src=${PIPESTATUS[0]}
     [ "$_src" -ne 0 ] && E2E_RC=1
     echo "[$(date '+%F %T')] 依赖清单守卫造坏自检 $_rg 结束 rc=$_src"
@@ -833,7 +840,7 @@ else
     echo "[$(date '+%F %T')] AI 降噪开关守卫 结束 rc=$_rc"
 
     echo "[$(date '+%F %T')] AI 降噪开关守卫造坏自检 开始"
-    /usr/bin/python3 "$B13_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    /usr/bin/python3 "$B13_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _src=${PIPESTATUS[0]}
     [ "$_src" -ne 0 ] && E2E_RC=1
     echo "[$(date '+%F %T')] AI 降噪开关守卫造坏自检 结束 rc=$_src"
@@ -855,7 +862,7 @@ else
     echo "[$(date '+%F %T')] 高危档抽验结论守卫 结束 rc=$_rc"
 
     echo "[$(date '+%F %T')] 高危档抽验结论守卫造坏自检 开始"
-    /usr/bin/python3 "$HSV_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    /usr/bin/python3 "$HSV_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _src=${PIPESTATUS[0]}
     [ "$_src" -ne 0 ] && E2E_RC=1
     echo "[$(date '+%F %T')] 高危档抽验结论守卫造坏自检 结束 rc=$_src"
@@ -878,7 +885,7 @@ else
     echo "[$(date '+%F %T')] nginx 块口径守卫 结束 rc=$_rc"
 
     echo "[$(date '+%F %T')] nginx 块口径守卫造坏自检 开始"
-    /usr/bin/python3 "$NGX_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    /usr/bin/python3 "$NGX_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _src=${PIPESTATUS[0]}
     [ "$_src" -ne 0 ] && E2E_RC=1
     echo "[$(date '+%F %T')] nginx 块口径守卫造坏自检 结束 rc=$_src"
@@ -902,7 +909,7 @@ else
     echo "[$(date '+%F %T')] 微信回调端点守卫 结束 rc=$_rc"
 
     echo "[$(date '+%F %T')] 微信回调端点守卫造坏自检 开始"
-    /usr/bin/python3 "$WX_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    /usr/bin/python3 "$WX_GUARD" --self-test 2>&1 | sed "s/^/[自检] /" | tee -a "$REPORTS/extended_tests.log"
     _src=${PIPESTATUS[0]}
     [ "$_src" -ne 0 ] && E2E_RC=1
     echo "[$(date '+%F %T')] 微信回调端点守卫造坏自检 结束 rc=$_src"
