@@ -818,6 +818,27 @@ for _rg in $REQ_GUARDS; do
     echo "[$(date '+%F %T')] 依赖清单守卫造坏自检 $_rg 结束 rc=$_src"
 done
 
+# AI 降噪开关守卫（2026-12-06 审计整改新增，老板拍板「默认关闭 + 状态可见」）。
+# QA 轮只跑静态判据：真跑三态要打 3 次生产扫描（每次几十秒到几分钟），
+# 每 6 小时一轮太重；开关改动后人工跑一次 --live（必须跑，否则只验了「关得住」）。
+B13_GUARD=/opt/xinpect-scanner-green/scripts/verify_ai_denoise_switch.py
+if [ ! -f "$B13_GUARD" ]; then
+    echo "[$(date '+%F %T')] ❌ AI 降噪开关守卫缺失: $B13_GUARD" | tee -a "$REPORTS/extended_tests.log"
+    E2E_RC=1
+else
+    echo "[$(date '+%F %T')] AI 降噪开关守卫 开始"
+    /usr/bin/python3 "$B13_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _rc=${PIPESTATUS[0]}
+    [ "$_rc" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] AI 降噪开关守卫 结束 rc=$_rc"
+
+    echo "[$(date '+%F %T')] AI 降噪开关守卫造坏自检 开始"
+    /usr/bin/python3 "$B13_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _src=${PIPESTATUS[0]}
+    [ "$_src" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] AI 降噪开关守卫造坏自检 结束 rc=$_src"
+fi
+
 echo "=========================================================="
 
 # 六段各自的退出码都要算进来：之前只算 QA_RC/PY_RC，分类守卫和引擎守卫
