@@ -404,6 +404,10 @@ def health_check():
 
     scanner_status = "unknown"
     scanner_info = {}
+    # 2026-12-06 审计整改：原来这里只判结论、不留原因，导致 243 次 /health 503
+    # 在 error_logs 里全是 error_message="HTTP 503"、stack_trace 为空，
+    # 唯一还在发生的线上故障因此不可诊断。现在把异常类型/消息/探测目标一并留下。
+    probe_detail = ""
     try:
         health_url = SCANNER_URL.replace('/scan', '/health')
         resp = _requests.get(health_url, timeout=_SCANNER_PROBE_TIMEOUT_SECONDS)
@@ -412,14 +416,18 @@ def health_check():
             scanner_info = resp.json()
         else:
             scanner_status = "degraded"
-    except _requests.exceptions.ConnectionError:
+            probe_detail = f"scanner_http={resp.status_code}"
+    except _requests.exceptions.ConnectionError as _e:
         scanner_status = "down"          # 连不上：引擎真倒了
-    except _requests.exceptions.Timeout:
+        probe_detail = f"ConnectionError: {type(_e).__name__}: {str(_e)[:160]}"
+    except _requests.exceptions.Timeout as _e:
         # 超时多半是引擎正在处理扫描请求，不是倒了。忙不等于病：
         # 判成不健康会让巡检去重启官网，而官网进程里正跑着客户的任务。
         scanner_status = "busy"
-    except Exception:
+        probe_detail = f"Timeout after {_SCANNER_PROBE_TIMEOUT_SECONDS}s"
+    except Exception as _e:
         scanner_status = "down"
+        probe_detail = f"{type(_e).__name__}: {str(_e)[:160]}"
 
     active_scans = 0
     try:
@@ -440,6 +448,17 @@ def health_check():
         }
     }
     http_code = 200 if status == "ok" else 503
+    if http_code != 200:
+        # 让 after_request 的 HTTP_ERROR 记录带上真实原因，而不是光一个 "HTTP 503"
+        try:
+            from flask import g as _g
+            _g.error_reason = (
+                f"/health degraded: scanner={scanner_status} "
+                f"probe_timeout={_SCANNER_PROBE_TIMEOUT_SECONDS}s "
+                f"detail={probe_detail or 'n/a'} active_scans={active_scans}"
+            )
+        except Exception:
+            pass
     return jsonify(result), http_code
 
 # ============================================================
@@ -601,6 +620,7 @@ def log_http_errors(response):
             # Playwright浏览器（功能测试）的401也跳过
             if "chrome" in ua and "linux" in ua and request.path.startswith("/api/"):
                 return response
+        from flask import g
         from modules.db import get_db
         try:
             db = get_db()
@@ -614,12 +634,9 @@ def log_http_errors(response):
                     request.path,
                     request.method,
                     "HTTP_ERROR",
-                    f"HTTP {response.status_code}",
-                    json.dumps({
-                        "args": dict(request.args),
-                        "form": dict(request.form),
-                        "json": request.get_json(silent=True),
-                    }, ensure_ascii=False),
+                    (getattr(g, "error_reason", None)
+                     or f"HTTP {response.status_code}"),
+                    _safe_request_params(),
                     response.status_code,
                     request.remote_addr,
                     request.headers.get("User-Agent", ""),
@@ -629,6 +646,63 @@ def log_http_errors(response):
         except Exception as log_err:
             app.logger.exception("Failed to log HTTP error: %s", log_err)
     return response
+
+
+# ============================================================
+# error_logs 请求参数脱敏（2026-12-06 审计整改）
+# ============================================================
+# 为什么需要：after_request 原来把 request.get_json() 原样写进 request_params。
+# /api/v1/scan 用 JSON 传 code_files（源码全文），一旦 4xx/5xx，整份源码入库 ——
+# 实测 56 行、43MB、单行最大 4.85MB，含完整加密与支付实现。
+# 治本位置在出口：任何收代码的端点出错都不许把代码写进日志表。
+_ERRLOG_SENSITIVE_KEYS = frozenset((
+    "code_files", "code", "content", "file", "files", "source", "source_code",
+    "snippet", "body", "data", "text", "raw",
+    "password", "passwd", "pwd", "secret", "token", "api_key", "apikey",
+    "access_token", "private_key", "credential", "authorization",
+))
+_ERRLOG_MAX_PARAM_CHARS = 2000
+
+
+def _redact_obj(obj, depth=0):
+    """递归抹掉敏感键的值；深度上限防止恶意嵌套拖垮日志写入。"""
+    if depth > 6:
+        return "<truncated:depth>"
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            if isinstance(k, str) and k.strip().lower() in _ERRLOG_SENSITIVE_KEYS:
+                try:
+                    n = len(v) if hasattr(v, "__len__") else 0
+                except Exception:
+                    n = 0
+                out[k] = f"<redacted:{n}>"
+            else:
+                out[k] = _redact_obj(v, depth + 1)
+        return out
+    if isinstance(obj, list):
+        if len(obj) > 50:
+            return [_redact_obj(x, depth + 1) for x in obj[:50]] + ["<truncated:list>"]
+        return [_redact_obj(x, depth + 1) for x in obj]
+    if isinstance(obj, str) and len(obj) > 500:
+        return obj[:500] + f"<truncated:{len(obj)}>"
+    return obj
+
+
+def _safe_request_params():
+    """给 error_logs 用的请求参数：脱敏 + 截断，永不返回原始源码。"""
+    try:
+        payload = {
+            "args": _redact_obj(dict(request.args)),
+            "form": _redact_obj(dict(request.form)),
+            "json": _redact_obj(request.get_json(silent=True)),
+        }
+        text = json.dumps(payload, ensure_ascii=False)
+    except Exception as _e:
+        return json.dumps({"_redact_error": type(_e).__name__}, ensure_ascii=False)
+    if len(text) > _ERRLOG_MAX_PARAM_CHARS:
+        return text[:_ERRLOG_MAX_PARAM_CHARS] + f'...<truncated:{len(text)}>'
+    return text
 
 
 # ============================================================

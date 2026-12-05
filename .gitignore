@@ -29,6 +29,7 @@ monitoring/status.json
 monitoring/heal_state.json
 critical_path_state.json
 data/queue_payloads/
+data/cron_health_state.json
 
 # ── 凭据：只存在于仓库外 ─────────────────────────────────────────────
 # 扫描器 API 凭据在 /etc/xinpect/monitor.key（640 root:ubuntu），

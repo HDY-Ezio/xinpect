@@ -41,8 +41,8 @@ window.xpColor = function (name, fallback) {
     <link rel="stylesheet" href="{{ url_for('static', filename='fonts/noto-sans-sc.local.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='fonts/jetbrains-mono.local.css') }}">
     <!-- 扫描等待界面：全站唯一一份，首页/试扫/上传页共用，不复制粘贴 -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/scan-fx.css') }}?v=20261109.8">
-    <script src="{{ url_for('static', filename='js/scan-fx.js') }}?v=20261105"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/scan-fx.css') }}?v={{ asset_v }}">
+    <script src="{{ url_for('static', filename='js/scan-fx.js') }}?v={{ asset_v }}"></script>
     <link rel="icon" type="image/png" sizes="128x128" href="{{ url_for('static', filename='xinpect-mark-128.png') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
 {% block extra_head %}{% endblock %}

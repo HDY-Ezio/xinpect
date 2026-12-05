@@ -718,7 +718,7 @@ E2E_PY=/opt/xinpect-e2e/venv/bin/python
 # 浏览器守卫要 venv 里的 playwright；业务链要系统环境里的 Flask 和扫描配置。
 # 两个清单都是 test_qa_mount_completeness.py 的事实来源，加文件就加进对应清单。
 STANDALONE_GUARDS="tests/test_try_page_e2e.py tests/test_invoice_page_e2e.py tests/test_orders_page_e2e.py tests/test_e2e_proc_leak.py tests/test_public_usability.py"
-SYSTEM_GUARDS="tests/test_business_journey.py"
+SYSTEM_GUARDS="tests/test_business_journey.py tests/verify_nginx_blocks.py"
 SYSTEM_PY=/usr/bin/python3
 if [ ! -x "$E2E_PY" ]; then
     echo "[$(date '+%F %T')] ❌ 前端实点守卫环境缺失（$E2E_PY），这一层没跑，不能算绿" | tee -a "$REPORTS/extended_tests.log"
@@ -765,6 +765,57 @@ for _g in $SYSTEM_GUARDS; do
     _src=${PIPESTATUS[0]}
     [ "$_src" -ne 0 ] && E2E_RC=1
     echo "[$(date '+%F %T')] 系统守卫造坏自检 $_g 结束 rc=$_src"
+done
+
+# 定时任务健康守卫（2026-12-06 审计整改新增）。
+# 为什么不进 SYSTEM_GUARDS：那个循环不带参数，而这个守卫必须带
+#   --no-alert  QA 轮不发告警邮件（每日 cron 才是告警出口）
+#   --no-state  QA 轮不推进日志偏移，否则会把每日 cron 该看的新内容吃掉
+CRON_GUARD=/opt/xinpect-website/scripts/check_cron_health.py
+if [ ! -f "$CRON_GUARD" ]; then
+    echo "[$(date '+%F %T')] ❌ 定时任务健康守卫缺失: $CRON_GUARD" | tee -a "$REPORTS/extended_tests.log"
+    E2E_RC=1
+else
+    echo "[$(date '+%F %T')] 定时任务健康守卫 开始"
+    /usr/bin/python3 "$CRON_GUARD" --no-alert --no-state 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _rc=${PIPESTATUS[0]}
+    [ "$_rc" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] 定时任务健康守卫 结束 rc=$_rc"
+
+    echo "[$(date '+%F %T')] 定时任务健康守卫造坏自检 开始"
+    /usr/bin/python3 "$CRON_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _src=${PIPESTATUS[0]}
+    [ "$_src" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] 定时任务健康守卫造坏自检 结束 rc=$_src"
+fi
+
+# 依赖清单守卫（2026-12-06 审计整改新增）。
+# 为什么独立一段、不进 SYSTEM_GUARDS：
+#   1) 扫描器那份守卫住在 /opt/xinpect-scanner-green/scripts/，不在 $APP 下，
+#      放进 SYSTEM_GUARDS 会被「$APP/$_g 不存在」判红；
+#   2) 两个守卫在 QA 轮一律用 --quick：QA 每 6 小时跑一次，每次建干净 venv
+#      装 25 个 tree-sitter 包会把机器拖垮，而且那也证明不了什么——
+#      「当前环境可 import + 源码无漏写」才是每轮该盯的；
+#      「清单可重装」由不带 --quick 的真跑验证过（21/21 语言真解析通过），
+#      改清单后人工跑一次即可。
+REQ_GUARDS="/opt/xinpect-website/scripts/verify_requirements.py /opt/xinpect-scanner-green/scripts/verify_requirements.py"
+for _rg in $REQ_GUARDS; do
+    if [ ! -f "$_rg" ]; then
+        echo "[$(date '+%F %T')] ❌ 依赖清单守卫缺失: $_rg" | tee -a "$REPORTS/extended_tests.log"
+        E2E_RC=1
+        continue
+    fi
+    echo "[$(date '+%F %T')] 依赖清单守卫 $_rg 开始"
+    /usr/bin/python3 "$_rg" --quick 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _rc=${PIPESTATUS[0]}
+    [ "$_rc" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] 依赖清单守卫 $_rg 结束 rc=$_rc"
+
+    echo "[$(date '+%F %T')] 依赖清单守卫造坏自检 $_rg 开始"
+    /usr/bin/python3 "$_rg" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _src=${PIPESTATUS[0]}
+    [ "$_src" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] 依赖清单守卫造坏自检 $_rg 结束 rc=$_src"
 done
 
 echo "=========================================================="

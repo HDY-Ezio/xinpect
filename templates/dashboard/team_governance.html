@@ -3,7 +3,7 @@
 {% block title %}{{ team.name }} - 团队治理 - 煋鉴 Xinpect{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/team.css') }}?v=20261109.1">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/team.css') }}?v={{ asset_v }}">
 <style>
     /* Tab 导航 */
     .team-page .tabs {

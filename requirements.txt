@@ -1,3 +1,37 @@
-Flask==3.0.3
-Werkzeug==3.0.3
-requests==2.32.3
+# 煋鉴官网（app.py）运行期依赖
+#
+# [2026-12-06 审计整改] 本文件原来写 Flask==3.0.3 / Werkzeug==3.0.3 / requests==2.32.3，
+# 三个版本号全部与生产不符（实际 3.1.3 / 3.1.8 / 2.34.2），且漏了 Markdown ——
+# modules/blog.py:30 是顶层 `import markdown as _md`，缺了博客页整片 500。
+# 版本按生产实测值写下限 + 主版本上限：下限保证不会装回缺功能的旧版，
+# 上限挡住还没验过的大版本（Flask 4 / requests 3 的行为变化未在生产验证）。
+#
+# 校验方式：scripts/verify_requirements.py
+# Python >= 3.10（生产 3.12）
+
+# ---- Web 框架（硬依赖，缺了起不来）----
+Flask>=3.1.3,<4.0.0
+Werkzeug>=3.1.8,<4.0.0
+
+# ---- HTTP 客户端（调扫描器 / 支付 / GitHub，硬依赖）----
+requests>=2.34.2,<3.0.0
+
+# ---- 博客与帮助正文渲染（modules/blog.py 顶层 import，硬依赖）----
+Markdown>=3.10,<4.0
+
+# ---- 以下为「按需」依赖：代码里都在 try 里 import，缺了只降级不崩 ----
+# 但降级是静默的（博客正文不渲染、团队二维码不出图、GitHub 走不了代理），
+# 装全才是完整功能，故列在此处并注明用途。
+
+# 团队治理页生成邀请二维码（modules/team_governance.py:1225）
+qrcode>=8.2,<9.0
+
+# GitHub OAuth / Git 集成走 SOCKS5 代理（modules/github_oauth.py:29、git_integration.py:40）
+PySocks>=1.7.1,<2.0
+
+# 排队系统用 Redis 做后端（queue_system/queue_manager.py:51）
+redis>=4.3.4,<5.0
+
+# ---- 以下仅测试/工具用，不影响线上运行 ----
+# playwright>=1.60.0,<2.0     # tests/ 与 scripts/ 的真浏览器验收
+# pyflakes                      # 已 vendored 在 scripts/vendor/pyflakes/

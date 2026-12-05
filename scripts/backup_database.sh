@@ -17,6 +17,12 @@ CHECKSUM_FILE="${BACKUP_DIR}/xinpect_backup_${DATE}.md5"
 RETENTION_DAYS=7
 MIN_SIZE_KB=1  # 最小备份文件大小（KB），低于此值告警
 
+# 2026-12-06 审计整改：本脚本改由 xinpect-web 身份跑（cron 已改），
+# 而 cron/ssh 继承的工作目录可能是 /home/ubuntu —— xinpect-web 穿不过去，
+# find 结束时会报 "Failed to restore initial working directory: Permission denied"。
+# 先切到一个自己一定可进的目录，噪音就没了（否则定时任务健康守卫会一直判红）。
+cd "$BACKUP_DIR" 2>/dev/null || cd /tmp || true
+
 # ======================== 颜色 ========================
 RED='\033[0;31m'; GREEN_C='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 log()  { echo -e "${GREEN_C}[$(date '+%Y-%m-%d %H:%M:%S')]${NC} $*"; }
