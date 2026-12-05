@@ -839,6 +839,28 @@ else
     echo "[$(date '+%F %T')] AI 降噪开关守卫造坏自检 结束 rc=$_src"
 fi
 
+# 高危档抽验结论守卫（2026-12-06 审计整改新增，老板拍板「先把高危档全量抽验一遍」）。
+# 本轮抽验坐实高危档误报率 88.5%（判假 36 条 + 重复 1 条 / 已判 43 条）。
+# QA 轮只跑静态判据：结论文件有没有被改坏、覆盖面有没有被做小。
+# --live 要读 30 项目语料明细，每 6 小时一轮太重；处置动作后人工跑一次。
+HSV_GUARD=/opt/xinpect-scanner-green/scripts/verify_high_severity_verdicts.py
+if [ ! -f "$HSV_GUARD" ]; then
+    echo "[$(date '+%F %T')] ❌ 高危档抽验结论守卫缺失: $HSV_GUARD" | tee -a "$REPORTS/extended_tests.log"
+    E2E_RC=1
+else
+    echo "[$(date '+%F %T')] 高危档抽验结论守卫 开始"
+    /usr/bin/python3 "$HSV_GUARD" 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _rc=${PIPESTATUS[0]}
+    [ "$_rc" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] 高危档抽验结论守卫 结束 rc=$_rc"
+
+    echo "[$(date '+%F %T')] 高危档抽验结论守卫造坏自检 开始"
+    /usr/bin/python3 "$HSV_GUARD" --self-test 2>&1 | tee -a "$REPORTS/extended_tests.log"
+    _src=${PIPESTATUS[0]}
+    [ "$_src" -ne 0 ] && E2E_RC=1
+    echo "[$(date '+%F %T')] 高危档抽验结论守卫造坏自检 结束 rc=$_src"
+fi
+
 echo "=========================================================="
 
 # 六段各自的退出码都要算进来：之前只算 QA_RC/PY_RC，分类守卫和引擎守卫
