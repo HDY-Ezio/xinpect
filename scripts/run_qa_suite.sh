@@ -175,6 +175,7 @@ if ! /usr/bin/python3 -c "import pytest" 2>/dev/null; then
         test_grade_risk_cap.py \
         test_style_not_scored.py \
         test_outbound_numbers.py \
+        test_engine_scope_claim.py \
         test_nav_single_source.py \
         test_safe_write_contract.py \
         test_scenario_checklist.py \
@@ -233,6 +234,7 @@ else
         tests/test_grade_sample_cap.py \
         tests/test_style_not_scored.py \
         tests/test_outbound_numbers.py \
+        tests/test_engine_scope_claim.py \
         tests/test_nav_single_source.py \
         tests/test_safe_write_contract.py \
         tests/test_scenario_checklist.py \
