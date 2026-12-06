@@ -290,16 +290,46 @@ def check_database():
         f"{WEBSITE_DIR}/menfang.db",
     ]
     
+    # 「找到数据库」不等于「文件存在」。0 字节文件 / 无表的库都可能是误建产物，
+    # 而 PRAGMA integrity_check 对空文件返回 ok —— 真库缺失时会假绿。
+    # 所以先判「非空 + 有表」，不满足就继续往下一个候选找。
+    def _is_real_db(path):
+        try:
+            if os.path.getsize(path) <= 0:
+                return False, "0 字节"
+        except OSError as e:
+            return False, str(e)[:60]
+        try:
+            conn = sqlite3.connect(path)
+            n = conn.execute(
+                "SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+            conn.close()
+        except Exception as e:
+            return False, str(e)[:60]
+        if n <= 0:
+            return False, "无表"
+        return True, "%d 张表" % n
+
     found_db = None
+    skipped = []
     for db_path in db_candidates:
-        if os.path.exists(db_path):
+        if not os.path.exists(db_path):
+            continue
+        ok, why = _is_real_db(db_path)
+        if ok:
             found_db = db_path
             break
-    
+        skipped.append("%s（%s）" % (os.path.basename(db_path), why))
+
+    if skipped:
+        warn("跳过不可用候选库: %s" % "; ".join(skipped))
+
     if not found_db:
-        warn("未找到数据库文件")
+        # 候选全不可用是真问题：数据库完整性从此无人检查。
+        # 原来只 warn（不判红），等于这个检查可以永久静默失效。
+        check("数据库完整性", False, "未找到可用数据库文件")
         return
-    
+
     try:
         conn = sqlite3.connect(found_db)
         cursor = conn.execute("PRAGMA integrity_check")
