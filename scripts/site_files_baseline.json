@@ -146,7 +146,7 @@
     "scripts/run_cold_outreach.sh": "f4b6558dad69ebca6164b9536bc59c20",
     "scripts/run_membership_reminder.sh": "38593ebb4f88548113aa0f02405312c1",
     "scripts/run_paid_audit.sh": "67d7e55b1696b31357281b4172fb0e14",
-    "scripts/run_qa_suite.sh": "42325d8ef99673b5f9e0546722d1b860",
+    "scripts/run_qa_suite.sh": "0be332e738dfdd23565e1f1a21086a17",
     "scripts/run_recall_never_scanned.sh": "59584b3e747909ade5f5e81b959e2c26",
     "scripts/run_scan_cost_report.sh": "9296332670be4e88af7c8ff44ac64855",
     "scripts/sample_report.json": "1ae98bd60c5fbfb6568e395f3bfdcbba",
@@ -862,7 +862,7 @@
     "tests/verify_visitor_scope.py": "93a14f06666e976e8a710a9f38730435",
     "tests/verify_visitor_scope_selftest.py": "bdca822ed73161d12622531ed5a56ca3"
   },
-  "generated_at": "2026-12-06T10:36:51+08:00",
+  "generated_at": "2026-12-06T13:35:17+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -879,9 +879,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "3c117d671065093e6001440430feda91a9069557578e2274d1ae169e0a782a85",
+  "integrity": "2ffba4531e09cbb31722628f110bdab70fe9db5397703008677e8f2599aac2f6",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "挂载 test_engine_scope_claim 到 QA 套件两个清单"
+  "task": "挂载 4 个引擎守卫进 QA 套件 ENG_RC 循环"
 }
