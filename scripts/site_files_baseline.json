@@ -883,5 +883,5 @@
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "挂载 4 个引擎守卫进 QA 套件 ENG_RC 循环"
+  "task": "把本轮新增的引擎守卫挂进 QA 套件 ENG_RC 循环"
 }

@@ -43,7 +43,11 @@ JOBS = [
 
     ('全站自检(6小时)', 'root',
      'run_qa_suite.sh',
-     '/opt/xinpect-website/tests/reports/cron.log', 7 * H, 50),
+     # 2026-12-06：crontab 里这条任务的业务输出已改到 /var/log/xinpect/cron.log
+     # （作业级开始/结束标记写 qa_job.log，业务全量进 cron.log）。
+     # 原先指的 tests/reports/cron.log 停在 06:08 就没人写了 —— 判据指向了
+     # 一个已经废弃的路径，于是「任务在跑」被判成「7.6 小时没新产出」。
+     '/var/log/xinpect/cron.log', 7 * H, 50),
 
     ('扫描缓存清理(每日)', 'root',
      'run_cache_purge.sh',
