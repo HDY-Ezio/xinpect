@@ -35,7 +35,17 @@ CONSTANTS_REL = "modules/constants.py"
 
 CN_NUM = {"六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 CLAIM_RE = re.compile(r"(\d+|[六七八九十])\s*(?:大|个)\s*(?:规则)?引擎")
-SCOPE_RE = re.compile(r"E1\s*[~\-]\s*E(\d+)[^\n]{0,16}?(?:全|并行)")
+# 范围声明的形态是「E1~E7 全引擎 / 全引擎并行 / E1-E7 并行扫描」——
+# 「全」后面跟的是引擎类名词，说的是引擎本身。
+# 而 index.html:938 那句注释「rows 里 E1~E5 全是真实检出」讲的是
+# 示例数据里哪几档出了真实检出，不是引擎总数。后面的「全」跟的是系词「是」。
+# 早先的正则只写 (?:全|并行)，「全是」的「全」直接撞上，
+# 把一句示例说明判成「声明 5 个引擎，应为 7」。
+# 判据收紧：「全」后面必须是引擎类名词；「并行」后面必须是扫描类动词。
+SCOPE_RE = re.compile(
+    r"E1\s*[~-]\s*E(\d+)[^\n]{0,16}?"
+    r"(?:全(?=\s*(?:引擎|规则引擎|模块))|并行(?=\s*(?:扫描|检测|运行)))"
+)
 BRAIN_BLOCK = re.compile(r"BRAIN_MODULES\s*=\s*\{([\s\S]*?)\n\}")
 MODULE_RE = re.compile(r"['\"]engine\.e(\d+)_[A-Za-z0-9_]+['\"]")
 BRAINS_BLOCK = re.compile(r"^BRAINS\s*=\s*\[([\s\S]*?)^\]", re.M)
@@ -255,6 +265,9 @@ def self_test():
         ("删掉事实源会判红", lambda r, rt: (r / FACTS_REL).unlink(), True),
         ("删掉运行时代码会判红", lambda r, rt: rt.unlink(), True),
         ("把所有对外声明删光会判红", lambda r, rt: _drop_claims(r), True),
+        ("示例说明「E1~E5 全是真实检出」不该被当成范围声明",
+         lambda r, rt: (r / "templates/index.html").write_text(
+             "// rows 里 E1~E5 全是真实检出（flask 3.1.3）\n", encoding="utf-8"), False),
         ("档位描述 E1-E5 不该被当成总数声明", lambda r, rt: None, False),
         ("只改时间戳不改内容必须判绿",
          lambda r, rt: __import__("os").utime(r / "templates/index.html", (1, 1)), False),
