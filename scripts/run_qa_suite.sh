@@ -333,7 +333,7 @@ fi
 # 跨文件污点只在 green 上跑（属主 xinpect-scan）；这两个守卫挂了说明
 # 「分层项目的注入又漏了」或「AI 又会凭没证据判误报」，都属于不能静默的问题。
 ENG_RC=0
-for _guard in verify_py_cross_taint.py verify_cross_file_taint.py verify_dart_taint.py verify_dialect_keys.py verify_cross_process_recall.py verify_fp_filter_evidence.py verify_e2_capability_wiring.py verify_file_batch_enhance.py verify_scan_budget.py verify_jev_batch_arbitration.py verify_tpm_limiter.py; do
+for _guard in verify_py_cross_taint.py verify_cross_file_taint.py verify_dart_taint.py verify_dialect_keys.py verify_cross_process_recall.py verify_fp_filter_evidence.py verify_e2_capability_wiring.py verify_file_batch_enhance.py verify_scan_budget.py verify_jev_batch_arbitration.py verify_tpm_limiter.py test_nplus1_loop_scope.py test_nplus1_db_receiver.py test_emit_dryrun_purity.py test_grouper_determinism.py; do
     if [ -f "/opt/xinpect-scanner-green/tests/$_guard" ]; then
         echo "[$(date '+%F %T')] 引擎守卫 $_guard 开始"
         sudo -u xinpect-scan env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 "/opt/xinpect-scanner-green/tests/$_guard" \
