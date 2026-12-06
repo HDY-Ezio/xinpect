@@ -792,7 +792,7 @@
     "tests/test_business_logic.py": "4d592f32de323fad323f9f55bbdd103f",
     "tests/test_category_dimension.py": "9e3716ed9d4d5ce6c0e55cde8e3a1d0e",
     "tests/test_consistency.py": "34bd840028a2bd14f6526b461fbbf672",
-    "tests/test_cron_jobs_liveness.py": "4bb212cc93cabe9d5450f75102c1e48e",
+    "tests/test_cron_jobs_liveness.py": "6acbd75eed414b6a684998813daeea2d",
     "tests/test_dashboard_mobile.py": "d5da1c44db29eab9cc11e6f1f0ea2530",
     "tests/test_dispatcher_import_safety.py": "0ee8f95283a46c0b03d2bc3c179bbc4d",
     "tests/test_e2e_proc_leak.py": "228c63e70993eef459789d14de0f01e8",
@@ -862,7 +862,7 @@
     "tests/verify_visitor_scope.py": "93a14f06666e976e8a710a9f38730435",
     "tests/verify_visitor_scope_selftest.py": "bdca822ed73161d12622531ed5a56ca3"
   },
-  "generated_at": "2026-12-06T13:35:17+08:00",
+  "generated_at": "2026-12-06T13:48:09+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -879,9 +879,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "2ffba4531e09cbb31722628f110bdab70fe9db5397703008677e8f2599aac2f6",
+  "integrity": "5a4ac24a84b6f06eeaeccafdb63031a90e9106dbda334ef3d9c1719b924a0085",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "把本轮新增的引擎守卫挂进 QA 套件 ENG_RC 循环"
+  "task": "把本轮新增的引擎守卫挂进 QA 套件 ENG_RC 循环；修正 cron 活性守卫路径"
 }
