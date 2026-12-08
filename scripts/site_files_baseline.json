@@ -1,5 +1,5 @@
 {
-  "count": 860,
+  "count": 861,
   "files": {
     "app.py": "06305456cc8d891320b85380b38fd781",
     "codeact/scripts/monitor_user15.py": "a799821d86174779fa0d641a9aec54f6",
@@ -23,6 +23,7 @@
     "content/blog/2026-11-30-sensitive-data-three-exits.md": "27f6905bed41d458e9b4d4ed14a3d3f6",
     "content/blog/2026-12-03-regex-ast-authorization-gap.md": "1a4b883076fb6b3a9a9b511c6684e8b8",
     "content/blog/2026-12-04-vuln-ranking-review.md": "941263cce9752154dc25500ea145bf95",
+    "content/blog/2026-12-07-git-diff-authorization-check.md": "74deb69441485d6fc7d05060cb94fb8e",
     "design.md": "dc0cc187c74573f5ec5215563fdb6c85",
     "docker-deploy/Dockerfile": "cfc49122f08c437dcae093deb6ad0e39",
     "docker-deploy/deploy.sh": "340bc0499a8602bd3098bba8aa3afcef",
@@ -699,7 +700,7 @@
     "static/img/blog/fig2-bad-code-32E.png": "e24e50b365cce263f8d917df7b3c7e09",
     "static/js/main.js": "b40b43652a478a900b143b8cc6d944f8",
     "static/js/scan-fx.js": "75411dc6815fbc11bc52e8291afd4dfe",
-    "static/llms.txt": "dd4897302a7c9a6ca050ea7bc64c227f",
+    "static/llms.txt": "ca394af2a5ec265e3cb55a4f57fb85a0",
     "static/og-default.png": "9ede0743fc7477448c3f15b1aa6554a1",
     "static/pages/about.html": "a696e27f93cfdab81fdcb8fae164f34e",
     "static/pages/product.html": "17bcc9357dee5f1fa07118113b0ad8d8",
@@ -862,7 +863,7 @@
     "tests/verify_visitor_scope.py": "93a14f06666e976e8a710a9f38730435",
     "tests/verify_visitor_scope_selftest.py": "bdca822ed73161d12622531ed5a56ca3"
   },
-  "generated_at": "2026-12-06T13:48:09+08:00",
+  "generated_at": "2026-12-08T21:03:43+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -879,9 +880,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "5a4ac24a84b6f06eeaeccafdb63031a90e9106dbda334ef3d9c1719b924a0085",
+  "integrity": "1649dd934e1d9b15257b3e97c3669f3ef0eb6554f7e7a7dda317441ff394f305",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "把本轮新增的引擎守卫挂进 QA 套件 ENG_RC 循环；修正 cron 活性守卫路径"
+  "task": "补签 12-07 发布：新增越权 diff 博客与 llms.txt 对外说明同步"
 }
