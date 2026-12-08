@@ -109,7 +109,7 @@
     "scripts/blue_green_sync_check.py": "3eba055c1400f7d944c68e760b788f1c",
     "scripts/build_sample_report.py": "1db1e54daebdb890f26224dbfc7a3c1e",
     "scripts/check_backup.sh": "9619ec0e72a2e96b8802bb971c37d0b1",
-    "scripts/check_cron_health.py": "038c3607f539b047f7b30eaeffdd32ae",
+    "scripts/check_cron_health.py": "a595371862f0e0cd11e75bb10fae915c",
     "scripts/cleanup_error_logs.py": "692272e26ee58736cab3c3e338e55dde",
     "scripts/cold_outreach.py": "1004f411ae187ba7271a55201184bd94",
     "scripts/collect_all_errors.sh": "9dfa6af4ee31f1e86ae582f2baa87bc5",
@@ -863,7 +863,7 @@
     "tests/verify_visitor_scope.py": "93a14f06666e976e8a710a9f38730435",
     "tests/verify_visitor_scope_selftest.py": "bdca822ed73161d12622531ed5a56ca3"
   },
-  "generated_at": "2026-12-08T21:03:43+08:00",
+  "generated_at": "2026-12-08T21:23:04+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -880,9 +880,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "1649dd934e1d9b15257b3e97c3669f3ef0eb6554f7e7a7dda317441ff394f305",
+  "integrity": "a3129d589ac3960f4b69f66b2f6c2c6f198ba0497e49e083517213f64f54a397",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "补签 12-07 发布：新增越权 diff 博客与 llms.txt 对外说明同步"
+  "task": "修 QA 五段判红：cron 退出码取到 date 的、告警正文不带明细、定时健康自检样本时间戳漂移与共用脚本认领调度记录"
 }

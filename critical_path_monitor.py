@@ -203,6 +203,59 @@ def should_alert(alert_key, state):
 
 QA_RESULT_FILE = '/opt/xinpect-website/tests/reports/last_result.json'
 QA_RESULT_MAX_AGE = 8 * 3600
+QA_LOG_FILE = '/opt/xinpect-website/tests/reports/extended_tests.log'
+# 只取判红行；自检的坏例输出带 [自检] 前缀，那些是「坏例生效」的证据，不算失败。
+QA_DETAIL_LINES = 12
+QA_DETAIL_MARKERS = ('❌', 'FAIL:', 'FAILED ', 'AssertionError', '判据失守')
+
+
+def qa_failure_detail(bad_segments, log_path=QA_LOG_FILE, limit=QA_DETAIL_LINES):
+    """从 QA 日志尾部抓判红行，附进告警正文。抓不到就返回空串，不编。
+
+    只做搬运：判红的是守卫，这里不重新判断对错。
+    自检的坏例输出带 [自检] 前缀 —— 那是「坏例生效」的证据，不是失败，跳过。
+    """
+    try:
+        sz = os.path.getsize(log_path)
+        with open(log_path, 'rb') as f:
+            if sz > 2 * 1024 * 1024:
+                f.seek(sz - 2 * 1024 * 1024)
+            text = f.read().decode('utf-8', 'ignore')
+    except Exception:
+        return ''
+    out = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s.startswith('[自检]'):
+            continue
+        # 坏例生效行不是失败：自检造坏成功时打的就是
+        #   ok  判红：预算用完不再拦  →  AssertionError: FAIL: ...
+        # 抓进来等于把「我造坏成功了」当成「出事了」报出去。
+        if s[:2] in ('ok', 'OK') and '判红' in s:
+            continue
+        if '→  AssertionError' in s or '→ AssertionError' in s:
+            continue
+        if any(m in s for m in QA_DETAIL_MARKERS):
+            out.append('    · ' + s[:200])
+    if not out:
+        return ''
+    # 日志尾部 2MB 跨了最近两三轮 QA，同一句失败会重复出现。
+    # 去重但保留最后一次出现的顺序 —— 重复的条目会让读的人以为问题有两份。
+    seen = set()
+    uniq = []
+    for line in reversed(out):
+        key = line[6:].strip()
+        if key in seen:
+            continue
+        seen.add(key)
+        uniq.append(line)
+    out = list(reversed(uniq))
+    tail = out[-limit:]
+    more = len(out) - len(tail)
+    body = '\n'.join(tail)
+    if more > 0:
+        body += '\n    …还有 %d 条' % more
+    return body
 
 
 def check_selfcheck_result(path=QA_RESULT_FILE, now=None):
@@ -222,7 +275,11 @@ def check_selfcheck_result(path=QA_RESULT_FILE, now=None):
             return ['全站自检已 %.1f 小时没有新结论（应每 6 小时一次）' % (age / 3600)]
         if not d.get('ok'):
             bad = sorted(k for k, v in (d.get('rc') or {}).items() if v)
-            return ['全站自检失败：%s' % ('、'.join(bad) + ' 段不通过' if bad else '原因未知')]
+            head = '全站自检失败：%s' % ('、'.join(bad) + ' 段不通过' if bad else '原因未知')
+            detail = qa_failure_detail(bad)
+            if detail:
+                return [head + '\n' + detail]
+            return [head + '\n（明细抓不到，请看 tests/reports/extended_tests.log 尾部）']
         return []
     except Exception as e:
         return ['全站自检结论读不出来（%s）' % str(e)[:60]]

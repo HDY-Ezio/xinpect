@@ -210,10 +210,18 @@ def _syslog_tail(path='/var/log/syslog', limit=5 * 1024 * 1024):
 def last_trigger(tokens, log=None, syslog_text=None):
     """返回 (这条任务最近一次被 cron 触发的 epoch 或 None, syslog 里有没有 CRON 记录)。
 
-    匹配用两把钥匙：脚本路径，以及**日志路径**。
-    只用脚本路径会漏掉 `cd 某目录 && python 相对脚本.py` 这种写法（xinpect_monitor.py
-    就是这样，令牌一个都提不出来），于是把「每 5 分钟都在跑」判成「最近没被调度」。
-    cron 记的 CMD 里带着重定向目标，日志路径是每条任务都有的可靠钥匙。
+    钥匙只用**日志路径**；令牌（脚本路径）只在拿不到日志路径时才用。
+
+    为什么不能两把并联（2026-12-08 查实）：
+      两条任务共用同一脚本、各写不同日志时，令牌钥匙会让已停的那条认领到
+      另一条的触发记录，被判成「仍在调度」—— 真停了的任务漏报。
+      日志路径是每条任务都有的可靠钥匙（cron 记的 CMD 带着重定向目标），
+      令牌只在日志路径缺失时兜底。收窄判据：宁可「判不了」，也不认领别人的记录。
+
+    为什么必须留令牌这把钥匙：
+      `cd 某目录 && python 相对脚本.py`（xinpect_monitor.py 就是这样）令牌一个都
+      提不出来，但那种写法**必然**带 `>> 日志` 重定向，日志路径一定拿得到。
+      真正拿不到日志路径的只有裸命令（无重定向），那时才需要令牌兜底。
     """
     text = _syslog_tail() if syslog_text is None else syslog_text
     seen_any = False
@@ -221,7 +229,11 @@ def last_trigger(tokens, log=None, syslog_text=None):
     for m in CRON_CMD_RE.finditer(text):
         seen_any = True
         cmd = m.group(3)
-        if not ((log and log in cmd) or any(t in cmd for t in tokens)):
+        if log:
+            matched = log in cmd
+        else:
+            matched = any(t in cmd for t in tokens)
+        if not matched:
             continue
         try:
             ts = datetime.fromisoformat(m.group(1)).timestamp()
@@ -446,18 +458,34 @@ def self_test():
                     % (SELF_PATH, self_log), self_log)
         jobs.append(self_job)
         state = {log: 0 for _u, _l, _r, log in jobs}
+        # 固定 now：syslog 时间戳是写死的，now 若取真实时间，样本一过期
+        # 「最近 24 小时内被触发过」就不成立，好例会被判成坏例（2026-12-08 就是
+        # 这么假红的）。判据一个字不改，改的是测试里那个会漂移的锚点。
+        fixed_now = datetime.fromisoformat("2026-12-06T08:30:00+08:00").timestamp()
         syslog_text = (
             "2026-12-06T08:20:01.900820+08:00 localhost CRON[1]: (root) CMD "
             "(/usr/bin/python3 %s >> %s 2>&1)\n"
             "2026-12-06T08:25:01.900820+08:00 localhost CRON[2]: (root) CMD "
             "(cd %s && /usr/bin/python3 rel.py >> %s 2>&1)\n"
             % (script, stale_log, td, cd_log))
+        # 确实停了的坏例：日志同样 30 天没更新，但 syslog 里它最近没被触发过
+        # （触发记录在 5 天前，超出 24 小时窗口）。
+        dead_log = mklog('dead.log', good)
+        os.utime(dead_log, (old, old))
+        dead_job = ('root', 9, '0 4 * * * /usr/bin/python3 %s >> %s 2>&1'
+                    % (script, dead_log), dead_log)
+        jobs.append(dead_job)
+        state[dead_log] = 0
+        syslog_text += (
+            "2026-12-01T08:20:01.900820+08:00 localhost CRON[3]: (root) CMD "
+            "(/usr/bin/python3 %s >> %s 2>&1)\n" % (script, dead_log))
         artifacts = [("新鲜产物", art_ok, 24), ("过期产物", art_old, 24),
                      ("缺失产物", art_missing, 24)]
 
         errs, warns, notes, _legacy, _checked, _ns = check(
             artifacts=artifacts, jobs=jobs, state=state, extra_mine={mine_log},
-            ancestor_cmds=[], syslog_text=syslog_text, own_prefixes=(td + '/',))
+            ancestor_cmds=[], syslog_text=syslog_text,
+            own_prefixes=(td + '/',), now=fixed_now)
 
         blob = "\n".join(errs)
         wblob = "\n".join(warns)
@@ -514,6 +542,12 @@ def self_test():
             fails.append("正常日志被误判")
         else:
             print("  好例 OK  check() 正常日志")
+        # 判据的另一头：确实停了（syslog 里最近 24 小时没它）必须判「可能已停」。
+        # 缺这条就只验了「仍在调度不判红」，没验「真停了要判红」。
+        if dead_log not in wblob:
+            fails.append("确实停了的任务没被判「可能已停」（只验了好例那一头）")
+        else:
+            print("  判红 OK  check() 任务确实已停")
 
     if fails:
         for f in fails:
