@@ -1,7 +1,8 @@
 {
-  "count": 861,
+  "count": 871,
   "files": {
     "app.py": "06305456cc8d891320b85380b38fd781",
+    "base.html": "f67d3b1d4f4cfc1ca528a6b024542f86",
     "codeact/scripts/monitor_user15.py": "a799821d86174779fa0d641a9aec54f6",
     "codeact/scripts/run_monitor.sh": "d5b6fb947a22230d7c0b9516ecf96e9d",
     "config/engines.json": "a7b77a81b4aec85049ef63417d2bf35e",
@@ -24,6 +25,9 @@
     "content/blog/2026-12-03-regex-ast-authorization-gap.md": "1a4b883076fb6b3a9a9b511c6684e8b8",
     "content/blog/2026-12-04-vuln-ranking-review.md": "941263cce9752154dc25500ea145bf95",
     "content/blog/2026-12-07-git-diff-authorization-check.md": "74deb69441485d6fc7d05060cb94fb8e",
+    "critical_path_monitor.py": "3b03ee536a2d16f8d14f503d9114a970",
+    "daily_inspection.py": "ab97531fd55055ba2319b40da46141d0",
+    "data_migrate.py": "b7e036a4a8af545c1084e95cb6a2b2f5",
     "design.md": "dc0cc187c74573f5ec5215563fdb6c85",
     "docker-deploy/Dockerfile": "cfc49122f08c437dcae093deb6ad0e39",
     "docker-deploy/deploy.sh": "340bc0499a8602bd3098bba8aa3afcef",
@@ -32,6 +36,7 @@
     "docker-deploy/nginx.conf": "89ff0f80d92b994f176dc0492a14d720",
     "docker-deploy/requirements.txt": "97b303aa9d8832ce5385020a5eacd708",
     "docker-deploy/xinpect-1.0.0.vsix": "d2bf8428ae371293c729c893b69c520b",
+    "index.html": "ff7c132a5d63772142aec86c3619be7d",
     "modules/__init__.py": "3356babebfb1242ab162e472c3e87d67",
     "modules/admin_panel.py": "d6cf5c188b3bb134fdf17c4734e6aaa7",
     "modules/alert.py": "a9a917969283334d8cc7cf64c452c9f9",
@@ -91,12 +96,14 @@
     "ops/coverage_baseline.sh": "cd65730ac8086d28954cf99dc168fac9",
     "ops/flaky_guard.py": "b03d9c57f560ee3426a22065aa3f0558",
     "ops/release_gate.sh": "91fef68c41d4e93986b51e73d3bc53be",
+    "overview.html": "531ab036dd23eb0fcae21f5e7615e932",
     "queue_system/queue_api.py": "f13f796b232488a054b5035fbbe71245",
     "queue_system/queue_emails.py": "ecce5512457ef9d71f46cab3d69e4c70",
     "queue_system/queue_manager.py": "29f5a3a97750216dee8ec72cff2aed5e",
     "queue_system/queue_worker.py": "634404d8afdef82cf844d4fcca1485a3",
     "queue_system/templates/queue_monitor.html": "0390cb63fb0e68cf5b396e0488245945",
     "queue_system/templates/queue_status.html": "a76ddfc57fef56e12b44b2e8e7350238",
+    "requirements.txt": "5bd5f7140bca2b2566dfc35095fe97b3",
     "scripts/add_extra_samples.py": "523d5c0b38733e0f8a9a19efcdce8388",
     "scripts/audit_paid_orders.py": "ee8c52ecd980c89b2e5a37a31ece888b",
     "scripts/audit_reports_render.py": "043c27179da8d6a980ba67f78b633a38",
@@ -858,12 +865,15 @@
     "tests/verify_scan_progress_truth.py": "272565e87bb22f374b1ccfa104f90f1a",
     "tests/verify_share_page.py": "1276720d26bb9210166bfce78c41c131",
     "tests/verify_site_consistency.py": "f248d1eda2569be93e29c153de5c9e01",
-    "tests/verify_site_fingerprint.py": "dafc7b911284c670dee0c8f8ba54f960",
+    "tests/verify_site_fingerprint.py": "1d578714600e34ca490e459bb4c0ad3e",
     "tests/verify_surfaces.py": "c2aa84f5498fecb7d7e3cecc6459f9de",
     "tests/verify_visitor_scope.py": "93a14f06666e976e8a710a9f38730435",
-    "tests/verify_visitor_scope_selftest.py": "bdca822ed73161d12622531ed5a56ca3"
+    "tests/verify_visitor_scope_selftest.py": "bdca822ed73161d12622531ed5a56ca3",
+    "weekly_inspection.py": "f3e5f32cf78ef81d5c00a4f6ca4ab1fc",
+    "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
+    "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-08T21:23:04+08:00",
+  "generated_at": "2026-12-09T02:58:37+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -880,9 +890,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "a3129d589ac3960f4b69f66b2f6c2c6f198ba0497e49e083517213f64f54a397",
+  "integrity": "c4efcdebf5d07454612ad4d5bd2fdc8afd27d2135a6cf015eb7f09184144ee26",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "修 QA 五段判红：cron 退出码取到 date 的、告警正文不带明细、定时健康自检样本时间戳漂移与共用脚本认领调度记录"
+  "task": "自检补根级覆盖的两条坏例（改根级代码判红 / 改根级运行产物判绿），样本树补根级文件"
 }

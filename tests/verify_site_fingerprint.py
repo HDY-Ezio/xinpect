@@ -38,6 +38,11 @@ INCLUDE = (
     "templates", "static", "content", "scripts", "modules", "tests",
     "config", "queue_system", "ops", "codeact", "docker-deploy", "monitoring",
 )
+# 根级其余交付文件按语义类别收，不逐个点名文件名：
+# 点名会漏 —— 根级新增一个 .py 不会有人记得回来补 INCLUDE。
+ROOT_SUFFIXES = (".py", ".html", ".md", ".txt", ".service", ".cfg", ".ini", ".toml")
+# 根级运行产物：被脚本写、被页面读，按需重跑会变，不属于交付代码。
+ROOT_EXCLUDE_NAMES = frozenset({"benchmark_latest.json"})
 EXCLUDE_DIR_NAMES = frozenset({
     "__pycache__", ".pytest_cache", ".git", "reports", "logs", "backups",
     "_archive", "vendor", "versions", "data", "status", "node_modules",
@@ -86,6 +91,18 @@ def excluded(rel):
 def collect(root: Path):
     """按唯一口径枚举交付文件；返回 {相对路径: md5}。"""
     out = {}
+    # 根级：INCLUDE 点名的两个文件之外，按后缀把其余代码与配置一并收进来。
+    for p in sorted(root.iterdir()):
+        if not p.is_file():
+            continue
+        rel = p.name
+        if rel in INCLUDE or rel in ROOT_EXCLUDE_NAMES:
+            continue
+        if not rel.endswith(ROOT_SUFFIXES):
+            continue
+        if excluded(rel):
+            continue
+        out[rel] = md5(p)
     for top in INCLUDE:
         base = root / top
         if base.is_file():
@@ -319,6 +336,13 @@ def seed_tree(root: Path):
     files = {
         "app.py": "from flask import Flask\n",
         "design.md": "# 设计规矩\n",
+        # 根级其余代码与配置：靠 ROOT_SUFFIXES 收进来，不是 INCLUDE 点名的。
+        # 样本里必须有，否则根级覆盖在自检里一条也验不到。
+        "critical_path_monitor.py": "def check():\n    return []\n",
+        "requirements.txt": "flask==3.0.0\n",
+        "xinpect-website.service": "[Unit]\nDescription=x\n",
+        # 根级运行产物：被脚本写、被页面读，按需重跑会变，必须判绿。
+        "benchmark_latest.json": "{\"score\": 1}\n",
         "templates/base.html": "<html></html>\n",
         "templates/index.html": "<html>首页</html>\n",
         "static/css/tokens.css": ":root{--x:#123456;}\n",
@@ -417,6 +441,15 @@ def self_test(_root, _baseline, _ledger):
         lines[-1] = json.dumps(row, ensure_ascii=False, sort_keys=True)
         l.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+    def bad_root_edit(r, b, l):
+        """根级活代码被改 —— 补丁前它根本不在覆盖内，这条钉住新能力。"""
+        (r / "critical_path_monitor.py").write_text(
+            "def check():\n    return ['被人偷偷改了']\n", encoding="utf-8")
+
+    def bad_root_runtime(r, b, l):
+        """根级运行产物被改 —— 按需重跑会变，不该判红。"""
+        (r / "benchmark_latest.json").write_text("{\"score\": 99}\n", encoding="utf-8")
+
     def bad_shrink_scope(r, b, l):
         doc = json.loads(b.read_text(encoding="utf-8"))
         doc["include"] = ["app.py"]
@@ -438,6 +471,8 @@ def self_test(_root, _baseline, _ledger):
         ("删掉基线会判红", bad_no_baseline, True),
         ("篡改重签日志会判红", bad_ledger, True),
         ("悄悄缩小交付范围会判红", bad_shrink_scope, True),
+        ("改根级代码会判红", bad_root_edit, True),
+        ("改根级运行产物必须判绿", bad_root_runtime, False),
     ]
 
     ok = failed = 0
