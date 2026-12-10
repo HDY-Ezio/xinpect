@@ -128,7 +128,7 @@
     "scripts/dynamic_frontend_test.py": "8bac5b9bcfb7abdb3bd0fa945fba2d2f",
     "scripts/engine_facts.json": "7718feff227ee64505c941e886968a45",
     "scripts/fix_outbound_numbers.py": "e840598df5535afd7e86e2973f760e16",
-    "scripts/funnel_report.py": "991bdd2f0df0d2958a8f96f1e90bdc98",
+    "scripts/funnel_report.py": "ac5c69863bfcc4ec0431052ca205f1cf",
     "scripts/generate_benchmark.py": "bc4ec3d6019f115eaa3cabe1b772f926",
     "scripts/generate_error_report.py": "3ce8246012eca0c7f63cdb7dad7c99c1",
     "scripts/generate_status.py": "2ada034ba189015ced6bb500aabc7e6f",
@@ -770,7 +770,7 @@
     "templates/dashboard/versions.html": "93e25aea961df7cd66c3aa96553b1513",
     "templates/forgot_password.html": "a92bf2b6f376da8feeb6399cde4eb4e1",
     "templates/help.html": "e31b167b274c0bef8c1d904f53c2ded9",
-    "templates/index.html": "569e0cd8be3bc278dddc51537ca329bf",
+    "templates/index.html": "fa805bab0ad5af7449eca5315db050b4",
     "templates/license.html": "a20e1eb8ff36ce59f8045fe4daf79493",
     "templates/login.html": "a68e3f213c2d31692b208f52f18aade3",
     "templates/monitor.html": "e92d12a91d15f9589e570ab1a8bd776f",
@@ -858,7 +858,7 @@
     "tests/verify_cool_palette.py": "07dcd127e930805778a139807e6ab4f0",
     "tests/verify_css_tokens.py": "1723461322d454dbfe0c3375554de19a",
     "tests/verify_engine_claims.py": "316e10c684a286aca6174b8bb39bcf53",
-    "tests/verify_entry_no_login_wall.py": "64b42952c12014ddf88ceac9414d255a",
+    "tests/verify_entry_no_login_wall.py": "f5c4645ae46061413170b8b90b37fd68",
     "tests/verify_growth_funnel.py": "2a2902646dcccad05c9efcd2fbe26102",
     "tests/verify_hallmark_floor.py": "f3e86dcd141775b50f14eb6f8bdf207e",
     "tests/verify_metal_palette.py": "0cd1f235dac7ce4b156be6f438c28c19",
@@ -868,14 +868,14 @@
     "tests/verify_share_page.py": "1276720d26bb9210166bfce78c41c131",
     "tests/verify_site_consistency.py": "f248d1eda2569be93e29c153de5c9e01",
     "tests/verify_site_fingerprint.py": "1d578714600e34ca490e459bb4c0ad3e",
-    "tests/verify_surfaces.py": "c2aa84f5498fecb7d7e3cecc6459f9de",
+    "tests/verify_surfaces.py": "1d81392430669bca9731082d624ef319",
     "tests/verify_visitor_scope.py": "93a14f06666e976e8a710a9f38730435",
     "tests/verify_visitor_scope_selftest.py": "bdca822ed73161d12622531ed5a56ca3",
     "weekly_inspection.py": "f3e5f32cf78ef81d5c00a4f6ca4ab1fc",
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-10T20:02:19+08:00",
+  "generated_at": "2026-12-11T00:35:42+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -892,9 +892,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "a2516e78632a70116b0268c885484e80471fe7b26cf9c5e338a8b52e668a65b7",
+  "integrity": "a8239306dde021bd01ed4f88e2859e0b6c8557772f380a08bcadab9d207a3d92",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "两个历史入口根路径改跳官网；新增入口无登录墙守卫并挂载 QA；入库 12-09 回归用例博客与 llms.txt 收录"
+  "task": "堵 /pay 洞 + 门房兜底去假价格 + 入口守卫补三层判据；日报 new_comers 拍平；首页引擎选项卡补投影 + 版面守卫等入场动画"
 }
