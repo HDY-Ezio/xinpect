@@ -368,6 +368,29 @@ def check_render(sync_playwright, exe, base=None):
                     fail('%s 打不开（%s）' % (url, r.status if r else '?'))
                     pg.close()
                     continue
+                # [2026-12-11] 取样前等入场动画收敛。
+                # visible() 里有 `opacity < 0.15 就跳过`，而 .reveal 入场时
+                # 正是 opacity:0 —— networkidle 后立刻取样会把整页带 .reveal
+                # 的卡片全跳过。实测：摘掉投影后「无等待 rc=0 漏检」，
+                # 「等动画 rc=1 判红」。守卫判据没错，缺的是取样时机。
+                # 用 getAnimations() 等到真的没有动画在跑，不靠 sleep 猜秒数。
+                # 只等「有限时长」的动画：首页有无限循环的流光/扫描光带，
+                # 它们的 a.finished 永不 resolve，第一版用 Promise.all 等全部
+                # finished，5 秒超时后被 except 静默吞掉 —— 取样照样发生在
+                # 动画之前，等于没改。吞掉的失败等于没改。
+                try:
+                    pg.wait_for_function(
+                        """() => document.getAnimations()
+                              .filter(function (a) {
+                                  var t = a.effect && a.effect.getComputedTiming();
+                                  return t && isFinite(t.endTime);
+                              })
+                              .every(function (a) { return a.playState !== 'running'; })""",
+                        timeout=5000)
+                except Exception as e:
+                    # 不静默：这一页是带着未收敛动画取样的，判红要可解释
+                    print('  %-16s 动画等待超时（%s），按当前状态取样'
+                          % (url, str(e)[:60]))
                 d = pg.evaluate(JS)
             except Exception as e:
                 fail('%s 渲染失败：%s' % (url, str(e)[:80]))

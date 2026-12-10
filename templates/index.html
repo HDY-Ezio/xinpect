@@ -221,7 +221,8 @@
      能力区：左选引擎，右看它怎么查（可交互）
      ========================================================================== */
   .cap-wrap{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:40px;align-items:start}
-  .cap-list{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+  /* [2026-12-11] 补投影：与并列的 .cap-panel 同为卡片底色，原先只靠 1px 边框撑着，人眼看左边是平的。 */
+  .cap-list{border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:var(--shadow-card);overflow:hidden}
   .cap-item{
     display:flex;align-items:center;gap:14px;width:100%;text-align:left;
     padding:15px 18px;border:0;border-bottom:1px solid var(--line-subtle,var(--color-border-subtle));
