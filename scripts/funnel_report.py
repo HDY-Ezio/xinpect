@@ -96,8 +96,12 @@ def day_stats(conn, d):
         WHERE {REAL_VISITOR} AND path='try.ok' AND date(created_at)=?""", (day,))
     st['reg'] = one(conn, f"""
         SELECT count(*) FROM users WHERE date(created_at)=? AND {TEST_USER}""", (day,))
-    st['new_comers'] = q(conn, f"""
-        SELECT email FROM users WHERE date(created_at)=? AND {TEST_USER}""", (day,))
+    # [2026-12-10] q() 是 fetchall()，返回 [(email,), ...]。三个消费点各自解包，
+    # 只有一个解对 —— daily_digest.py:120 直接 join 元组，只要当天有新人注册，
+    # 21:00 的每日摘要就抛 TypeError 发不出邮件。在数据源处拍平，
+    # 结构只在这一处定义，消费点不许再各自解包。
+    st['new_comers'] = [r[0] for r in q(conn, f"""
+        SELECT email FROM users WHERE date(created_at)=? AND {TEST_USER}""", (day,))]
     st['paid_n'] = one(conn, f"""
         SELECT count(*) FROM orders o JOIN users u ON u.id=o.user_id
         WHERE o.status='paid' AND date(o.paid_at)=? AND u.email<>?""", (day, OWNER_EMAIL))
@@ -220,6 +224,7 @@ def main(argv):
                 print('来源：' + '，'.join('%s %d 人' % (c, n) for c, _, n in s['sources']))
             if s['reg']:
                 print('新注册：' + '，'.join(s['new_comers']))
+                print('扫单：%d 单' % s['scans'])
             if s['paid_amt']:
                 print('付费金额：%.0f 元' % s['paid_amt'])
             if s['uv_real'] == 0:
