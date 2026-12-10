@@ -1,5 +1,5 @@
 {
-  "count": 871,
+  "count": 873,
   "files": {
     "app.py": "06305456cc8d891320b85380b38fd781",
     "base.html": "f67d3b1d4f4cfc1ca528a6b024542f86",
@@ -25,6 +25,7 @@
     "content/blog/2026-12-03-regex-ast-authorization-gap.md": "1a4b883076fb6b3a9a9b511c6684e8b8",
     "content/blog/2026-12-04-vuln-ranking-review.md": "941263cce9752154dc25500ea145bf95",
     "content/blog/2026-12-07-git-diff-authorization-check.md": "74deb69441485d6fc7d05060cb94fb8e",
+    "content/blog/2026-12-09-regression-test-assert-deny-others.md": "5c0241d2c28251ffeaaea541de3194c5",
     "critical_path_monitor.py": "3b03ee536a2d16f8d14f503d9114a970",
     "daily_inspection.py": "ab97531fd55055ba2319b40da46141d0",
     "data_migrate.py": "b7e036a4a8af545c1084e95cb6a2b2f5",
@@ -154,7 +155,7 @@
     "scripts/run_cold_outreach.sh": "f4b6558dad69ebca6164b9536bc59c20",
     "scripts/run_membership_reminder.sh": "38593ebb4f88548113aa0f02405312c1",
     "scripts/run_paid_audit.sh": "67d7e55b1696b31357281b4172fb0e14",
-    "scripts/run_qa_suite.sh": "0be332e738dfdd23565e1f1a21086a17",
+    "scripts/run_qa_suite.sh": "b83fe1d58bf3bc544a34af90dc586dd8",
     "scripts/run_recall_never_scanned.sh": "59584b3e747909ade5f5e81b959e2c26",
     "scripts/run_scan_cost_report.sh": "9296332670be4e88af7c8ff44ac64855",
     "scripts/sample_report.json": "1ae98bd60c5fbfb6568e395f3bfdcbba",
@@ -707,7 +708,7 @@
     "static/img/blog/fig2-bad-code-32E.png": "e24e50b365cce263f8d917df7b3c7e09",
     "static/js/main.js": "b40b43652a478a900b143b8cc6d944f8",
     "static/js/scan-fx.js": "75411dc6815fbc11bc52e8291afd4dfe",
-    "static/llms.txt": "ca394af2a5ec265e3cb55a4f57fb85a0",
+    "static/llms.txt": "ad813ff77e66581a75688184df2be0ac",
     "static/og-default.png": "9ede0743fc7477448c3f15b1aa6554a1",
     "static/pages/about.html": "a696e27f93cfdab81fdcb8fae164f34e",
     "static/pages/product.html": "17bcc9357dee5f1fa07118113b0ad8d8",
@@ -857,6 +858,7 @@
     "tests/verify_cool_palette.py": "07dcd127e930805778a139807e6ab4f0",
     "tests/verify_css_tokens.py": "1723461322d454dbfe0c3375554de19a",
     "tests/verify_engine_claims.py": "316e10c684a286aca6174b8bb39bcf53",
+    "tests/verify_entry_no_login_wall.py": "64b42952c12014ddf88ceac9414d255a",
     "tests/verify_growth_funnel.py": "2a2902646dcccad05c9efcd2fbe26102",
     "tests/verify_hallmark_floor.py": "f3e86dcd141775b50f14eb6f8bdf207e",
     "tests/verify_metal_palette.py": "0cd1f235dac7ce4b156be6f438c28c19",
@@ -873,7 +875,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-09T02:58:37+08:00",
+  "generated_at": "2026-12-10T20:02:19+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -890,9 +892,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "c4efcdebf5d07454612ad4d5bd2fdc8afd27d2135a6cf015eb7f09184144ee26",
+  "integrity": "a2516e78632a70116b0268c885484e80471fe7b26cf9c5e338a8b52e668a65b7",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "自检补根级覆盖的两条坏例（改根级代码判红 / 改根级运行产物判绿），样本树补根级文件"
+  "task": "两个历史入口根路径改跳官网；新增入口无登录墙守卫并挂载 QA；入库 12-09 回归用例博客与 llms.txt 收录"
 }
