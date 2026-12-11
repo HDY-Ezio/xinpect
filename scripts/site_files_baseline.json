@@ -1,5 +1,5 @@
 {
-  "count": 873,
+  "count": 874,
   "files": {
     "app.py": "06305456cc8d891320b85380b38fd781",
     "base.html": "f67d3b1d4f4cfc1ca528a6b024542f86",
@@ -26,6 +26,7 @@
     "content/blog/2026-12-04-vuln-ranking-review.md": "941263cce9752154dc25500ea145bf95",
     "content/blog/2026-12-07-git-diff-authorization-check.md": "74deb69441485d6fc7d05060cb94fb8e",
     "content/blog/2026-12-09-regression-test-assert-deny-others.md": "5c0241d2c28251ffeaaea541de3194c5",
+    "content/blog/2026-12-11-tenant-id-from-request-is-not-authorization.md": "035edcb0ec99d57f992d742576fe2ff4",
     "critical_path_monitor.py": "3b03ee536a2d16f8d14f503d9114a970",
     "daily_inspection.py": "ab97531fd55055ba2319b40da46141d0",
     "data_migrate.py": "b7e036a4a8af545c1084e95cb6a2b2f5",
@@ -708,7 +709,7 @@
     "static/img/blog/fig2-bad-code-32E.png": "e24e50b365cce263f8d917df7b3c7e09",
     "static/js/main.js": "b40b43652a478a900b143b8cc6d944f8",
     "static/js/scan-fx.js": "75411dc6815fbc11bc52e8291afd4dfe",
-    "static/llms.txt": "ad813ff77e66581a75688184df2be0ac",
+    "static/llms.txt": "67609bcc9420f1ed86af46ed60964c77",
     "static/og-default.png": "9ede0743fc7477448c3f15b1aa6554a1",
     "static/pages/about.html": "a696e27f93cfdab81fdcb8fae164f34e",
     "static/pages/product.html": "17bcc9357dee5f1fa07118113b0ad8d8",
@@ -858,7 +859,7 @@
     "tests/verify_cool_palette.py": "07dcd127e930805778a139807e6ab4f0",
     "tests/verify_css_tokens.py": "1723461322d454dbfe0c3375554de19a",
     "tests/verify_engine_claims.py": "316e10c684a286aca6174b8bb39bcf53",
-    "tests/verify_entry_no_login_wall.py": "f5c4645ae46061413170b8b90b37fd68",
+    "tests/verify_entry_no_login_wall.py": "c00d688844fa507b0f92d61a6f137b27",
     "tests/verify_growth_funnel.py": "2a2902646dcccad05c9efcd2fbe26102",
     "tests/verify_hallmark_floor.py": "f3e86dcd141775b50f14eb6f8bdf207e",
     "tests/verify_metal_palette.py": "0cd1f235dac7ce4b156be6f438c28c19",
@@ -875,7 +876,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-11T00:35:42+08:00",
+  "generated_at": "2026-12-11T17:23:09+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -892,9 +893,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "a8239306dde021bd01ed4f88e2859e0b6c8557772f380a08bcadab9d207a3d92",
+  "integrity": "fb5b721b0c841e7d1ee6dd74bf5b8e918c108899b17c08f9de6926e8ec641447",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "堵 /pay 洞 + 门房兜底去假价格 + 入口守卫补三层判据；日报 new_comers 拍平；首页引擎选项卡补投影 + 版面守卫等入场动画"
+  "task": "入口守卫静态层扫全量配置，堵 www/pay 第三份副本登录墙洞；同批申报发文自动化产出的 2026-12-11 博客与 llms.txt 索引（已上线，非本次改动）"
 }
