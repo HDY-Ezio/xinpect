@@ -51,7 +51,19 @@
           跳转目标页的 HTML 里不许有 type="password"（登录表单）；
           后台路径必须仍然不是 3xx（微信回调、套餐接口、/api/health）。
 
-自检（--self-test）：造 5 个坏例，必须全部判红；返回 0 表示自检通过。
+2026-12-11 补的洞（第三份物理副本）
+-----------------------------------
+12-10 只改了 starwang 与 xinpect-subdomain，判据也只查这两份文件。
+xingwang-website 这第三份副本里的 location /pay 前缀代理一直在，
+www.xingwangzhineng.com/pay 照旧吐登录墙（46427 字节、13 处 type="password"），
+而守卫全绿 —— 判据只覆盖当时知道的那两份配置，第三份出现时没有任何东西会拦。
+
+治本不是把第三个文件名加进白名单，而是让静态层 B 扫 sites-enabled 全量：
+任何文件里的 location /pay 前缀块只要代理 8765 就判红。
+自检里「第四份副本带 /pay 洞」这条坏例用的文件名判据并不认识，
+它判红才证明判据不依赖已知文件名。
+
+自检（--self-test）：造 7 个坏例，必须全部判红；返回 0 表示自检通过。
 """
 import io
 import os
@@ -63,6 +75,9 @@ import urllib.request
 SITES_ENABLED = "/etc/nginx/sites-enabled"
 PAY_CONF = os.path.join(SITES_ENABLED, "xinpect-subdomain")
 IP_CONF = os.path.join(SITES_ENABLED, "starwang")
+# [2026-12-11] 第三份物理副本。12-10 只改了上面两份，这份里的 /pay 洞一直在，
+# www.xingwangzhineng.com/pay 照旧吐登录墙（46427 字节、13 处 type="password"）。
+WWW_CONF = os.path.join(SITES_ENABLED, "xingwang-website")
 PAY_PAGE = "/opt/xinpect-pay/pay_new.html"
 
 OFFICIAL = "https://xinpect.xingwangzhineng.com"
@@ -76,6 +91,10 @@ MUST_REDIRECT = [
     # /pay 曾是前缀匹配，剥前缀后打到门房根，吐的还是坏页面
     ("http://154.8.211.17/pay", OFFICIAL + "/pricing"),
     ("http://154.8.211.17/pay/", OFFICIAL + "/pricing"),
+    # [2026-12-11] www 域是第三份副本，12-10 漏了
+    ("https://www.xingwangzhineng.com/pay", OFFICIAL + "/pricing"),
+    ("https://www.xingwangzhineng.com/pay/", OFFICIAL + "/pricing"),
+    ("http://www.xingwangzhineng.com/pay", OFFICIAL + "/pricing"),
 ]
 
 # 绝不能被改道的后台路径：被跳走就等于把支付回调或接口打死了。
@@ -87,6 +106,11 @@ MUST_NOT_REDIRECT = [
     "http://154.8.211.17/api/pay/health",
     "http://154.8.211.17/api/credits/packages",
     "http://154.8.211.17/api/health",
+    # [2026-12-11] www 域的后台路径同样不许被改道
+    "https://www.xingwangzhineng.com/api/pay/health",
+    "https://www.xingwangzhineng.com/api/credits/packages",
+    "https://www.xingwangzhineng.com/api/health",
+    "https://www.xingwangzhineng.com/api/public-key",
 ]
 
 # 静态层 A：每个配置文件里 location = / 必须紧跟 return 302 到官网
@@ -125,8 +149,8 @@ def _head_or_get(url, follow=False):
         return None, None, "REQUEST_FAILED: %s" % e
 
 
-def check_static(conf_paths=None, ip_conf=None):
-    """静态层 A + B：配置里必须有跳官网的精确匹配，且不许有 /pay 前缀代理。"""
+def check_static(conf_paths=None, ip_conf=None, sites_dir=None, pay_exact_confs=None):
+    """静态层 A + B：配置里必须有跳官网的精确匹配，且全量配置里不许有 /pay 前缀代理。"""
     conf_paths = conf_paths or REQUIRED_RULES
     ip_conf = ip_conf or IP_CONF
     errs = []
@@ -144,22 +168,39 @@ def check_static(conf_paths=None, ip_conf=None):
                 "%s 里跳 %s 的精确匹配只有 %d 条，要求 %d 条"
                 "（少了就是有入口仍在吐登录墙或假价格）" % (path, target, len(hits), want_n))
 
-    # 静态层 B：/pay 洞
-    if os.path.exists(ip_conf):
-        text = io.open(ip_conf, encoding="utf-8").read()
-        # 前缀匹配块：location /pay { ... }（不是 = /pay）
-        prefix_blocks = re.findall(r"location\s+/pay\s*\{([^}]*)\}", text)
-        for b in prefix_blocks:
-            if "8765" in b:
-                errs.append(
-                    "%s 里还有 location /pay 前缀块代理门房 8765 —— "
-                    "/pay 会被剥成门房根，吐回登录墙与假价格" % ip_conf)
-        for arg, target in REQUIRED_PAY_EXACT:
-            blocks = re.findall(r"location\s+=\s+%s\s*\{([^}]*)\}" % re.escape(arg), text)
-            if not any(re.search(r"return\s+302\s+%s" % re.escape(target), b) for b in blocks):
-                errs.append("%s 缺 location = %s 跳 %s" % (ip_conf, arg, target))
+    # 静态层 B：/pay 洞 —— 扫 sites-enabled 全量，不只判那一份。
+    # [2026-12-11] 原判据只查 IP_CONF 一份文件，第三份副本 xingwang-website
+    # 里的同一个洞就这样漏了过去，守卫全绿而 www/pay 照旧吐登录墙。
+    # 白名单式的「再加一个文件名」治不了本：第四份副本出现时同样没人拦。
+    scan_dir = sites_dir or SITES_ENABLED
+    if os.path.isdir(scan_dir):
+        for fn in sorted(os.listdir(scan_dir)):
+            fp = os.path.join(scan_dir, fn)
+            if not os.path.isfile(fp):
+                continue
+            try:
+                ctext = io.open(fp, encoding="utf-8", errors="replace").read()
+            except OSError:
+                continue
+            # 前缀匹配块：location /pay { ... }（不是 = /pay）
+            for b in re.findall(r"location\s+/pay\s*\{([^}]*)\}", ctext):
+                if "8765" in b:
+                    errs.append(
+                        "%s 里还有 location /pay 前缀块代理门房 8765 —— "
+                        "/pay 会被剥成门房根，吐回登录墙与假价格" % fp)
     else:
-        errs.append("配置文件不存在: %s" % ip_conf)
+        errs.append("配置目录不存在: %s" % scan_dir)
+
+    # 每个已知入口都必须有 = /pay 与 = /pay/ 两条精确匹配
+    for conf in pay_exact_confs or [ip_conf]:
+        if not os.path.exists(conf):
+            errs.append("配置文件不存在: %s" % conf)
+            continue
+        ctext = io.open(conf, encoding="utf-8").read()
+        for arg, target in REQUIRED_PAY_EXACT:
+            blocks = re.findall(r"location\s+=\s+%s\s*\{([^}]*)\}" % re.escape(arg), ctext)
+            if not any(re.search(r"return\s+302\s+%s" % re.escape(target), b) for b in blocks):
+                errs.append("%s 缺 location = %s 跳 %s" % (conf, arg, target))
     return errs
 
 
@@ -222,7 +263,7 @@ def check_live():
 
 
 def check():
-    errs = check_static()
+    errs = check_static(pay_exact_confs=[IP_CONF, WWW_CONF])
     errs += check_fallback()
     errs += check_live()
     return errs
@@ -303,6 +344,14 @@ function renderFallbackPackages() {
                              "        proxy_pass http://127.0.0.1:8765/;\n"
                              "    }\n"),
              good_page),
+        # [2026-12-11] 真正抓到缺陷的那条：第三份副本带 /pay 洞，
+        # 而判据当时只查两份文件 —— 坏例必须在旧判据下判绿、新判据下判红。
+        "第三份副本带 /pay 洞（旧判据会漏）":
+            (good_pay, good_ip, good_page, True),
+        # 第四份副本：白名单式的「再加一个文件名」治不了本，
+        # 全量扫才抓得到。这条证明判据不依赖已知文件名。
+        "第四份副本带 /pay 洞（未知文件名）":
+            (good_pay, good_ip, good_page, True),
         "兜底里又写死了价格":
             (good_pay, good_ip,
              good_page.replace("    packagesData = [];",
@@ -311,16 +360,50 @@ function renderFallbackPackages() {
     }
     fails = []
     import tempfile
-    for name, (pay_text, ip_text, page_text) in cases.items():
+    HOLE = ("    location /pay {\n"
+            "        proxy_pass http://127.0.0.1:8765/;\n"
+            "    }\n")
+    GOOD_WWW = """
+server {
+    listen 443 ssl;
+    server_name xingwangzhineng.com www.xingwangzhineng.com;
+    location = /pay {
+        return 302 https://xinpect.xingwangzhineng.com/pricing;
+    }
+    location = /pay/ {
+        return 302 https://xinpect.xingwangzhineng.com/pricing;
+    }
+    location / { try_files $uri $uri/ =404; }
+}
+"""
+    for name, case in cases.items():
+        pay_text, ip_text, page_text = case[0], case[1], case[2]
+        extra_hole = len(case) > 3 and case[3]
         with tempfile.TemporaryDirectory() as td:
             p = os.path.join(td, "xinpect-subdomain")
             i = os.path.join(td, "starwang")
+            w = os.path.join(td, "xingwang-website")
             g = os.path.join(td, "pay_new.html")
             io.open(p, "w", encoding="utf-8").write(pay_text)
             io.open(i, "w", encoding="utf-8").write(ip_text)
             io.open(g, "w", encoding="utf-8").write(page_text)
+            if extra_hole:
+                if "第四份" in name:
+                    # 一个判据不知道名字的文件，带同一个洞
+                    io.open(w, "w", encoding="utf-8").write("server {\n" + HOLE + "}\n")
+                else:
+                    io.open(w, "w", encoding="utf-8").write(GOOD_WWW.replace(
+                        "    location = /pay {\n"
+                        "        return 302 https://xinpect.xingwangzhineng.com/pricing;\n"
+                        "    }\n"
+                        "    location = /pay/ {\n"
+                        "        return 302 https://xinpect.xingwangzhineng.com/pricing;\n"
+                        "    }\n", HOLE))
+            else:
+                io.open(w, "w", encoding="utf-8").write(GOOD_WWW)
             errs = check_static([(p, OFFICIAL + "/pricing", 2),
-                                 (i, OFFICIAL + "/", 2)], ip_conf=i)
+                                 (i, OFFICIAL + "/", 2)], ip_conf=i,
+                                sites_dir=td, pay_exact_confs=[i, w])
             errs += check_fallback(g)
             if not errs:
                 fails.append("坏例没被判红: %s" % name)
@@ -330,12 +413,15 @@ function renderFallbackPackages() {
     with tempfile.TemporaryDirectory() as td:
         p = os.path.join(td, "xinpect-subdomain")
         i = os.path.join(td, "starwang")
+        w = os.path.join(td, "xingwang-website")
         g = os.path.join(td, "pay_new.html")
         io.open(p, "w", encoding="utf-8").write(good_pay)
         io.open(i, "w", encoding="utf-8").write(good_ip)
+        io.open(w, "w", encoding="utf-8").write(GOOD_WWW)
         io.open(g, "w", encoding="utf-8").write(good_page)
         errs = check_static([(p, OFFICIAL + "/pricing", 2),
-                             (i, OFFICIAL + "/", 2)], ip_conf=i)
+                             (i, OFFICIAL + "/", 2)], ip_conf=i,
+                            sites_dir=td, pay_exact_confs=[i, w])
         errs += check_fallback(g)
         if errs:
             fails.append("好例被判红: %s" % errs)
@@ -345,7 +431,7 @@ function renderFallbackPackages() {
         for f in fails:
             print("SELF_TEST FAIL:", f)
         return 1
-    print("SELF_TEST PASS：5 个坏例全红 + 好例全绿")
+    print("SELF_TEST PASS：7 个坏例全红 + 好例全绿")
     return 0
 
 
@@ -358,7 +444,7 @@ def main():
         for e in errs:
             print("   -", e)
     else:
-        print("✅ 静态层：两个入口的精确匹配都在，/pay 洞已堵")
+        print("✅ 静态层：入口精确匹配都在，全量配置里无 /pay 前缀代理门房")
     ferrs = check_fallback()
     if ferrs:
         print("❌ 兜底层判红：")
