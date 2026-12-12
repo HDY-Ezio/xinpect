@@ -865,7 +865,7 @@
     "tests/verify_cool_palette.py": "07dcd127e930805778a139807e6ab4f0",
     "tests/verify_css_tokens.py": "1723461322d454dbfe0c3375554de19a",
     "tests/verify_engine_claims.py": "316e10c684a286aca6174b8bb39bcf53",
-    "tests/verify_entry_no_login_wall.py": "c00d688844fa507b0f92d61a6f137b27",
+    "tests/verify_entry_no_login_wall.py": "ec84d94346cb26c8f90521da791f3a7f",
     "tests/verify_growth_funnel.py": "2a2902646dcccad05c9efcd2fbe26102",
     "tests/verify_hallmark_floor.py": "f3e86dcd141775b50f14eb6f8bdf207e",
     "tests/verify_metal_palette.py": "0cd1f235dac7ce4b156be6f438c28c19",
@@ -883,7 +883,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-12T20:12:15+08:00",
+  "generated_at": "2026-12-12T21:43:08+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -900,9 +900,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "a5ee71e46082212c42bc34e05c5d92cc18a28c2deacdd8bcc464459816bc42ad",
+  "integrity": "aa23ce3225f981c3f1a7b593afd1b8e56c4c1a61eaf5dcf296523925b8869e3c",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "fontawesome 目录按 CDN 原结构重排（css/ + webfonts/），治图标字体 404"
+  "task": "xinpect 域 /pay 精确匹配改跳定价页 + 守卫扩判据（付费通道保护）"
 }
