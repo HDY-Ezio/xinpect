@@ -45,7 +45,7 @@ BLOCKED_HOSTS = [
 
 # 本地化后必须存在的文件（相对 APP）
 REQUIRED_LOCAL = [
-    "static/vendor/fontawesome/all.min.css",
+    "static/vendor/fontawesome/css/all.min.css",
     "static/vendor/fontawesome/webfonts/fa-solid-900.woff2",
     "static/vendor/fontawesome/webfonts/fa-regular-400.woff2",
     "static/vendor/fontawesome/webfonts/fa-brands-400.woff2",
@@ -55,7 +55,7 @@ REQUIRED_LOCAL = [
 
 # 运行时必须能取到的路径（相对官网根）
 REQUIRED_URLS = [
-    "/static/vendor/fontawesome/all.min.css",
+    "/static/vendor/fontawesome/css/all.min.css",
     "/static/vendor/fontawesome/webfonts/fa-solid-900.woff2",
     "/static/vendor/chartjs/chart.umd.min.js",
 ]
@@ -166,7 +166,7 @@ def self_test():
         tdir = os.path.join(td, "templates")
         os.makedirs(tdir, exist_ok=True)
         io.open(os.path.join(tdir, "base.html"), "w", encoding="utf-8").write(
-            '<link rel="stylesheet" href="/static/vendor/fontawesome/all.min.css">\n')
+            '<link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">\n')
         if extra_html is not None:
             io.open(os.path.join(tdir, "bad.html"), "w", encoding="utf-8").write(extra_html)
 
@@ -189,7 +189,7 @@ def self_test():
     # 坏例：本地资源缺失
     with tempfile.TemporaryDirectory() as td:
         build(td)
-        os.remove(os.path.join(td, "static/vendor/fontawesome/all.min.css"))
+        os.remove(os.path.join(td, "static/vendor/fontawesome/css/all.min.css"))
         errs = check(td, live=False)
         if not [e for e in errs if "缺失" in e]:
             fails.append("坏例没被判红: 本地资源缺失")
