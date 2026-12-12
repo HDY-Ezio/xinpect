@@ -45,7 +45,7 @@ ROOT_SUFFIXES = (".py", ".html", ".md", ".txt", ".service", ".cfg", ".ini", ".to
 ROOT_EXCLUDE_NAMES = frozenset({"benchmark_latest.json"})
 EXCLUDE_DIR_NAMES = frozenset({
     "__pycache__", ".pytest_cache", ".git", "reports", "logs", "backups",
-    "_archive", "vendor", "versions", "data", "status", "node_modules",
+    "_archive", "versions", "data", "status", "node_modules",
     "output", "alerts", "slo", "adversarial",
 })
 EXCLUDE_SUFFIXES = (".pyc", ".log", ".db", ".db-shm", ".db-wal", ".sqlite",
@@ -58,7 +58,18 @@ EXCLUDE_NAME_RES = tuple(re.compile(p) for p in (
     r"^scan_channel_health\.json$", r"^notify_state\.json$",
     r"^urgent_alert\.json$", r"^monitor_user15_state\.json$",
 ))
-EXCLUDE_PATH_RES = tuple(re.compile(p) for p in (r"^monitoring/[^/]+\.json$",))
+# vendor 不能按目录名一刀切：两处语义相反（2026-12-12 实测）。
+#   scripts/vendor/ —— 开发工具依赖（pyflakes、sloplint.mjs），不是交付物
+#   static/vendor/  —— 浏览器直接加载的第三方资源，是交付物，必须纳入指纹
+# 只按路径排前者。
+# 旧规则不是完全静默：MUST_GLOBS 里的 static/**/*.css 与 static/**/*.js
+# 会报「覆盖缺口」（结构性抱怨，每轮都响），但换掉文件本身判不出来——
+# 判的是「规则吞了文件」，不是「文件被改了」。纳入后才是「内容被改」判红。
+# 实证：同一投毒坏例，旧规则判「覆盖缺口」2 项、新规则判「内容被改」1 项。
+EXCLUDE_PATH_RES = tuple(re.compile(p) for p in (
+    r"^monitoring/[^/]+\.json$",
+    r"^scripts/vendor/",
+))
 # 守卫自己持有的最小核心集：按语义类别，不写死某个文件名。
 MUST_GLOBS = (
     "templates/**/*.html", "static/**/*.css", "static/**/*.js", "static/*.txt",
@@ -364,6 +375,10 @@ def seed_tree(root: Path):
         "scripts/reports/x.json": "{}\n",
         ".pytest_cache/v/cache/nodeids": "[]\n",
         "static/llms.txt.bak_2026": "旧备份\n",
+        # 两处 vendor 语义相反，样本里都必须有，否则自检验不到这条判据。
+        "static/vendor/fontawesome/all.min.css": "/* fa */\n",
+        "static/vendor/chartjs/chart.umd.min.js": "/* chart */\n",
+        "scripts/vendor/sloplint.mjs": "/* 工具依赖 */\n",
     }
     for rel, text in files.items():
         p = root / rel
@@ -450,6 +465,18 @@ def self_test(_root, _baseline, _ledger):
         """根级运行产物被改 —— 按需重跑会变，不该判红。"""
         (r / "benchmark_latest.json").write_text("{\"score\": 99}\n", encoding="utf-8")
 
+    def bad_static_vendor_edit(r, b, l):
+        """static/vendor 下的第三方资源被换掉 —— 浏览器直接加载，是交付物，必须判红。
+
+        补丁前 EXCLUDE_DIR_NAMES 里的 "vendor" 会把它一起吞掉，守卫全绿。
+        """
+        (r / "static/vendor/fontawesome/all.min.css").write_text(
+            "/* 被人换成投毒版本 */\n", encoding="utf-8")
+
+    def bad_scripts_vendor_noise(r, b, l):
+        """scripts/vendor 下的开发工具依赖被改 —— 不是交付物，必须判绿。"""
+        (r / "scripts/vendor/sloplint.mjs").write_text("/* 升级了工具 */\n", encoding="utf-8")
+
     def bad_shrink_scope(r, b, l):
         doc = json.loads(b.read_text(encoding="utf-8"))
         doc["include"] = ["app.py"]
@@ -473,6 +500,8 @@ def self_test(_root, _baseline, _ledger):
         ("悄悄缩小交付范围会判红", bad_shrink_scope, True),
         ("改根级代码会判红", bad_root_edit, True),
         ("改根级运行产物必须判绿", bad_root_runtime, False),
+        ("改 static/vendor 交付资源会判红", bad_static_vendor_edit, True),
+        ("改 scripts/vendor 工具依赖必须判绿", bad_scripts_vendor_noise, False),
     ]
 
     ok = failed = 0
