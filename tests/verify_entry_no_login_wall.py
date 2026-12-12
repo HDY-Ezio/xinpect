@@ -95,6 +95,9 @@ MUST_REDIRECT = [
     ("https://www.xingwangzhineng.com/pay", OFFICIAL + "/pricing"),
     ("https://www.xingwangzhineng.com/pay/", OFFICIAL + "/pricing"),
     ("http://www.xingwangzhineng.com/pay", OFFICIAL + "/pricing"),
+    # [2026-12-12] xinpect 域：/pay 被 nginx 补斜杠 301 到 /pay/，8010 无此路由 → 404
+    ("https://xinpect.xingwangzhineng.com/pay", OFFICIAL + "/pricing"),
+    ("https://xinpect.xingwangzhineng.com/pay/", OFFICIAL + "/pricing"),
 ]
 
 # 绝不能被改道的后台路径：被跳走就等于把支付回调或接口打死了。
@@ -111,12 +114,28 @@ MUST_NOT_REDIRECT = [
     "https://www.xingwangzhineng.com/api/credits/packages",
     "https://www.xingwangzhineng.com/api/health",
     "https://www.xingwangzhineng.com/api/public-key",
+    # [2026-12-12] SkillPay 网关（8010）的两条付费通道。它们落在 location /pay/
+    # 前缀块里，与同前缀的坏入口 /pay/ 只差一个精确匹配 —— 一旦有人把前缀块
+    # 误改成 return，微信回调就收不到钱、付费文件就取不到货。
+    # 实证：WXPAY_NOTIFY_URL 生效值即 https://xinpect.xingwangzhineng.com/pay/notify，
+    # notify.log 里 4 笔真实 TRANSACTION.SUCCESS（最近 2026-11-14）。
+    "https://xinpect.xingwangzhineng.com/pay/notify",
+    "https://xinpect.xingwangzhineng.com/pay/files/x/y",
 ]
 
 # 静态层 A：每个配置文件里 location = / 必须紧跟 return 302 到官网
 REQUIRED_RULES = [
     (PAY_CONF, OFFICIAL + "/pricing", 2),   # HTTP + HTTPS 两块，缺一块明文入口就漏
     (IP_CONF, OFFICIAL + "/", 2),           # = / 与 = /index.html
+]
+
+# [2026-12-12] 静态层 A2：xinpect 域的 /pay 与 /pay/ 必须是跳定价页的精确匹配。
+# 判据只写「必须有什么」，不写「不许有什么」—— 后者由静态层 B 的全量扫描负责。
+# 少了精确匹配，nginx 会把 /pay 补斜杠 301 到 /pay/，8010 没有该路由 → 404。
+# 名字不能叫 REQUIRED_PAY_EXACT：下面已有同名常量（静态层 B 用，2 元组），
+# 重名会互相覆盖，2026-12-12 真跑时踩过。
+PAY_EXACT_RULES = [
+    (PAY_CONF, OFFICIAL + "/pricing", ["= /pay", "= /pay/"]),
 ]
 
 # 静态层 B：IP 入口必须有的 /pay 精确匹配
@@ -149,7 +168,8 @@ def _head_or_get(url, follow=False):
         return None, None, "REQUEST_FAILED: %s" % e
 
 
-def check_static(conf_paths=None, ip_conf=None, sites_dir=None, pay_exact_confs=None):
+def check_static(conf_paths=None, ip_conf=None, sites_dir=None,
+                 pay_exact_confs=None, pay_exact_rules=None):
     """静态层 A + B：配置里必须有跳官网的精确匹配，且全量配置里不许有 /pay 前缀代理。"""
     conf_paths = conf_paths or REQUIRED_RULES
     ip_conf = ip_conf or IP_CONF
@@ -167,6 +187,21 @@ def check_static(conf_paths=None, ip_conf=None, sites_dir=None, pay_exact_confs=
             errs.append(
                 "%s 里跳 %s 的精确匹配只有 %d 条，要求 %d 条"
                 "（少了就是有入口仍在吐登录墙或假价格）" % (path, target, len(hits), want_n))
+
+    # 静态层 A2：/pay 精确匹配必须跳定价页。
+    for path, target, locs in (pay_exact_rules or PAY_EXACT_RULES):
+        if not os.path.exists(path):
+            errs.append("配置文件不存在: %s" % path)
+            continue
+        text = io.open(path, encoding="utf-8").read()
+        for loc in locs:
+            m = re.search(r"location\s+%s\s*\{([^}]*)\}" % re.escape(loc), text)
+            if not m:
+                errs.append("%s 里没有 location %s 块（缺精确匹配，/pay 会 301 到 404）"
+                            % (path, loc))
+                continue
+            if not re.search(r"return\s+302\s+%s" % re.escape(target), m.group(1)):
+                errs.append("%s 的 location %s 没跳 %s" % (path, loc, target))
 
     # 静态层 B：/pay 洞 —— 扫 sites-enabled 全量，不只判那一份。
     # [2026-12-11] 原判据只查 IP_CONF 一份文件，第三份副本 xingwang-website
@@ -287,6 +322,15 @@ server {
     location = / {
         return 302 https://xinpect.xingwangzhineng.com/pricing;
     }
+    location = /pay {
+        return 302 https://xinpect.xingwangzhineng.com/pricing;
+    }
+    location = /pay/ {
+        return 302 https://xinpect.xingwangzhineng.com/pricing;
+    }
+    location /pay/ {
+        proxy_pass http://127.0.0.1:8010;
+    }
     location / { proxy_pass http://127.0.0.1:8765/; }
 }
 """
@@ -357,6 +401,17 @@ function renderFallbackPackages() {
              good_page.replace("    packagesData = [];",
                                "    const packages = [{ name: 'x', price: 10, credits: 1000 }];\n"
                                "    packagesData = packages;")),
+        # [2026-12-12] 静态层 A2：xinpect 域缺 /pay 精确匹配。
+        # 缺了 nginx 会把 /pay 补斜杠 301 到 /pay/，8010 无该路由 → 404。
+        # 这条坏例证明新判据在起作用，不是摆设。
+        "xinpect 域缺 /pay 精确匹配":
+            (good_pay.replace("    location = /pay {\n"
+                              "        return 302 https://xinpect.xingwangzhineng.com/pricing;\n"
+                              "    }\n"
+                              "    location = /pay/ {\n"
+                              "        return 302 https://xinpect.xingwangzhineng.com/pricing;\n"
+                              "    }\n", ""),
+             good_ip, good_page),
     }
     fails = []
     import tempfile
@@ -403,7 +458,9 @@ server {
                 io.open(w, "w", encoding="utf-8").write(GOOD_WWW)
             errs = check_static([(p, OFFICIAL + "/pricing", 2),
                                  (i, OFFICIAL + "/", 2)], ip_conf=i,
-                                sites_dir=td, pay_exact_confs=[i, w])
+                                sites_dir=td, pay_exact_confs=[i, w],
+                                pay_exact_rules=[(p, OFFICIAL + "/pricing",
+                                                  ["= /pay", "= /pay/"])])
             errs += check_fallback(g)
             if not errs:
                 fails.append("坏例没被判红: %s" % name)
@@ -421,7 +478,9 @@ server {
         io.open(g, "w", encoding="utf-8").write(good_page)
         errs = check_static([(p, OFFICIAL + "/pricing", 2),
                              (i, OFFICIAL + "/", 2)], ip_conf=i,
-                            sites_dir=td, pay_exact_confs=[i, w])
+                            sites_dir=td, pay_exact_confs=[i, w],
+                            pay_exact_rules=[(p, OFFICIAL + "/pricing",
+                                              ["= /pay", "= /pay/"])])
         errs += check_fallback(g)
         if errs:
             fails.append("好例被判红: %s" % errs)
@@ -431,7 +490,7 @@ server {
         for f in fails:
             print("SELF_TEST FAIL:", f)
         return 1
-    print("SELF_TEST PASS：7 个坏例全红 + 好例全绿")
+    print("SELF_TEST PASS：8 个坏例全红 + 好例全绿")
     return 0
 
 
