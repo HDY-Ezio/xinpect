@@ -727,7 +727,7 @@ E2E_PY=/opt/xinpect-e2e/venv/bin/python
 # 浏览器守卫要 venv 里的 playwright；业务链要系统环境里的 Flask 和扫描配置。
 # 两个清单都是 test_qa_mount_completeness.py 的事实来源，加文件就加进对应清单。
 STANDALONE_GUARDS="tests/test_try_page_e2e.py tests/test_invoice_page_e2e.py tests/test_orders_page_e2e.py tests/test_e2e_proc_leak.py tests/test_public_usability.py"
-SYSTEM_GUARDS="tests/test_business_journey.py tests/verify_nginx_blocks.py tests/verify_entry_no_login_wall.py"
+SYSTEM_GUARDS="tests/test_business_journey.py tests/verify_nginx_blocks.py tests/verify_entry_no_login_wall.py tests/verify_no_foreign_cdn.py"
 SYSTEM_PY=/usr/bin/python3
 if [ ! -x "$E2E_PY" ]; then
     echo "[$(date '+%F %T')] ❌ 前端实点守卫环境缺失（$E2E_PY），这一层没跑，不能算绿" | tee -a "$REPORTS/extended_tests.log"
