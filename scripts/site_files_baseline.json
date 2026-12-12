@@ -715,7 +715,7 @@
     "static/pages/product.html": "17bcc9357dee5f1fa07118113b0ad8d8",
     "static/robots.txt": "59703ed664406039e4ba5e7326f1f521",
     "static/vendor/chartjs/chart.umd.min.js": "3a1612b2a2ed332a6c1793fc73fa564a",
-    "static/vendor/fontawesome/all.min.css": "9402848c3d4bbc710c764326f8b887c9",
+    "static/vendor/fontawesome/css/all.min.css": "9402848c3d4bbc710c764326f8b887c9",
     "static/vendor/fontawesome/webfonts/fa-brands-400.woff2": "b6356c957274676e6571c1ff5e11c9a8",
     "static/vendor/fontawesome/webfonts/fa-regular-400.woff2": "023a4a925fa3fce0f66b769ef6bbb264",
     "static/vendor/fontawesome/webfonts/fa-solid-900.woff2": "6c4eee562650e53cee32496bdfbe534b",
@@ -753,12 +753,12 @@
     "templates/dashboard/alerts.html": "c804e0cc44306765d6d06b7c95618cb4",
     "templates/dashboard/api_keys.html": "41c3c0c7d3744cad8cf0fa7b2745b3ea",
     "templates/dashboard/api_usage.html": "be6330c2a738ed90c453f05cf947ba41",
-    "templates/dashboard/base.html": "a8d6fcedd4c97c1acb52c213810fa6f9",
+    "templates/dashboard/base.html": "a7c517738112ad65a5180cf8dd78cd47",
     "templates/dashboard/benchmark.html": "980c953747b99998e60eed9a75d20ec2",
     "templates/dashboard/ci_setup.html": "35e34c68fda63a03c06fc8f858f69622",
     "templates/dashboard/compare.html": "e6765293329138633ea26959b15fc0a9",
     "templates/dashboard/credits.html": "84f51ca0d4b2b2a3b1d9f6215756c652",
-    "templates/dashboard/deploy.html": "fc4ab05b8f47f41aa0c1066e2a698804",
+    "templates/dashboard/deploy.html": "9d7c943b215d229e4964644f27fbe505",
     "templates/dashboard/gates.html": "1af6bfdd2747c25ad445aa778d6a32d3",
     "templates/dashboard/invoice.html": "b80789f850c04d148e7a2127654255e3",
     "templates/dashboard/orders.html": "db4a19c9297794468fbe42c03c20a002",
@@ -778,7 +778,7 @@
     "templates/forgot_password.html": "a92bf2b6f376da8feeb6399cde4eb4e1",
     "templates/help.html": "e31b167b274c0bef8c1d904f53c2ded9",
     "templates/index.html": "fa805bab0ad5af7449eca5315db050b4",
-    "templates/license.html": "f972558607b7c29b9ce27c5446ead280",
+    "templates/license.html": "a6863091f9bd13128a1f98b51c4a4844",
     "templates/login.html": "a68e3f213c2d31692b208f52f18aade3",
     "templates/monitor.html": "e92d12a91d15f9589e570ab1a8bd776f",
     "templates/onboarding.html": "8d921470cc955819fb5342ad7a40e1bd",
@@ -870,7 +870,7 @@
     "tests/verify_hallmark_floor.py": "f3e86dcd141775b50f14eb6f8bdf207e",
     "tests/verify_metal_palette.py": "0cd1f235dac7ce4b156be6f438c28c19",
     "tests/verify_nginx_blocks.py": "9ff6d0e3ff0700bf9d7dcb90f3a1bffb",
-    "tests/verify_no_foreign_cdn.py": "8b28409aa584593a86b65eda08b62cd8",
+    "tests/verify_no_foreign_cdn.py": "c62973a5e7e26510cb90e90560a88ee1",
     "tests/verify_repo_drift.py": "32ceac857a01215715a0ace0ce849923",
     "tests/verify_scan_progress_truth.py": "272565e87bb22f374b1ccfa104f90f1a",
     "tests/verify_share_page.py": "1276720d26bb9210166bfce78c41c131",
@@ -883,7 +883,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-12T19:50:06+08:00",
+  "generated_at": "2026-12-12T20:12:15+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -900,9 +900,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "d5981410c3961c70c6ffb8ab33ad30438129af1c34a6aab6c6e3bbdb284c7a51",
+  "integrity": "a5ee71e46082212c42bc34e05c5d92cc18a28c2deacdd8bcc464459816bc42ad",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "境外CDN本地化（font-awesome+chart.js 进 static/vendor，8 个模板改引用）+ 新增 verify_no_foreign_cdn 守卫并挂载 + 指纹守卫 vendor 排除规则按路径区分"
+  "task": "fontawesome 目录按 CDN 原结构重排（css/ + webfonts/），治图标字体 404"
 }
