@@ -23,6 +23,12 @@
 
     <!-- 侧边栏 -->
     <aside class="dashboard-sidebar" id="dashSidebar">
+        {# 折叠按钮：只有桌面端生效（窄屏是抽屉，见下方 @media）。
+           骑在侧栏右边缘的缝上，展开/收起两态位置不动，不用改样式。 #}
+        <button type="button" class="dashboard-collapse-btn" id="navCollapseBtn"
+                aria-label="收起侧边栏" aria-expanded="true" title="收起 / 展开侧边栏">
+            <i class="fas fa-angles-left" aria-hidden="true"></i>
+        </button>
         <div class="dashboard-user">
             <div class="dashboard-user-avatar">{{ user_email[0].upper() if user_email else 'U' }}</div>
             <div class="dashboard-user-name">{{ user_email or '用户' }}</div>
@@ -57,6 +63,9 @@
         </div>
         {% endif %}
                 <nav class="dashboard-menu">
+            {# 滑动指示器：选中项的金色竖条滑到新位置，而不是消失再出现。
+               只画竖条、不接管选中项背景——JS 挂了选中项照样有背景色（那是 CSS 给的）。 #}
+            <div class="menu-indicator" id="menuIndicator" aria-hidden="true"></div>
             {# ── 核心功能 ── #}
             <a href="{{ url_for('dashboard_page', page='overview') }}" class="dashboard-menu-item {% if page == 'overview' %}active{% endif %}">
                 <span class="dashboard-menu-icon">📊</span>
@@ -286,6 +295,153 @@
 .identity-option:hover { background: var(--color-surface-inset); }
 .identity-option.active { background: var(--color-surface-inset); }
 .identity-desc { margin-left: auto; font-size: 11px; color: var(--color-text-muted); white-space: nowrap; }
+
+/* === 侧边栏折叠 + 滑动指示器（2026-12-13） ===
+   三件事在这块里闭环：
+   1. 桌面端能把侧栏收成 64px 图标条，内容区靠 .dashboard-content 的 flex:1 自己让位；
+   2. 选中项左侧的金色竖条滑到新位置，不是消失再出现；
+   3. 收起状态下鼠标悬停分组图标，子菜单从右侧浮出，不用先把侧栏展开。
+
+   三条硬边界，每条都是被现成守卫或现成缺陷逼出来的：
+   - 折叠相关样式全部关在 min-width:901px 里。窄屏那套是「抽屉」，两者同时存在会打架，
+     而且窄屏侧栏是 fixed + translateX(-100%)，再叠一个 width:64px 会变成一条 64px 的抽屉。
+   - 指示器只画竖条、不接管选中项背景。JS 报错或没跑，选中项照样有背景色（CSS 给的），功能不损。
+   - 不写 width 过渡。UI 门禁 10a 规定动画只许动 transform / opacity；宽度是瞬变的，
+     「自然」靠文字 opacity 退场 + 图标重新对齐来营造。 */
+
+.menu-indicator {
+    position: absolute;
+    left: 6px;
+    top: 0;
+    width: 3px;
+    height: 0;
+    border-radius: 0 2px 2px 0;
+    background: var(--color-metal-gold-bright);
+    opacity: 0;
+    pointer-events: none;
+    /* 只动 transform 和 opacity，height/left 由 JS 瞬时设定（见 10a 那条注释） */
+    transition: transform .26s cubic-bezier(.4, 0, .2, 1), opacity .2s;
+}
+
+.dashboard-collapse-btn {
+    position: absolute;
+    top: 18px;
+    right: -13px;
+    z-index: 20;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    background: var(--color-bg-primary);
+    border: 1px solid var(--color-border-subtle);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: color .2s, background .2s;
+}
+.dashboard-collapse-btn:hover {
+    color: var(--color-text-primary);
+    background: var(--color-surface-hover);
+}
+.dashboard-collapse-btn i { transition: transform .28s cubic-bezier(.4, 0, .2, 1); }
+.dashboard.is-nav-collapsed .dashboard-collapse-btn i { transform: rotate(180deg); }
+
+/* 菜单文字退场：宽度瞬变（布局属性不做补间），只有 opacity 做过渡 */
+.dashboard-menu-item > span:not(.dashboard-menu-icon) {
+    max-width: 220px;
+    overflow: hidden;
+    white-space: nowrap;
+    transition: opacity .15s;
+}
+
+@media (min-width: 901px) {
+    .dashboard.is-nav-collapsed .dashboard-sidebar { width: 64px; }
+
+    /* 用户区：只留头像，居中对齐 */
+    .dashboard.is-nav-collapsed .dashboard-user {
+        padding: 0 0 var(--space-4);
+        text-align: center;
+        border-bottom: 1px solid var(--color-metal-gold);
+        margin-bottom: var(--space-3);
+    }
+    .dashboard.is-nav-collapsed .dashboard-user-avatar { margin: 0 auto; }
+    .dashboard.is-nav-collapsed .dashboard-user-name,
+    .dashboard.is-nav-collapsed .dashboard-user-role,
+    .dashboard.is-nav-collapsed .identity-label,
+    .dashboard.is-nav-collapsed .identity-name,
+    .dashboard.is-nav-collapsed .identity-caret { display: none; }
+
+    /* 身份切换：留一个彩色圆点（金=团队 / 蓝=个人），点它浮出完整下拉 */
+    .dashboard.is-nav-collapsed .identity-switcher { padding: 0 0 10px; }
+    .dashboard.is-nav-collapsed .identity-current {
+        justify-content: center;
+        padding: 8px 0;
+        background: transparent;
+    }
+    .dashboard.is-nav-collapsed .identity-dropdown {
+        left: calc(100% + 10px);
+        right: auto;
+        top: 0;
+        width: 220px;
+    }
+
+    /* 菜单：图标居中，文字退场 */
+    .dashboard.is-nav-collapsed .dashboard-menu { padding: 0 8px; }
+    .dashboard.is-nav-collapsed .dashboard-menu-item,
+    .dashboard.is-nav-collapsed .menu-group-header {
+        justify-content: center;
+        gap: 0;
+        padding: 10px 0;
+    }
+    .dashboard.is-nav-collapsed .dashboard-menu-item > span:not(.dashboard-menu-icon),
+    .dashboard.is-nav-collapsed .menu-group-title,
+    .dashboard.is-nav-collapsed .menu-group-arrow {
+        max-width: 0;
+        opacity: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+
+    /* 分组：收起后鼠标悬停图标，子菜单从右侧浮出 */
+    .dashboard.is-nav-collapsed .menu-group { position: relative; }
+    .dashboard.is-nav-collapsed .menu-group-items {
+        position: absolute;
+        left: calc(100% + 10px);
+        top: 0;
+        width: 190px;
+        max-height: none;
+        overflow: visible;
+        padding: 6px;
+        background: var(--color-bg-secondary);
+        border-radius: 10px;
+        box-shadow: var(--shadow-overlay);
+        opacity: 0;
+        visibility: hidden;
+        transform: translateX(-8px);
+        transition: opacity .16s, transform .16s, visibility .16s;
+        z-index: 60;
+    }
+    .dashboard.is-nav-collapsed .menu-group:hover .menu-group-items,
+    .dashboard.is-nav-collapsed .menu-group:focus-within .menu-group-items {
+        opacity: 1;
+        visibility: visible;
+        transform: translateX(0);
+    }
+    .dashboard.is-nav-collapsed .menu-group-items .dashboard-menu-item {
+        justify-content: flex-start;
+        padding: 9px 12px;
+    }
+    /* 浮出面板里的文字必须还原，否则被上面那条 max-width:0 一起吃掉 */
+    .dashboard.is-nav-collapsed .menu-group-items .dashboard-menu-item > span {
+        max-width: 190px;
+        opacity: 1;
+    }
+}
 </style>
 
 <script>
@@ -316,6 +472,76 @@
     window.addEventListener('resize', function () {
         if (window.innerWidth > 900) setOpen(false);
     });
+})();
+</script>
+
+<script>
+// === 侧边栏折叠 + 滑动指示器 ===
+// 定位思路：offsetTop/offsetLeft 是相对最近定位祖先（.dashboard-menu 已设 position:relative），
+// 所以不需要 getBoundingClientRect，也不受页面滚动影响。
+// 三个重算时机：首屏、窗口尺寸变化、手风琴展开收起过渡结束。少一个位置就会算歪。
+(function () {
+    var root = document.querySelector('.dashboard');
+    var nav = document.querySelector('.dashboard-menu');
+    var ind = document.getElementById('menuIndicator');
+    var btn = document.getElementById('navCollapseBtn');
+    if (!root || !nav || !ind || !btn) return;
+
+    var KEY = 'xinpect_nav_collapsed';
+    var DESKTOP = window.matchMedia('(min-width: 901px)');
+
+    function place(animate) {
+        var a = nav.querySelector('.dashboard-menu-item.active');
+        if (!a) { ind.style.opacity = '0'; return; }
+        if (!animate) ind.style.transition = 'none';
+        ind.style.opacity = '1';
+        ind.style.height = a.offsetHeight + 'px';
+        ind.style.transform = 'translateY(' + a.offsetTop + 'px)';
+        ind.style.left = Math.max(0, a.offsetLeft - 4) + 'px';
+        if (!animate) {
+            // 读一次布局把无过渡的那一帧坐实，再恢复过渡，否则首次会从 0 滑过去
+            void ind.offsetHeight;
+            ind.style.transition = '';
+        }
+    }
+
+    function setCollapsed(on, persist) {
+        if (!DESKTOP.matches) on = false;
+        root.classList.toggle('is-nav-collapsed', on);
+        btn.setAttribute('aria-expanded', on ? 'false' : 'true');
+        btn.setAttribute('aria-label', on ? '展开侧边栏' : '收起侧边栏');
+        if (persist) {
+            try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
+        }
+        // 宽度是瞬变的（10a 不许给布局属性做补间），这里只等一帧让布局坐实再定位。
+        // 不能等 300ms 那种「过渡时长」——宽度根本没有过渡。
+        setTimeout(function () { place(false); }, 60);
+    }
+
+    try {
+        if (localStorage.getItem(KEY) === '1') setCollapsed(true, false);
+    } catch (e) {}
+
+    btn.addEventListener('click', function () {
+        setCollapsed(!root.classList.contains('is-nav-collapsed'), true);
+    });
+
+    window.addEventListener('resize', function () {
+        if (!DESKTOP.matches) root.classList.remove('is-nav-collapsed');
+        place(false);
+    });
+
+    // 手风琴的 max-height 过渡结束后菜单整体位置变了，指示器要跟着走
+    nav.addEventListener('transitionend', function (e) {
+        if (e.propertyName === 'max-height') place(true);
+    });
+
+    requestAnimationFrame(function () { place(false); });
+    if (document.readyState === 'complete') {
+        place(false);
+    } else {
+        window.addEventListener('load', function () { place(false); });
+    }
 })();
 </script>
 

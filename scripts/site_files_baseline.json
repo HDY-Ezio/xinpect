@@ -1,5 +1,5 @@
 {
-  "count": 881,
+  "count": 882,
   "files": {
     "app.py": "06305456cc8d891320b85380b38fd781",
     "base.html": "f67d3b1d4f4cfc1ca528a6b024542f86",
@@ -156,7 +156,7 @@
     "scripts/run_cold_outreach.sh": "f4b6558dad69ebca6164b9536bc59c20",
     "scripts/run_membership_reminder.sh": "38593ebb4f88548113aa0f02405312c1",
     "scripts/run_paid_audit.sh": "67d7e55b1696b31357281b4172fb0e14",
-    "scripts/run_qa_suite.sh": "7b31f95ddbbaec33c516a7077734fc57",
+    "scripts/run_qa_suite.sh": "0d98cc600c909f6ad3b6a957691bcddd",
     "scripts/run_recall_never_scanned.sh": "59584b3e747909ade5f5e81b959e2c26",
     "scripts/run_scan_cost_report.sh": "9296332670be4e88af7c8ff44ac64855",
     "scripts/sample_report.json": "1ae98bd60c5fbfb6568e395f3bfdcbba",
@@ -195,7 +195,7 @@
     "static/css/cool-fx.css": "b2a189c79378e5442209ef57b01ef7a7",
     "static/css/nav.css": "ef53f653c03eb66f542a5124e4208158",
     "static/css/scan-fx.css": "f2f9019bb005a111e89c720936ae6314",
-    "static/css/style.css": "efe038b3ae924fee6c558c7175977406",
+    "static/css/style.css": "3db76ca13eff3e5d2787b5623b31631a",
     "static/css/subpage.css": "0ac0b772b44b24db988bcedaa56d0c57",
     "static/css/team.css": "7e314e67f8b3bedbe53897a58e7bf64b",
     "static/css/tokens.css": "e4639cfa0632bc06027e85d8ed8f7ad8",
@@ -753,7 +753,7 @@
     "templates/dashboard/alerts.html": "c804e0cc44306765d6d06b7c95618cb4",
     "templates/dashboard/api_keys.html": "41c3c0c7d3744cad8cf0fa7b2745b3ea",
     "templates/dashboard/api_usage.html": "be6330c2a738ed90c453f05cf947ba41",
-    "templates/dashboard/base.html": "a7c517738112ad65a5180cf8dd78cd47",
+    "templates/dashboard/base.html": "75de3626d812e8e1262424f37afdbef0",
     "templates/dashboard/benchmark.html": "980c953747b99998e60eed9a75d20ec2",
     "templates/dashboard/ci_setup.html": "35e34c68fda63a03c06fc8f858f69622",
     "templates/dashboard/compare.html": "e6765293329138633ea26959b15fc0a9",
@@ -851,6 +851,7 @@
     "tests/test_security_extended.py": "a1abdb9420bfaa762032c9e38b6a24b6",
     "tests/test_selfcheck_alerts.py": "15190a3fedfc2e40b2317799c810e4b4",
     "tests/test_severity_semantics.py": "0e6b9645c30113029c0aff478e09875a",
+    "tests/test_sidebar_interactions_e2e.py": "7a4db28881970ce4e48a7a6620b30218",
     "tests/test_style_not_scored.py": "ce9d93b32ad3860ede24e776c57494d1",
     "tests/test_template_attr_blocks.py": "fc227ce080af1f5bcf5e9d4ad7698a99",
     "tests/test_try_page_e2e.py": "1c320ea4fd715287c01dd861b900e375",
@@ -883,7 +884,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-12T21:43:08+08:00",
+  "generated_at": "2026-12-13T19:47:27+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -900,9 +901,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "aa23ce3225f981c3f1a7b593afd1b8e56c4c1a61eaf5dcf296523925b8869e3c",
+  "integrity": "1a18654d36721db00dbb7fb89a006752b8bdf616611adb5b15c39dcfdcf37a08",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "xinpect 域 /pay 精确匹配改跳定价页 + 守卫扩判据（付费通道保护）"
+  "task": "侧边栏滑动指示器+折叠+浮出子菜单"
 }

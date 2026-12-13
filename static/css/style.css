@@ -1937,6 +1937,12 @@ img {
 }
 
 .dashboard-sidebar {
+    /* 折叠开关只改宽度。这里故意【不写 width 过渡】：
+       UI 门禁 10a 规定动画只许动 transform / opacity，布局属性一律不许做补间
+       （台账 scripts/hallmark_floor_gates.json 里写明了理由）。
+       所以宽度是瞬变的，靠文字 opacity 退场 + 图标重新对齐来制造「自然」的观感。
+       position:relative 是两件事的锚：.menu-indicator 的 offsetTop 基准、折叠按钮骑缝定位。 */
+    position: relative;
     width: 240px;
     background: var(--color-bg-secondary);
     border-right: none;
@@ -1981,6 +1987,8 @@ img {
 }
 
 .dashboard-menu {
+    /* 滑动指示器要走 offsetTop，基准必须是这层 */
+    position: relative;
     padding: 0 var(--space-3);
 }
 
