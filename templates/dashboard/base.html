@@ -444,6 +444,41 @@
         pointer-events: none;
     }
 
+    /* 折叠后只剩图标，不给文字就等于让人猜是干什么的。
+       hover 时在右侧浮出该项自己的名字，位置与分组浮出面板对齐（都是 100% + 10px）。
+       名字不写死在 HTML 属性里，由 JS 从菜单项的文字节点读出来塞进 data-tip ——
+       在模板里再抄一份，以后改文案就有两处会不同步。
+       子菜单项不设 data-tip：它们在浮出面板里本来就带完整文字，再叠一层是噪声。 */
+    .dashboard.is-nav-collapsed .dashboard-menu-item[data-tip] { position: relative; }
+
+    .dashboard.is-nav-collapsed .dashboard-menu-item[data-tip]::after {
+        content: attr(data-tip);
+        position: absolute;
+        left: calc(100% + 10px);
+        top: 50%;
+        padding: 5px 9px;
+        border-radius: var(--radius-sm);
+        background: var(--color-bg-primary);
+        border: 1px solid var(--color-border);
+        color: var(--color-text-primary);
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.2;
+        white-space: nowrap;
+        box-shadow: var(--shadow-hover);
+        opacity: 0;
+        /* 只动 transform / opacity，与门禁 10a 同一口径 */
+        transform: translateY(-50%) translateX(-4px);
+        pointer-events: none;
+        z-index: 70;
+        transition: opacity .16s, transform .16s;
+    }
+    .dashboard.is-nav-collapsed .dashboard-menu-item[data-tip]:hover::after,
+    .dashboard.is-nav-collapsed .dashboard-menu-item[data-tip]:focus-visible::after {
+        opacity: 1;
+        transform: translateY(-50%) translateX(0);
+    }
+
     /* 分组：收起后鼠标悬停图标，子菜单从右侧浮出 */
     .dashboard.is-nav-collapsed .menu-group { position: relative; }
     .dashboard.is-nav-collapsed .menu-group-items {
@@ -462,6 +497,18 @@
         transform: translateX(-8px);
         transition: opacity .16s, transform .16s, visibility .16s;
         z-index: 60;
+    }
+
+    /* 浮出面板顶部先报分组名：只看到四个子项，看不出它们属于哪个分类 */
+    .dashboard.is-nav-collapsed .menu-group-items[data-tip]::before {
+        content: attr(data-tip);
+        display: block;
+        padding: 1px 8px 8px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .02em;
+        color: var(--color-text-inverse-muted);
+        white-space: nowrap;
     }
     .dashboard.is-nav-collapsed .menu-group:hover .menu-group-items,
     .dashboard.is-nav-collapsed .menu-group:focus-within .menu-group-items {
@@ -526,6 +573,36 @@
 
     var KEY = 'xinpect_nav_collapsed';
     var DESKTOP = window.matchMedia('(min-width: 901px)');
+
+    // 折叠后只剩图标，不给文字就等于让人猜。这里把每一项自己的名字写进 data-tip，
+    // CSS 在折叠态 hover 时浮出来。名字从菜单项的文字节点读，不在模板里再抄一份 ——
+    // 抄一份，以后改文案就有两处会不同步。
+    // 子菜单项跳过：它们出现在分组浮出面板里，本来就带完整文字，再叠一层是噪声。
+    // 只在初始化跑一次，菜单项是服务端渲染的静态结构；若以后支持动态加菜单项，要跟着调一次。
+    function tipLabel(el) {
+        var out = [];
+        el.querySelectorAll('span').forEach(function (s) {
+            if (s.classList.contains('dashboard-menu-icon') ||
+                s.classList.contains('menu-group-arrow')) return;
+            var t = (s.textContent || '').trim();
+            if (t) out.push(t);
+        });
+        return out.join(' ').trim();
+    }
+
+    nav.querySelectorAll('.dashboard-menu-item').forEach(function (el) {
+        if (el.closest('.menu-group-items')) return;
+        var t = tipLabel(el);
+        if (t) el.setAttribute('data-tip', t);
+    });
+
+    // 分组图标：浮出面板顶部要报分类名，否则只看到四个子项不知属于哪儿
+    nav.querySelectorAll('.menu-group').forEach(function (g) {
+        var head = g.querySelector('.menu-group-header');
+        var items = g.querySelector('.menu-group-items');
+        var t = head ? tipLabel(head) : '';
+        if (items && t) items.setAttribute('data-tip', t);
+    });
 
     function place(animate) {
         var a = nav.querySelector('.dashboard-menu-item.active');

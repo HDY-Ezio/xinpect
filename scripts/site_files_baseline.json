@@ -753,7 +753,7 @@
     "templates/dashboard/alerts.html": "c804e0cc44306765d6d06b7c95618cb4",
     "templates/dashboard/api_keys.html": "41c3c0c7d3744cad8cf0fa7b2745b3ea",
     "templates/dashboard/api_usage.html": "be6330c2a738ed90c453f05cf947ba41",
-    "templates/dashboard/base.html": "dffd4ba005abb121687002b8b92214e2",
+    "templates/dashboard/base.html": "03c7e12c0ba04bc37a2bb936e653bbd0",
     "templates/dashboard/benchmark.html": "980c953747b99998e60eed9a75d20ec2",
     "templates/dashboard/ci_setup.html": "35e34c68fda63a03c06fc8f858f69622",
     "templates/dashboard/compare.html": "e6765293329138633ea26959b15fc0a9",
@@ -851,7 +851,7 @@
     "tests/test_security_extended.py": "a1abdb9420bfaa762032c9e38b6a24b6",
     "tests/test_selfcheck_alerts.py": "15190a3fedfc2e40b2317799c810e4b4",
     "tests/test_severity_semantics.py": "0e6b9645c30113029c0aff478e09875a",
-    "tests/test_sidebar_interactions_e2e.py": "6ba39c03efea67d5806c74aaa9a831ac",
+    "tests/test_sidebar_interactions_e2e.py": "044b2b13717636f69d78c9425a8f8c0a",
     "tests/test_style_not_scored.py": "ce9d93b32ad3860ede24e776c57494d1",
     "tests/test_template_attr_blocks.py": "fc227ce080af1f5bcf5e9d4ad7698a99",
     "tests/test_try_page_e2e.py": "1c320ea4fd715287c01dd861b900e375",
@@ -884,7 +884,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-13T22:44:14+08:00",
+  "generated_at": "2026-12-13T23:11:56+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -901,9 +901,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "749cef2e50bb226d9ad73209ebbbdecdc33cf7b3acdfc1e1ad9b0a80aff8c2de",
+  "integrity": "b66b6a4ea4688a4bf4dd029ceee8c85728475b7eaf43f2bbfed8760e75649240",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "修守卫还原函数：属组用 gid 不用 uid，并加收尾核对"
+  "task": "折叠态图标悬停提示 + 面板分组名"
 }

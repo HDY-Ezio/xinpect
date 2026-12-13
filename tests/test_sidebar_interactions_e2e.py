@@ -13,7 +13,9 @@
   ② 点折叠按钮后侧栏宽度 ≤ 70px，内容区宽度同步变大
   ②b 折叠态菜单图标落在侧栏中线上（误差 ≤ 2px）
   ②c 悬停折叠按钮浮出文字提示，折叠态说「展开侧栏」、展开态说「收起侧栏」
+  ②d 折叠态悬停菜单图标，浮出该项自己的名字（只验一级项，子菜单项在面板里本就有字）
   ③ 折叠态悬停分组图标，子菜单浮出且可见（visibility/opacity 都到位）
+  ③b 浮出面板顶部报出分组名，不是一串没来由的子项
   ④ 再点一次，宽度回到 240px
   ⑤ 刷新后仍是折叠态（localStorage 记得住）
   ⑥ 390 宽下侧栏仍走抽屉（transform 负值 + fixed），JS 不主动加折叠类
@@ -153,9 +155,19 @@ BAD_CASES = [
      "        try { void 0; } catch (e) {}",
      '⑤'),
     ('悬停提示不显示', 'templates/dashboard/base.html',
-     'content: attr(data-tip);',
-     'content: "";',
+     # 锚点必须带选择器前缀。只写 content: attr(data-tip); 会同时命中折叠按钮、
+     # 菜单项 tooltip、分组面板标题三处（加新样式时撞的，脚本自己报了「命中 3 次」）。
+     '.dashboard-collapse-btn::after {\n    content: attr(data-tip);',
+     '.dashboard-collapse-btn::after {\n    content: "";',
      '②c'),
+    ('折叠态图标没提示', 'templates/dashboard/base.html',
+     '.dashboard.is-nav-collapsed .dashboard-menu-item[data-tip]::after {',
+     '.dashboard.is-nav-collapsed .dashboard-menu-item[data-tip-off]::after {',
+     '②d'),
+    ('浮出面板不报分组名', 'templates/dashboard/base.html',
+     '.dashboard.is-nav-collapsed .menu-group-items[data-tip]::before {',
+     '.dashboard.is-nav-collapsed .menu-group-items[data-tip-off]::before {',
+     '③b'),
 ]
 
 
@@ -299,6 +311,28 @@ def _probe(base, db_path, shot_dir=None):
                     problems.append('②c 折叠态提示文案错了：%s（应为「展开侧栏」）'
                                     % (_t['text'] or '空'))
 
+            # ---------- ②d 折叠态图标自报家门 ----------
+            # 折叠后只剩图标，鼠标停上去必须能说清这是什么。判的是伪元素真渲染出来的
+            # 文字 + 真可见，不是「data-tip 属性在不在」。
+            page.hover('.dashboard-menu > .dashboard-menu-item')
+            page.wait_for_timeout(340)
+            _m = page.evaluate("""() => {
+                const el = document.querySelector('.dashboard-menu > .dashboard-menu-item');
+                if (!el) return null;
+                const cs = getComputedStyle(el, '::after');
+                return {text: (cs.content || '').replace(/^["']|["']$/g, ''),
+                        op: parseFloat(cs.opacity) || 0};
+            }""")
+            if not _m:
+                problems.append('②d 找不到一级菜单项')
+            else:
+                print('  一级项提示：%r opacity=%.2f' % (_m['text'], _m['op']), flush=True)
+                if _m['op'] < 0.8:
+                    problems.append('②d 折叠态 hover 菜单项没有提示，opacity=%.2f' % _m['op'])
+                if _m['text'] != '概览':
+                    problems.append('②d 菜单项提示文字不对：%s（应为「概览」）'
+                                    % (_m['text'] or '空'))
+
             # ---------- ③ 浮出子菜单 ----------
             page.hover('.menu-group-header')
             page.wait_for_timeout(400)
@@ -321,6 +355,21 @@ def _probe(base, db_path, shot_dir=None):
                     problems.append('③ 浮出面板宽度只有 %.0fpx' % pop['w'])
                 if pop['right'] <= pop['sidebarRight']:
                     problems.append('③ 浮出面板没跑到侧栏右侧外面')
+
+            # ③b 浮出面板顶部要报分组名，否则只看到四个子项不知属于哪个分类
+            _gt = page.evaluate("""() => {
+                const it = document.querySelector('.menu-group-items');
+                if (!it) return null;
+                const cs = getComputedStyle(it, '::before');
+                return {text: (cs.content || '').replace(/^["']|["']$/g, '')};
+            }""")
+            if _gt is None:
+                problems.append('③b 找不到子菜单容器')
+            else:
+                print('  分组长名：%r' % (_gt['text'] or '空'), flush=True)
+                if _gt['text'] != '开发集成':
+                    problems.append('③b 浮出面板没报分组名：%s（应为「开发集成」）'
+                                    % (_gt['text'] or '空'))
 
             if shot_dir:
                 try:
