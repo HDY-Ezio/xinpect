@@ -160,12 +160,22 @@ BAD_CASES = [
 
 
 def _chown_site(path):
+    """把改过又写回的文件属主还给服务身份。
+
+    两个 id 都必须显式取。曾经写成 os.chown(path, uid, uid)：
+    xinpect-web 的 uid=999，而 gid 999 是 systemd-journal，于是每跑一次自检，
+    它碰过的文件组就被改成 systemd-journal —— 还原函数自己成了破坏源，
+    下一次元素一致性守卫 S8 才在别处报红。外面包着 except: pass，所以一直没吭声。
+    """
     try:
         import pwd
+        import grp
         uid = pwd.getpwnam('xinpect-web').pw_uid
-        os.chown(path, uid, uid)
-    except Exception:
-        pass
+        gid = grp.getgrnam('xinpect-web').gr_gid
+        os.chown(path, uid, gid)
+    except Exception as exc:
+        # 不许静默：属主没还回去，_selftest 的收尾核对会判红，这里留一条可查的痕迹
+        print('  ! 属主还原失败 %s：%s' % (path, exc), flush=True)
 
 
 def _probe(base, db_path, shot_dir=None):
@@ -438,6 +448,32 @@ def _selftest(base, db_path):
             _chown_site(path)
             gc.collect()
             time.sleep(1)
+
+    # 自检本身要改文件再还原，所以必须当场核一遍「属主真还回去了」。
+    # 这道核对是被自己的 bug 逼出来的：_chown_site 曾经写成 os.chown(path, uid, uid)，
+    # xinpect-web 的 uid=999 而 gid 999 是 systemd-journal，于是每跑一次自检，
+    # 它碰过的文件组就被改成 systemd-journal，下一次元素一致性守卫 S8 才在别处报红。
+    # 还原函数自己成了破坏源，而它当时还包着 except: pass。
+    try:
+        import pwd
+        import grp
+        want_u = pwd.getpwnam('xinpect-web').pw_uid
+        want_g = grp.getgrnam('xinpect-web').gr_gid
+    except Exception as exc:
+        out.append('✗ 自检收尾：拿不到服务身份的 uid/gid（%s）' % exc)
+        return out
+    for rel in sorted({c[1] for c in BAD_CASES}):
+        p = os.path.join(SITE, rel)
+        try:
+            st = os.stat(p)
+        except Exception as exc:
+            out.append('✗ 自检收尾：核不了 %s 的属主（%s）' % (rel, exc))
+            continue
+        if st.st_uid != want_u or st.st_gid != want_g:
+            out.append('✗ 自检收尾：%s 属主还原成 %d:%d，应为 %d:%d'
+                       % (rel, st.st_uid, st.st_gid, want_u, want_g))
+        elif (st.st_mode & 0o022):
+            out.append('✗ 自检收尾：%s 权限被改宽了（%o）' % (rel, st.st_mode & 0o777))
     return out
 
 

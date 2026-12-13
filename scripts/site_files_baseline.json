@@ -851,7 +851,7 @@
     "tests/test_security_extended.py": "a1abdb9420bfaa762032c9e38b6a24b6",
     "tests/test_selfcheck_alerts.py": "15190a3fedfc2e40b2317799c810e4b4",
     "tests/test_severity_semantics.py": "0e6b9645c30113029c0aff478e09875a",
-    "tests/test_sidebar_interactions_e2e.py": "6ee9fe8da43dd782ea0e84f738d15edd",
+    "tests/test_sidebar_interactions_e2e.py": "6ba39c03efea67d5806c74aaa9a831ac",
     "tests/test_style_not_scored.py": "ce9d93b32ad3860ede24e776c57494d1",
     "tests/test_template_attr_blocks.py": "fc227ce080af1f5bcf5e9d4ad7698a99",
     "tests/test_try_page_e2e.py": "1c320ea4fd715287c01dd861b900e375",
@@ -884,7 +884,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-13T22:29:29+08:00",
+  "generated_at": "2026-12-13T22:44:14+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -901,9 +901,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "6ce3afe8e1246194d44fbe4c2812b4f0310293049f458aea1d6a4ead7d617e36",
+  "integrity": "749cef2e50bb226d9ad73209ebbbdecdc33cf7b3acdfc1e1ad9b0a80aff8c2de",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "折叠按钮加悬停提示（30px + data-tip）"
+  "task": "修守卫还原函数：属组用 gid 不用 uid，并加收尾核对"
 }
