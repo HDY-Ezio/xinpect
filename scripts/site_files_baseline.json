@@ -195,7 +195,7 @@
     "static/css/cool-fx.css": "b2a189c79378e5442209ef57b01ef7a7",
     "static/css/nav.css": "ef53f653c03eb66f542a5124e4208158",
     "static/css/scan-fx.css": "f2f9019bb005a111e89c720936ae6314",
-    "static/css/style.css": "3db76ca13eff3e5d2787b5623b31631a",
+    "static/css/style.css": "ae6e91e3d30b0d7671a813d102c0933d",
     "static/css/subpage.css": "0ac0b772b44b24db988bcedaa56d0c57",
     "static/css/team.css": "7e314e67f8b3bedbe53897a58e7bf64b",
     "static/css/tokens.css": "e4639cfa0632bc06027e85d8ed8f7ad8",
@@ -753,7 +753,7 @@
     "templates/dashboard/alerts.html": "c804e0cc44306765d6d06b7c95618cb4",
     "templates/dashboard/api_keys.html": "41c3c0c7d3744cad8cf0fa7b2745b3ea",
     "templates/dashboard/api_usage.html": "be6330c2a738ed90c453f05cf947ba41",
-    "templates/dashboard/base.html": "75de3626d812e8e1262424f37afdbef0",
+    "templates/dashboard/base.html": "dffd4ba005abb121687002b8b92214e2",
     "templates/dashboard/benchmark.html": "980c953747b99998e60eed9a75d20ec2",
     "templates/dashboard/ci_setup.html": "35e34c68fda63a03c06fc8f858f69622",
     "templates/dashboard/compare.html": "e6765293329138633ea26959b15fc0a9",
@@ -851,7 +851,7 @@
     "tests/test_security_extended.py": "a1abdb9420bfaa762032c9e38b6a24b6",
     "tests/test_selfcheck_alerts.py": "15190a3fedfc2e40b2317799c810e4b4",
     "tests/test_severity_semantics.py": "0e6b9645c30113029c0aff478e09875a",
-    "tests/test_sidebar_interactions_e2e.py": "7a4db28881970ce4e48a7a6620b30218",
+    "tests/test_sidebar_interactions_e2e.py": "6ee9fe8da43dd782ea0e84f738d15edd",
     "tests/test_style_not_scored.py": "ce9d93b32ad3860ede24e776c57494d1",
     "tests/test_template_attr_blocks.py": "fc227ce080af1f5bcf5e9d4ad7698a99",
     "tests/test_try_page_e2e.py": "1c320ea4fd715287c01dd861b900e375",
@@ -884,7 +884,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-13T19:47:27+08:00",
+  "generated_at": "2026-12-13T22:29:29+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -901,9 +901,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "1a18654d36721db00dbb7fb89a006752b8bdf616611adb5b15c39dcfdcf37a08",
+  "integrity": "6ce3afe8e1246194d44fbe4c2812b4f0310293049f458aea1d6a4ead7d617e36",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "侧边栏滑动指示器+折叠+浮出子菜单"
+  "task": "折叠按钮加悬停提示（30px + data-tip）"
 }

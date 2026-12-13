@@ -11,6 +11,8 @@
 判据（任何一条不成立都算红）：
   ① 指示器竖条位置 = 选中项 offsetTop（误差 ≤ 2px），高度 = 选中项高度
   ② 点折叠按钮后侧栏宽度 ≤ 70px，内容区宽度同步变大
+  ②b 折叠态菜单图标落在侧栏中线上（误差 ≤ 2px）
+  ②c 悬停折叠按钮浮出文字提示，折叠态说「展开侧栏」、展开态说「收起侧栏」
   ③ 折叠态悬停分组图标，子菜单浮出且可见（visibility/opacity 都到位）
   ④ 再点一次，宽度回到 240px
   ⑤ 刷新后仍是折叠态（localStorage 记得住）
@@ -150,6 +152,10 @@ BAD_CASES = [
      "        try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}",
      "        try { void 0; } catch (e) {}",
      '⑤'),
+    ('悬停提示不显示', 'templates/dashboard/base.html',
+     'content: attr(data-tip);',
+     'content: "";',
+     '②c'),
 ]
 
 
@@ -258,6 +264,31 @@ def _probe(base, db_path, shot_dir=None):
                     problems.append('②b 折叠后图标没对齐侧栏中线，偏 %.1fpx（栏宽 %.0fpx）'
                                     % (cm['off'], cm['sbW']))
 
+            # ---------- ②c 悬停提示 ----------
+            # 判的是伪元素真渲染出来的文字和真可见的透明度，不是「CSS 里有 attr() 这句」。
+            # 两态文案都要查：提示写死成「收起侧栏」，收起来之后那句提示本身就是错的。
+            def _tip():
+                return page.evaluate("""() => {
+                    const b = document.getElementById('navCollapseBtn');
+                    if (!b) return null;
+                    const cs = getComputedStyle(b, '::after');
+                    return {text: (cs.content || '').replace(/^["']|["']$/g, ''),
+                            op: parseFloat(cs.opacity) || 0};
+                }""")
+
+            page.hover('#navCollapseBtn')
+            page.wait_for_timeout(340)
+            _t = _tip()
+            if not _t:
+                problems.append('②c 找不到折叠按钮')
+            else:
+                print('  提示（折叠态）：%r opacity=%.2f' % (_t['text'], _t['op']), flush=True)
+                if _t['op'] < 0.8:
+                    problems.append('②c 悬停后提示没浮出来，opacity=%.2f' % _t['op'])
+                if _t['text'] != '展开侧栏':
+                    problems.append('②c 折叠态提示文案错了：%s（应为「展开侧栏」）'
+                                    % (_t['text'] or '空'))
+
             # ---------- ③ 浮出子菜单 ----------
             page.hover('.menu-group-header')
             page.wait_for_timeout(400)
@@ -296,6 +327,16 @@ def _probe(base, db_path, shot_dir=None):
             w_restored = _w(page, '.dashboard-sidebar')
             if abs(w_restored - w_before) > 4:
                 problems.append('④ 展开后宽度没回到 %.0fpx，实际 %.0fpx' % (w_before, w_restored))
+
+            # ②c 后半：展开态的提示文案要跟着翻过来
+            page.hover('#navCollapseBtn')
+            page.wait_for_timeout(340)
+            _t2 = _tip()
+            if _t2:
+                print('  提示（展开态）：%r' % _t2['text'], flush=True)
+                if _t2['text'] != '收起侧栏':
+                    problems.append('②c 展开态提示文案错了：%s（应为「收起侧栏」）'
+                                    % (_t2['text'] or '空'))
 
             # ---------- ⑤ localStorage 记忆 ----------
             page.click('#navCollapseBtn')
