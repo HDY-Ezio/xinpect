@@ -29,6 +29,8 @@ SMTP_SERVER = _SECRETS.get('SMTP_HOST') or 'smtp.163.com'
 SMTP_PORT = int(_SECRETS.get('SMTP_PORT') or 465)
 SMTP_USER = _SECRETS.get('SMTP_USER', '')
 SMTP_PASS = _SECRETS.get('SMTP_PASSWORD', '')
+# 2026-12-18：告警暂停开关——改代码期间不发告警邮件，改完恢复（见 monitoring/alert_pause.py）
+from alert_pause import read_pause as _read_alert_pause  # noqa: E402
 
 def load_state():
     if os.path.exists(STATE_FILE):
@@ -331,6 +333,18 @@ def flush_digest(state, now, sender=None):
     state['last_digest_at'] = now.strftime('%Y-%m-%d %H:%M:%S')
     return 'sent'
 
+
+def digest_gate(state, now, pause_info=None, sender=None):
+    """暂停期间不发汇总（队列照攒），恢复后照常到点发一封。
+
+    返回 'paused' 时不发信、不动 last_digest_at，pending 原样保留。
+    pause_info 传 read_pause() 的 info（暂停中才有值）。
+    """
+    if pause_info:
+        return 'paused'
+    return flush_digest(state, now, sender=sender)
+
+
 QA_RESULT_FILE = '/opt/xinpect-website/tests/reports/last_result.json'
 QA_RESULT_MAX_AGE = 8 * 3600
 QA_LOG_FILE = '/opt/xinpect-website/tests/reports/extended_tests.log'
@@ -616,12 +630,18 @@ def main():
     state['last_check_time'] = now_dt.isoformat()
     pending = collect_pending(state, alerts, now_dt)
     state['pending'] = pending
-    result = flush_digest(state, now_dt)
+    paused, pause_info = _read_alert_pause()
+    result = digest_gate(state, now_dt, pause_info if paused else None)
 
     if result == 'sent':
         _log('[DIGEST] 已发汇总（%d 项），下一封最早一小时后' % len(pending))
     elif result == 'failed':
         _log('[ERROR] 汇总发送失败，保留 %d 项待下轮重试' % len(pending))
+    elif result == 'paused':
+        n_active = sum(1 for p in pending if p.get('active'))
+        _log('[PAUSED] 告警已暂停（%s，至 %s）：待汇总 %d 项（未恢复 %d），恢复后再发' % (
+            pause_info.get('owner') or '-', pause_info.get('expires_at') or '-',
+            len(pending), n_active))
     elif result == 'wait':
         n_active = sum(1 for p in pending if p.get('active'))
         _log('[QUEUE] 待汇总 %d 项（未恢复 %d），未到一小时发信间隔' % (len(pending), n_active))

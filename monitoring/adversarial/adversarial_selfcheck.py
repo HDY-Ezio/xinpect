@@ -47,6 +47,8 @@ SMTP_SERVER = _SECRETS.get('SMTP_HOST') or 'smtp.163.com'
 SMTP_PORT = int(_SECRETS.get('SMTP_PORT') or 465)
 SMTP_USER = _SECRETS.get('SMTP_USER', '')
 SMTP_PASS = _SECRETS.get('SMTP_PASSWORD', '')
+# 2026-12-18：改代码期间告警暂停（见 monitoring/alert_pause.py）
+from alert_pause import read_pause as _read_alert_pause  # noqa: E402
 
 EXT = {"py": ".py", "js": ".js", "java": ".java", "rs": ".rs", "go": ".go"}
 
@@ -198,9 +200,14 @@ def main():
             for m in noresult:
                 lines.append(f"取数失败: {m[0]} {m[1]}")
             lines += ["", f"扫描器: {SCANNER}", "这是'有洞没报'或'干净乱报'的强信号，请人工核查规则接线。"]
-            send_alert("[P1]对抗性自检未过(漏报/误报,检测能力退化)", "\n".join(lines))
-            state[key] = datetime.now().isoformat()
-            save_state(state)
+            paused, pause_info = _read_alert_pause()
+            if paused:
+                print("[PAUSED] 告警已暂停（%s，至 %s），对抗性自检失败邮件暂不发" % (
+                    pause_info.get("owner") or "-", pause_info.get("expires_at") or "-"))
+            else:
+                send_alert("[P1]对抗性自检未过(漏报/误报,检测能力退化)", "\n".join(lines))
+                state[key] = datetime.now().isoformat()
+                save_state(state)
         return 1
     return 0
 

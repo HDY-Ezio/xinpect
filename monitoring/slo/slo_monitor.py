@@ -36,6 +36,8 @@ SMTP_PORT = int(_SECRETS.get('SMTP_PORT') or 465)
 SMTP_USER = _SECRETS.get('SMTP_USER', '')
 SMTP_PASS = _SECRETS.get('SMTP_PASSWORD', '')
 ALERT_TO = _SECRETS.get('ALERT_TO') or 'hdyabcd@163.com'
+# 2026-12-18：改代码期间告警暂停（见 monitoring/alert_pause.py）
+from alert_pause import read_pause as _read_alert_pause  # noqa: E402
 
 def now_cn():
     return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
@@ -151,11 +153,16 @@ def main():
             top = "\n".join("- %s x%d" % (k, n) for k, n in rec["top_errors"].items()) or "-（无明细）"
             body = ("煋鉴 SLO 违约告警（30天滚动窗口）\n时间：%s\n\n%s\n\n现行错误TOP：\n%s\n\n探测：%s"
                     % (ts, "\n".join("- " + v for v in violations), top, "; ".join(adetail)))
-            try:
-                send_alert("[P1]煋鉴SLO违约(30天可靠性目标)", body)
-                st["last_alert_ts"] = today; save_state(st); print("告警邮件已发送")
-            except Exception as e:
-                print("告警发送失败:", e)
+            paused, pause_info = _read_alert_pause()
+            if paused:
+                print("[PAUSED] 告警已暂停（%s，至 %s），今日 SLO 违约告警暂不发" % (
+                    pause_info.get("owner") or "-", pause_info.get("expires_at") or "-"))
+            else:
+                try:
+                    send_alert("[P1]煋鉴SLO违约(30天可靠性目标)", body)
+                    st["last_alert_ts"] = today; save_state(st); print("告警邮件已发送")
+                except Exception as e:
+                    print("告警发送失败:", e)
         sys.exit(1)
     print("SLO_PASS exit0"); sys.exit(0)
 

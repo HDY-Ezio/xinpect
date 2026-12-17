@@ -28,6 +28,7 @@ monitoring/slow_state.json
 monitoring/status.json
 monitoring/heal_state.json
 critical_path_state.json
+monitoring/alert_pause.json
 data/queue_payloads/
 data/cron_health_state.json
 
