@@ -12,7 +12,7 @@ import sqlite3
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from email.mime.text import MIMEText
 
 # 配置
@@ -37,7 +37,7 @@ def load_state():
                 return json.load(f)
         except Exception:
             pass
-    return {'last_check_time': '', 'last_alerts': {}}
+    return {'last_check_time': '', 'pending': [], 'last_digest_at': ''}
 
 def save_state(state):
     with open(STATE_FILE, 'w') as f:
@@ -53,22 +53,24 @@ def _log(msg):
 
 
 def send_alert(subject, body):
-    """发送邮件告警"""
+    """发送一封告警/汇总邮件。成功返回 True，失败返回 False（失败时调用方保留 pending 重试）。"""
     try:
         msg = MIMEText(body, 'plain', 'utf-8')
-        msg['Subject'] = f'[煋鉴告警] {subject}'
+        msg['Subject'] = subject
         msg['From'] = SMTP_USER
         msg['To'] = ADMIN_EMAIL
         if not SMTP_USER or not SMTP_PASS:
             _log('[ALERT-SKIP] 凭据未配置，告警邮件未发送: ' + subject)
-            return
+            return False
 
         with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT, timeout=30) as server:  # 2026-10-23 修复：加超时防SMTP挂死
             server.login(SMTP_USER, SMTP_PASS)
             server.send_message(msg)
-        _log(f'[ALERT] {subject}')
+        _log(f'[SENT] {subject}')
+        return True
     except Exception as e:
         _log(f'[ERROR] 发送告警邮件失败: {e}')
+        return False
 
 def check_systemd_service(service_name):
     """检查 systemd 服务状态"""
@@ -189,17 +191,145 @@ def check_db_query(query, expected_value=None):
         _log(f'[DB ERROR] {query[:50]}... : {e}')
         return None
 
-def should_alert(alert_key, state):
-    """检查是否应该告警（10分钟内去重）"""
-    last_alerts = state.get('last_alerts', {})
-    last_time = last_alerts.get(alert_key)
-    if not last_time:
+# ── 告警汇总（2026-12-18）────────────────────────────────────────────────
+# 检查仍然 15 分钟一轮；发信改成「攒够一小时、合并成一封」。
+# 起因：should_alert 的 10 分钟去重比 15 分钟检查间隔还短，每次检查都被当成
+# 新告警发出，一条长期异常一天 96 封，收件箱攒了 2000 多封。
+DIGEST_MIN_INTERVAL_SECONDS = 3600
+_LEVEL_KEYS_P0 = ('服务异常', '端口', '健康检查失败', '数据库', '支付', '积分', '扫描引擎', '门房')
+_LEVEL_KEYS_P2 = ('前端', '路由', '备份')
+
+
+def _alert_key(text):
+    """同一条告警的判断依据：取首行（明细行会随轮次变化，不参与判重）。"""
+    lines = [ln.strip() for ln in (text or '').splitlines() if ln.strip()]
+    return (lines[0] if lines else '')[:120]
+
+
+def _alert_level(text):
+    """告警分级：服务不可用/端口/健康/数据库/支付/积分=P0；前端路由/备份=P2；其余=P1。"""
+    t = text or ''
+    if any(k in t for k in _LEVEL_KEYS_P0):
+        return 'P0'
+    if any(k in t for k in _LEVEL_KEYS_P2):
+        return 'P2'
+    return 'P1'
+
+
+def _parse_dt(s):
+    if not s:
+        return None
+    for fmt in ('%Y-%m-%d %H:%M:%S', '%Y-%m-%dT%H:%M:%S.%f', '%Y-%m-%dT%H:%M:%S'):
+        try:
+            return datetime.strptime(s, fmt)
+        except (ValueError, TypeError):
+            continue
+    return None
+
+
+def collect_pending(state, alerts, now):
+    """把本轮检查结果并入待发队列，返回新的 pending 列表。
+
+    - 同一条告警（按首行判）多轮出现只占一项，count 记出现次数；
+    - 本轮没再出现的标 active=False（期间已恢复），汇总里如实写；
+    - 只入队不发信，发不发由 digest_due 说。
+    """
+    by_key = {p['key']: p for p in (state.get('pending') or []) if p.get('key')}
+    now_s = now.strftime('%Y-%m-%d %H:%M:%S')
+    seen = set()
+    for a in alerts or []:
+        k = _alert_key(a)
+        seen.add(k)
+        p = by_key.get(k)
+        if p:
+            p['text'] = a
+            p['last_seen'] = now_s
+            p['count'] = int(p.get('count') or 1) + 1
+            p['active'] = True
+            p['resolved_at'] = ''
+        else:
+            by_key[k] = {
+                'key': k, 'text': a, 'level': _alert_level(a),
+                'first_seen': now_s, 'last_seen': now_s, 'count': 1,
+                'active': True, 'resolved_at': '',
+            }
+    for k, p in by_key.items():
+        if k not in seen and p.get('active', True):
+            p['active'] = False
+            p['resolved_at'] = now_s
+    for p in by_key.values():
+        p['level'] = _alert_level(p.get('text', ''))
+    return list(by_key.values())
+
+
+def digest_due(state, now):
+    """距上次发汇总是否已满一小时。没有待发项则永远不发。"""
+    if not state.get('pending'):
+        return False
+    last = _parse_dt(state.get('last_digest_at'))
+    if last is None:
         return True
-    try:
-        last_dt = datetime.fromisoformat(last_time)
-        return (datetime.now() - last_dt).total_seconds() > 600  # 10分钟
-    except Exception:
-        return True
+    return (now - last).total_seconds() >= DIGEST_MIN_INTERVAL_SECONDS
+
+
+def build_digest(pending, now):
+    """拼一封汇总邮件的 (subject, body)。只拼装，不发信。"""
+    active = [p for p in pending if p.get('active')]
+    resolved = [p for p in pending if not p.get('active')]
+    p0 = sum(1 for p in active if p.get('level') == 'P0')
+    if active:
+        subject = '[煋鉴告警汇总] %d 项未恢复' % len(active)
+        subject += '（含 P0 %d 项）' % p0 if p0 else '（最高 %s）' % (
+            'P1' if any(p.get('level') == 'P1' for p in active) else 'P2')
+    else:
+        subject = '[煋鉴告警汇总] 期间告警均已恢复'
+
+    body = '煋鉴关键链路监控 · 告警汇总\n\n'
+    body += '汇总时间: %s（同一类告警每小时最多一封）\n\n' % now.strftime('%Y-%m-%d %H:%M:%S')
+
+    def _item(p, idx):
+        lines = (p.get('text') or '').strip().splitlines() or ['']
+        s = '%d. [%s] %s\n' % (idx, p.get('level', 'P1'), lines[0])
+        s += '   首次 %s / 最近 %s / 本时段出现 %d 次\n' % (
+            p.get('first_seen', ''), p.get('last_seen', ''), int(p.get('count') or 1))
+        for ln in lines[1:]:
+            s += '   ' + ln.strip() + '\n'
+        return s
+
+    idx = 0
+    if active:
+        body += '一、仍未恢复（%d 项）\n' % len(active)
+        for p in active:
+            idx += 1
+            body += _item(p, idx) + '\n'
+    if resolved:
+        body += '二、期间已恢复（%d 项）\n' % len(resolved)
+        for p in resolved:
+            idx += 1
+            body += _item(p, idx) + '\n'
+    body += '\n（下一封汇总最早一小时后发出；期间新增告警并入下一封）\n'
+    return subject, body
+
+
+def flush_digest(state, now, sender=None):
+    """到点就发一封汇总并清空队列。
+
+    返回 'empty'（无待发）/ 'wait'（没到一小时）/ 'failed'（发送失败）/
+    'sent'（已发）。发送失败不清 pending、不更新 last_digest_at，
+    下一轮会重试 —— 不能因为 SMTP 抽风把告警丢掉。
+    """
+    sender = sender or send_alert
+    pending = state.get('pending') or []
+    if not pending:
+        return 'empty'
+    if not digest_due(state, now):
+        return 'wait'
+    subject, body = build_digest(pending, now)
+    if not sender(subject, body):
+        return 'failed'
+    state['pending'] = []
+    state['last_digest_at'] = now.strftime('%Y-%m-%d %H:%M:%S')
+    return 'sent'
 
 QA_RESULT_FILE = '/opt/xinpect-website/tests/reports/last_result.json'
 QA_RESULT_MAX_AGE = 8 * 3600
@@ -480,41 +610,24 @@ def main():
     alerts.extend(check_selfcheck_result())
     alerts.extend(check_offsite_backup())
 
-    # 更新状态
-    state['last_check_time'] = datetime.now().isoformat()
-    
-    if alerts:
-        # 有异常，检查是否需要告警
-        alert_keys = [a[:50] for a in alerts]
-        new_alerts = [a for a, k in zip(alerts, alert_keys) if should_alert(k, state)]
-        
-        if new_alerts:
-            # 更新告警时间戳
-            for k in alert_keys:
-                state['last_alerts'][k] = datetime.now().isoformat()
-            
-            # 发送告警邮件
-            body = '煋鉴关键链路监控告警\n\n'
-            body += '检查时间: ' + datetime.now().strftime('%Y-%m-%d %H:%M:%S') + '\n\n'
-            body += '异常项:\n'
-            for i, alert in enumerate(alerts, 1):
-                body += f'{i}. {alert}\n'
-            body += '\n请立即检查并处理。\n'
-            
-            # 告警分级：服务不可用/端口/健康/数据库/支付/积分=P0；前端路由/备份=P2；其余=P1
-            _allt = ' '.join(alerts)
-            if any(k in _allt for k in ['服务异常','端口','健康检查失败','数据库','支付','积分','扫描引擎','门房']):
-                _level = 'P0'
-            elif any(k in _allt for k in ['前端','路由','备份']):
-                _level = 'P2'
-            else:
-                _level = 'P1'
-            send_alert(f'[{_level}] 发现 {len(alerts)} 项异常（{"P0=5分钟内响应" if _level=="P0" else ("P2=工作时间处理" if _level=="P2" else "P1=1小时内响应")}）', body)
-        else:
-            _log('[OK] 有异常但10分钟内已告警过，跳过')
+    # 更新状态；旧 last_alerts 字段已由 pending 队列取代，顺手清掉
+    now_dt = datetime.now()
+    state.pop('last_alerts', None)
+    state['last_check_time'] = now_dt.isoformat()
+    pending = collect_pending(state, alerts, now_dt)
+    state['pending'] = pending
+    result = flush_digest(state, now_dt)
+
+    if result == 'sent':
+        _log('[DIGEST] 已发汇总（%d 项），下一封最早一小时后' % len(pending))
+    elif result == 'failed':
+        _log('[ERROR] 汇总发送失败，保留 %d 项待下轮重试' % len(pending))
+    elif result == 'wait':
+        n_active = sum(1 for p in pending if p.get('active'))
+        _log('[QUEUE] 待汇总 %d 项（未恢复 %d），未到一小时发信间隔' % (len(pending), n_active))
     else:
         _log('[OK] ALL CLEAR - 所有链路正常')
-    
+
     save_state(state)
 
 if __name__ == '__main__':
