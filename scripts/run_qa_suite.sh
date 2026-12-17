@@ -160,6 +160,8 @@ if ! /usr/bin/python3 -c "import pytest" 2>/dev/null; then
         test_scan_cache_retention.py \
         test_cron_jobs_liveness.py \
         test_selfcheck_alerts.py \
+        test_alert_digest.py \
+        test_alert_pause.py \
         test_offsite_backup.py \
         test_uptime_watchdog.py \
         test_payment_reconcile.py \
@@ -218,6 +220,8 @@ else
         tests/test_scan_cache_retention.py \
         tests/test_cron_jobs_liveness.py \
         tests/test_selfcheck_alerts.py \
+        tests/test_alert_digest.py \
+        tests/test_alert_pause.py \
         tests/test_offsite_backup.py \
         tests/test_uptime_watchdog.py \
         tests/test_payment_reconcile.py \
