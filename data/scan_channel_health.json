@@ -1,72 +1,78 @@
 {
-  "timestamp": "2026-09-26 09:28:21",
-  "passed": 10,
-  "failed": 0,
+  "timestamp": "2026-12-06 06:08:09",
+  "passed": 8,
+  "failed": 2,
   "total": 10,
-  "consecutive_failures": 0,
+  "consecutive_failures": 2,
   "needs_alert": false,
-  "critical_failures": [],
-  "warnings": [],
+  "critical_failures": [
+    "[免费扫描]nginx→xinpect-pay→scanner链路",
+    "[微信支付]回调端点"
+  ],
+  "warnings": [
+    "[免费扫描]nginx→xinpect-pay→scanner链路: HTTP 410",
+    "[微信支付]回调端点: HTTP 500"
+  ],
   "results": {
     "xinpect-pay:8765(X402付费+支付+免费入口)": {
       "status": "pass",
       "error": null,
       "critical": true,
-      "checked_at": "2026-09-26 09:28:21"
+      "checked_at": "2026-12-06 06:08:09"
     },
     "扫描器green:8620": {
       "status": "pass",
       "error": null,
       "critical": true,
-      "checked_at": "2026-09-26 09:28:21"
+      "checked_at": "2026-12-06 06:08:09"
     },
     "扫描器blue:8622": {
       "status": "pass",
       "error": null,
       "critical": true,
-      "checked_at": "2026-09-26 09:28:21"
+      "checked_at": "2026-12-06 06:08:09"
     },
     "网站前端:8621": {
       "status": "pass",
       "error": null,
       "critical": false,
-      "checked_at": "2026-09-26 09:28:21"
+      "checked_at": "2026-12-06 06:08:09"
     },
     "[免费扫描]nginx→xinpect-pay→scanner链路": {
-      "status": "pass",
-      "error": null,
+      "status": "fail",
+      "error": "HTTP 410",
       "critical": true,
-      "checked_at": "2026-09-26 09:28:21"
+      "checked_at": "2026-12-06 06:08:09"
     },
     "[付费扫描]X402健康检查": {
       "status": "pass",
       "error": null,
       "critical": true,
-      "checked_at": "2026-09-26 09:28:21"
+      "checked_at": "2026-12-06 06:08:09"
     },
     "[微信支付]回调端点": {
-      "status": "pass",
-      "error": null,
+      "status": "fail",
+      "error": "HTTP 500",
       "critical": true,
-      "checked_at": "2026-09-26 09:28:21"
+      "checked_at": "2026-12-06 06:08:09"
     },
     "[合作方API]内部扫描接口": {
       "status": "pass",
       "error": null,
       "critical": false,
-      "checked_at": "2026-09-26 09:28:21"
+      "checked_at": "2026-12-06 06:08:09"
     },
     "扫描器green直连": {
       "status": "pass",
       "error": null,
       "critical": false,
-      "checked_at": "2026-09-26 09:28:21"
+      "checked_at": "2026-12-06 06:08:09"
     },
     "扫描器blue直连": {
       "status": "pass",
       "error": null,
       "critical": false,
-      "checked_at": "2026-09-26 09:28:21"
+      "checked_at": "2026-12-06 06:08:09"
     }
   }
 }
