@@ -15,6 +15,15 @@ SITE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, SITE)
 os.chdir(SITE)
 
+# 隔离实例不许具备真发信能力：12-18 发现开票 E2E 每轮 QA 都从隔离实例
+# 真发了一封「新开票申请: 长沙煋旺智能科技有限公司 / ¥99」给管理员邮箱 ——
+# 数据库是临时的、端口是随机的，但 /etc/xinpect/website.env 里的 SMTP 凭据
+# 原样带进了子进程，send_alert_email 打的是真 smtp.163.com。
+# 隔离实例只负责「页面 + 接口能跑」，在 import 站点前剥掉发信凭据：
+# send_alert_email 缺配置会 logger.error 并返回 False，接口不受影响。
+for _k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "ALERT_EMAIL"):
+    os.environ.pop(_k, None)
+
 import app as site_app  # noqa: E402  （蓝图在 import 时注册，main 块不会执行）
 
 

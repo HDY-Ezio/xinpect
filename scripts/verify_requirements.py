@@ -104,10 +104,30 @@ def import_name_of(dist):
     return normalize(dist).replace("-", "_")
 
 
+def _local_module_names(root):
+    """仓库里真实存在的模块名（.py 文件名 / 包目录）——本仓内部模块不是第三方依赖。
+
+    原先只靠手写 INTERNAL 名单，新增一个同目录小工具就漏一个：12-18
+    加了 monitoring/alert_pause.py 之后被当成「缺包」判红。改成同时从文件系统认。
+    """
+    names = set()
+    for dp, dns, fns in os.walk(root):
+        dns[:] = [d for d in dns if d not in SKIP_DIRS
+                  and d not in ("tests", "scripts")
+                  and not d.startswith(".bak") and not d.startswith("_backup")
+                  and not d.startswith("_archive")]
+        names.update(dns)
+        for fn in fns:
+            if fn.endswith(".py") and fn != "__init__.py":
+                names.add(fn[:-3])
+    return names
+
+
 def scan_source_imports(root):
     """AST 扫源码，返回 (顶层 import 的第三方, 函数内 import 的第三方)。
     顶层 = 模块一加载就执行，缺了直接崩；函数内 = 按需，缺了只降级。"""
     stdlib = set(sys.stdlib_module_names)
+    internal = set(INTERNAL) | _local_module_names(root)
     top, lazy = {}, {}
     for dp, dns, fns in os.walk(root):
         dns[:] = [d for d in dns if d not in SKIP_DIRS
@@ -128,7 +148,7 @@ def scan_source_imports(root):
             def note(mod, is_top):
                 if not mod or mod in stdlib or mod == "__future__":
                     return
-                if mod in INTERNAL or mod in TEST_ONLY:
+                if mod in internal or mod in TEST_ONLY:
                     return
                 if mod.startswith("_"):
                     return
