@@ -598,12 +598,27 @@
             <div class="section-title"> 建议 ({{ info|length }})</div>
             <ul class="issue-list">{% for issue in info %}<li class="issue-item info"><div class="issue-header"><span class="issue-severity info">Info</span>{%if issue.get('engine')%}<span class="issue-engine">{{issue.get('engine')}}</span>{%endif%}</div>{%if issue.get('file')%}<div class="issue-file">{{issue.get('file')}}{%if issue.get('line')%}:{{issue.get('line')}}{%endif%}</div>{%endif%}<div class="issue-desc">{{issue.get('message',issue.get('desc',''))}}</div></li>{%endfor%}</ul>
         </div>{%endif%}
-        {% if not issues and not deep_issues %}
+        {% set _has_locked_sec = locked_security and locked_security.count %}
+        {% if not issues and not deep_issues and not _has_locked_sec %}
         <div class="empty-state"><div class="text">本次初筛未发现问题</div><p class="hint">这是初筛结果，不等于代码没有问题。</p></div>
         {% endif %}
 
-        {% if not issues and deep_issues %}
-        <div class="empty-state"><div class="text">基础扫描未发现明显问题</div><p class="hint">但深度引擎检测到一些需要关注的问题，请查看下方 ↓</p></div>
+        {% if not issues and (deep_issues or _has_locked_sec) %}
+        <div class="empty-state"><div class="text">规范层未发现明显问题</div><p class="hint">{% if _has_locked_sec %}但安全检测发现一些需要关注的问题，请查看下方 ↓{% else %}但深度引擎检测到一些需要关注的问题，请查看下方 ↓{% endif %}</p></div>
+        {% endif %}
+
+        {# ====== 免费版安全检测摘要：只给条数与严重度，不给标题/位置/修复建议 ====== #}
+        {% if not is_paid_scan and _has_locked_sec %}
+        <div class="deep-preview-section">
+            <div class="section-title">安全检测发现 {{ locked_security.count }} 个安全问题</div>
+            <div class="deep-preview-hint">
+                {% if locked_security.by_severity.critical %}严重 {{ locked_security.by_severity.critical }} · {% endif %}{% if locked_security.by_severity.high %}高危 {{ locked_security.by_severity.high }} · {% endif %}{% if locked_security.by_severity.medium %}中危 {{ locked_security.by_severity.medium }} · {% endif %}{% if locked_security.by_severity.low %}低危 {{ locked_security.by_severity.low }} · {% endif %}{% if locked_security.by_severity.info %}提示 {{ locked_security.by_severity.info }} · {% endif %}每条问题的位置与修复建议需升级专业版查看。
+            </div>
+            <div class="upgrade-cta">
+                <a href="/" class="cta-button">升级煋鉴，查看每一条安全问题</a>
+                <div class="cta-sub">位置 · 代码片段 · 修复建议 · 安全审计</div>
+            </div>
+        </div>
         {% endif %}
 
         {# ====== 抽样预览：深度引擎锁定区 ====== #}

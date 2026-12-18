@@ -414,3 +414,55 @@ def test_ledger_of_reads_three_fields():
     # 老报告：三个键都没有
     assert _ledger_of({}) == (None, 0, 0)
     assert _ledger_of(None) == (None, 0, 0)
+
+
+# ---------------------------------------------------------------- 免费版安全检测摘要
+# 2026-12-17：免费扫描也跑 E2 安全引擎，但详情锁着 —— 只给条数与严重度分布。
+# 这条边界既是卖点也是付费内容：漏过滤 = 白送专业版；不报告数 = 新用户把 76 分
+# 读成「没漏洞」。三条缺一不可。
+
+def test_free_scan_actually_runs_security_engine():
+    """免费档位必须把 E2 带上，否则「安全检测发现 N 个问题」永远是 0。"""
+    from modules.scan import _brain_ids_for_scan_mode
+    ids = _brain_ids_for_scan_mode(False, 'free')
+    assert '2' in ids, '免费扫描没跑 E2 安全引擎'
+    # 付费档位不动
+    assert '2' in _brain_ids_for_scan_mode(True, 'quick')
+
+
+def test_free_user_never_sees_security_issue_details():
+    """详情过滤：免费用户拿到的可见问题里不许有 brain_id=2 的条目。"""
+    from modules.scan import _format_visible_issues
+    issues = [
+        {'brain_id': '2', 'title': 'SECRET-SEC-TITLE', 'file': 'app.py', 'line': 1},
+        {'brain_id': '1', 'title': '规范层问题'},
+    ]
+    free_titles = [i['title'] for i in _format_visible_issues([dict(i) for i in issues], vip=False)]
+    assert 'SECRET-SEC-TITLE' not in free_titles
+    assert '规范层问题' in free_titles
+    # 付费用户照常看全部
+    vip_titles = [i['title'] for i in _format_visible_issues([dict(i) for i in issues], vip=True)]
+    assert 'SECRET-SEC-TITLE' in vip_titles
+
+
+def test_template_renders_free_security_summary_without_details():
+    """模板真渲染：免费用户看到条数与级别，看不到具体条目。"""
+    from flask import render_template
+    from app import app
+
+    with app.test_request_context('/report/x'):
+        html = render_template('report.html', **_report_ctx(
+            is_vip=False,
+            locked_security={'count': 3, 'by_severity': {
+                'critical': 0, 'high': 1, 'medium': 1, 'low': 0, 'info': 1}},
+        ))
+    assert '安全检测发现 3 个安全问题' in html
+    assert '高危 1' in html and '中危 1' in html
+    assert '升级查看每一条' in html
+    # 付费版不该出现这个摘要卡（同一模板反向确认）
+    with app.test_request_context('/report/x'):
+        paid_html = render_template('report.html', **_report_ctx(
+            is_vip=True,
+            locked_security={'count': 3, 'by_severity': {'high': 1}},
+        ))
+    assert '安全检测发现 3 个安全问题' not in paid_html

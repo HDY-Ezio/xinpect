@@ -23,7 +23,7 @@ from .rule_kind import is_style_rule
 from .constants import (
     app, logger, DB_PATH,
     BRAINS, BRAINS_MAP, TIERS, TIERS_MAP, brain_label,
-    FREE_BRAIN_IDS, ALL_BRAIN_IDS, FREE_BRAIN_ID_SET,
+    FREE_BRAIN_IDS, FREE_SCAN_BRAIN_IDS, ALL_BRAIN_IDS, FREE_BRAIN_ID_SET,
     CODE_EXTS, ARCHIVE_SKIP_DIRS,
     MAX_CONTENT_LENGTH, MAX_CODE_LENGTH,
     MAX_CONTENT_SIZE_MB, ESTIMATED_UNZIP_FACTOR, ESTIMATED_LINE_SIZE,
@@ -259,7 +259,7 @@ def _collect_files_from_request():
 # ============================================================
 
 def _format_visible_issues(all_issues, vip):
-    """格式化可见问题列表（免费版只看规范层，加锁定标记）"""
+    """格式化可见问题列表（免费版详情只看规范层；安全检测只给条数，详情锁定）"""
     if vip:
         visible = list(all_issues)
     else:
@@ -305,11 +305,23 @@ def _build_dimensions(all_issues, vip, engines=None, unsupported=0, trimmed=0):
         state, status_text = _dim_card_state(
             engines, brain['id'], unsupported, trimmed
         )
+        # 2026-12-17：免费版现在也跑 E2 安全检测，但只给条数、不给详情。
+        # 台账里确实有 E2 的执行记录：有安全问题时卡片锁住但报条数；
+        # 一条都没有就照常显示（没查出就说没查出）；老报告没 E2 记录 → 照旧锁着。
+        _sec_ran = (
+            brain['id'] == '2' and isinstance(engines, dict)
+            and isinstance(engines.get('2'), dict)
+            and bool(engines['2'].get('executed'))
+            and not engines['2'].get('error')
+        )
+        if is_locked and _sec_ran and not brain_scored:
+            is_locked = False
         if is_locked:
             dimensions.append({
                 'id': brain['id'], 'code': brain.get('code', brain['id']), 'name': brain['name'],
                 'score': '—', 'score_color': '#6b7280',
                 'issues_count': '🔒', 'locked': True,
+                'locked_count': len(brain_scored) if (brain['id'] == '2' and _sec_ran) else 0,
                 'status_text': '', 'not_run': False,
             })
         elif state == _DIM_NOT_RUN:
@@ -534,13 +546,13 @@ def _brain_ids_for_scan_mode(vip, scan_mode):
     """按检测模式裁剪引擎清单（与扫描器四档路由对齐，v5.164.0）。
 
     能力递进口径：
-      free  → E1+E4+E5+E6（规范层，纯规则，无 AI）
+      free  → E1+E2+E4+E5+E6（规范层 + 安全检测规则，纯规则，无 AI；E2 只给条数）
       quick → E1-E7 全量规则，不调 AI、不跑 PoC（零 token、零成本）
       smart → quick 引擎 + AI 语义分析（含 ai 引擎）
       deep  → smart 引擎 + PoC 实际验证（含 ai + poc 引擎）
     """
     if not vip:
-        return list(FREE_BRAIN_IDS)
+        return list(FREE_SCAN_BRAIN_IDS)
     if scan_mode == 'quick':
         # 纯规则：剔除 ai / poc 引擎
         return [b for b in ALL_BRAIN_IDS if b not in ('ai', 'poc')]
@@ -967,7 +979,7 @@ def _row_scale(scan):
 def _async_scan_success(scan_id, user_id, files_dict, total_lines, results, vip):
     """扫描成功：计算评分/等级、落 completed 状态、回填积分流水。"""
     import sqlite3 as _sqlite3
-    avail_brains = None if vip else FREE_BRAIN_IDS
+    avail_brains = None if vip else FREE_SCAN_BRAIN_IDS
     _ledger, _uns, _trim = _ledger_of(results)
     score = calculate_score(results["issues"], available_brain_ids=avail_brains)
     tier_scores = calculate_tier_scores(
@@ -1335,6 +1347,17 @@ def report_page(scan_id):
     dimensions = _build_dimensions(all_issues, vip, _ledger, _unsupported_n, _trimmed_n)
     visible_issues = _format_visible_issues(all_issues, vip)
     paywalled_count = max(0, len(all_issues) - len(visible_issues))
+    # 2026-12-17：免费版跑了 E2 安全检测，但详情锁着——只给条数与严重度分布。
+    # 标题/位置/代码/修复建议一律不进 visible_issues，避免泄漏付费内容。
+    locked_security_issues = [] if vip else [
+        i for i in all_issues
+        if isinstance(i, dict) and str(i.get('brain_id')) == '2'
+        and not is_style_rule(i.get('rule_id') or i.get('check_id'))
+    ]
+    locked_security = {
+        'count': len(locked_security_issues),
+        'by_severity': _compute_severity_counts(locked_security_issues),
+    }
     _issue_tier_assignment(visible_issues)
     
     # 误报反馈闭环：过滤用户已标记的误报
@@ -1376,7 +1399,7 @@ def report_page(scan_id):
     # 主列表 = 前两层。第三层不进 visible_issues，但会单独渲染。
     visible_issues = [i['issue'] for i in (_must_items + _should_items)]
 
-    avail_brains = None if vip else FREE_BRAIN_IDS
+    avail_brains = None if vip else FREE_SCAN_BRAIN_IDS
     tier_scores = calculate_tier_scores(
         all_issues, available_brain_ids=avail_brains, is_vip=vip,
         engines=_ledger, unsupported=_unsupported_n, trimmed=_trimmed_n,
@@ -1449,6 +1472,7 @@ def report_page(scan_id):
         suppressed_total=suppressed_total,
         suppressed_stats=results.get('suppressed_stats') or {},
         severity_counts=severity_counts,
+        locked_security=locked_security,
         bb_scores=bb_scores,
         is_vip=vip,
         scan_mode=scan_mode,
@@ -1604,7 +1628,7 @@ def _build_md_header(scan, all_issues, vip):
     md_lines.append(f'**检测时间：** {scan["created_at"]}')
     md_lines.append(f'**文件数量：** {scan["file_count"]}')
 
-    avail_brains_md = None if vip else FREE_BRAIN_IDS
+    avail_brains_md = None if vip else FREE_SCAN_BRAIN_IDS
     try:
         _res_md = json.loads(scan['results']) if scan['results'] else {}
     except (ValueError, TypeError):
@@ -1646,6 +1670,18 @@ def _build_md_header(scan, all_issues, vip):
     _conc = _md_verdict['conclusion']
     md_lines.append(f'**结论：** {_conc["headline"]}')
     md_lines.append('')
+    if not vip:
+        _md_sec = [i for i in all_issues
+                   if isinstance(i, dict) and str(i.get('brain_id')) == '2'
+                   and not is_style_rule(i.get('rule_id') or i.get('check_id'))]
+        if _md_sec:
+            _md_sc = _compute_severity_counts(_md_sec)
+            _md_parts = []
+            for _k, _label in (('critical', '严重'), ('high', '高危'), ('medium', '中危'), ('low', '低危')):
+                if _md_sc.get(_k):
+                    _md_parts.append(f'{_label} {_md_sc[_k]}')
+            md_lines.append(f'**安全检测：** 发现 {len(_md_sec)} 个安全问题（{" · ".join(_md_parts)}），具体位置与修复建议需升级专业版查看')
+            md_lines.append('')
 
     md_lines.append('**三层评级明细：**')
     md_lines.append('')
@@ -1662,7 +1698,7 @@ def _build_md_header(scan, all_issues, vip):
     visible_issues = _md_visible
     md_lines.append(f'**问题总数：** {len(visible_issues)}')
     if not vip:
-        md_lines.append(f'> ⚡ 免费版仅展示规范层结果，[升级专业版](https://xinpect.xingwangzhineng.com) 解锁全部 7 大规则引擎 + AI 语义 + PoC 验证')
+        md_lines.append(f'> ⚡ 免费版可查看规范层问题详情；安全检测只给条数，[升级专业版](https://xinpect.xingwangzhineng.com) 查看每条安全问题的位置与修复建议')
     md_lines.append('')
     md_lines.append('---')
     md_lines.append('')

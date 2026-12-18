@@ -81,8 +81,8 @@ def _execute_scan(task: dict) -> dict:
         # scan_mode已在任务入队时从前端传入，这里直接使用
         actual_scan_mode = scan_mode  # 保留用户选择
         if scan_mode == "free":
-            from modules.constants import FREE_BRAIN_IDS
-            brain_ids = FREE_BRAIN_IDS
+            from modules.constants import FREE_SCAN_BRAIN_IDS
+            brain_ids = FREE_SCAN_BRAIN_IDS
         elif scan_mode == "quick":
             from modules.constants import ALL_BRAIN_IDS
             brain_ids = ALL_BRAIN_IDS
@@ -116,8 +116,8 @@ def _execute_scan(task: dict) -> dict:
             from modules.scoring import calculate_score, calculate_tier_scores, grade_of
 
             avail_brains = None if is_vip else None
-            from modules.constants import FREE_BRAIN_IDS
-            avail_brains = FREE_BRAIN_IDS if not is_vip else None
+            from modules.constants import FREE_SCAN_BRAIN_IDS
+            avail_brains = FREE_SCAN_BRAIN_IDS if not is_vip else None
 
             score = calculate_score(results.get("issues", []), available_brain_ids=avail_brains)
             tier_scores = calculate_tier_scores(

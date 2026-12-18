@@ -316,6 +316,25 @@ function expandFix(btn) {
             </div>
         </div>
 
+        <!-- 免费版安全检测摘要：只给条数与严重度，不给标题/位置/修复建议 -->
+        {% if not is_vip and locked_security and locked_security.count %}
+        <div style="margin:16px 0 20px;padding:18px 22px;border-radius:12px;background:linear-gradient(135deg,var(--color-sev-high-tint) 0%,var(--color-sev-high-tint-2) 100%);border:1px solid var(--color-sev-high);display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+            <div style="font-size:34px;line-height:1;">🛡️</div>
+            <div style="flex:1;min-width:260px;">
+                <div style="font-size:17px;font-weight:700;color:var(--color-text-primary);margin-bottom:4px;">安全检测发现 {{ locked_security.count }} 个安全问题</div>
+                <div style="font-size:13px;color:var(--color-text-secondary);">
+                    {% if locked_security.by_severity.critical %}严重 {{ locked_security.by_severity.critical }} · {% endif %}
+                    {% if locked_security.by_severity.high %}高危 {{ locked_security.by_severity.high }} · {% endif %}
+                    {% if locked_security.by_severity.medium %}中危 {{ locked_security.by_severity.medium }} · {% endif %}
+                    {% if locked_security.by_severity.low %}低危 {{ locked_security.by_severity.low }} · {% endif %}
+                    {% if locked_security.by_severity.info %}提示 {{ locked_security.by_severity.info }} · {% endif %}
+                    每条问题的位置与修复建议需升级专业版查看
+                </div>
+            </div>
+            <a href="{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}" class="btn btn-orange">升级查看每一条 →</a>
+        </div>
+        {% endif %}
+
         <!-- 修复路线图 -->
         {% if fix_roadmap %}
         <div class="fix-roadmap-card">
@@ -426,10 +445,14 @@ function expandFix(btn) {
                 {% if dim.locked %}
                 <div class="dimension-locked-badge">
                     <span>🔒</span>
+                    {% if dim.locked_count %}
+                    <span>发现 {{ dim.locked_count }} 个安全问题</span>
+                    {% else %}
                     <span>升级解锁专业检测</span>
+                    {% endif %}
                 </div>
                 <div style="margin-top:8px;">
-                    <a href="{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}" style="font-size:12px;color:var(--accent-steel);">查看详情 →</a>
+                    <a href="{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}" style="font-size:12px;color:var(--accent-steel);">{% if dim.locked_count %}升级查看详情 →{% else %}查看详情 →{% endif %}</a>
                 </div>
                 {% else %}
                 <div class="dimension-score-row">
@@ -617,7 +640,11 @@ function expandFix(btn) {
                 {% else %}
                 <div class="empty-state">
                     <div class="empty-state-icon">🔒</div>
+                    {% if locked_security and locked_security.count %}
+                    <div class="empty-state-text">规范层未发现问题；安全检测发现 {{ locked_security.count }} 个安全问题<br>升级专业版查看每一条的位置与修复建议</div>
+                    {% else %}
                     <div class="empty-state-text">免费版仅展示规范层问题<br>升级专业版解锁全部检测能力</div>
+                    {% endif %}
                     <a href="{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}" class="btn btn-orange">立即升级</a>
                 </div>
                 {% endif %}
@@ -853,7 +880,7 @@ function expandFix(btn) {
             <div style="font-size:48px;">🚀</div>
             <div style="flex:1;">
                 <h3 style="font-size:20px;font-weight:700;margin-bottom:8px;color:var(--accent-steel);">升级专业版，解锁完整检测能力</h3>
-                <p style="color:var(--text-secondary);margin-bottom:16px;">E3 性能与可靠性 · E5 架构与部署 · E4 代码质量 · E2 安全检测 · E6 组件合规，5 大专业维度等你体验</p>
+                <p style="color:var(--text-secondary);margin-bottom:16px;">E2 安全检测详情（每一条的位置与修复建议）· E3 性能与可靠性 · E7 AI 应用健康 · AI 语义分析 · PoC 自动验证</p>
                 <div style="display:flex;gap:24px;font-size:14px;color:var(--text-secondary);flex-wrap:wrap;">
                     <span>✓ 7 个规则引擎 + AI + PoC 全开</span>
                     <span>✓ 无限检测次数</span>

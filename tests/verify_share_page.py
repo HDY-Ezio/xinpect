@@ -214,6 +214,11 @@ def demo_html(template_text, tokens_text):
         "ci_repo": "demo/repo", "ci_branch": "main",
         "ci_commit_sha": "0123456789abcdef",
         "scan_id": "00000000-0000-0000-0000-000000000000",
+        # 2026-12-17：免费扫描的 E2 安全摘要卡（只给条数与严重度）也要进
+        # 渲染样本，否则这块新加的版式坏了对比度守卫永远扫不到。
+        "is_paid_scan": False,
+        "locked_security": {"count": 2, "by_severity": {
+            "critical": 0, "high": 1, "medium": 1, "low": 0, "info": 0}},
         "issues": issues,
         "critical": issues[:1], "warning": issues[1:2], "info": issues[2:],
         "deep_issues": [

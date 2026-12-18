@@ -294,8 +294,8 @@ def _apply_locked(conclusion, counts, locked_count, gaps=None):
     out = dict(conclusion)
     visible = sum(counts.get(t, 0) for t in (TIER_MUST, TIER_SHOULD, TIER_EXCLUDED))
     if not visible:
-        out['headline'] = '发现 %d 条待解锁问题' % locked
-        first = '免费版只展示规范层结果；升级后可查看这 %d 条问题的位置与修复建议。' % locked
+        out['headline'] = '安全检测发现 %d 条待解锁问题' % locked
+        first = '安全检测查出 %d 个安全问题，免费版不展示具体位置与修复建议；升级专业版可逐条查看。' % locked
         # 没有检测缺口时，丢掉零可见问题那句默认解释；否则它会和
         # 「发现待解锁问题」拼成「有待解锁问题，另：没有发现可处理的问题」。
         # 有缺口则保留：没查全和未解锁是两件事，不能互相盖住。
@@ -304,7 +304,7 @@ def _apply_locked(conclusion, counts, locked_count, gaps=None):
         out['tone'] = 'warn'
         return out
 
-    note = '另有 %d 条待解锁问题，升级后查看位置与修复建议。' % locked
+    note = '安全检测另有 %d 条待解锁问题，升级后查看位置与修复建议。' % locked
     out['detail'] = ((out.get('detail') or '') + '；' + note) if out.get('detail') else note
     if out.get('tone') == 'good':
         out['tone'] = 'warn'

@@ -467,9 +467,9 @@ def try_scan():
     # 复用现有扫描器调用
     try:
         from modules.scanner import call_scanner
-        from modules.constants import FREE_BRAIN_IDS
+        from modules.constants import FREE_SCAN_BRAIN_IDS
 
-        brain_ids = ["1", "2", "4", "5", "6"]  # 试扫：规范层 + 安全(E2)，只给摘要不给细节
+        brain_ids = list(FREE_SCAN_BRAIN_IDS)  # 试扫：规范层 + 安全(E2)，只给摘要不给细节
         result = call_scanner(
             files_dict,
             brain_ids,

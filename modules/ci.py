@@ -26,7 +26,8 @@ from .constants import (
     HTTP_OK, HTTP_BAD_REQUEST, HTTP_UNAUTHORIZED,
     HTTP_NOT_FOUND, HTTP_INTERNAL_ERROR, HTTP_PAYMENT_REQUIRED,
     HTTP_ENTITY_TOO_LARGE,
-    CODE_EXTS, ARCHIVE_SKIP_DIRS, ALL_BRAIN_IDS, FREE_BRAIN_IDS,
+    CODE_EXTS, ARCHIVE_SKIP_DIRS, ALL_BRAIN_IDS, FREE_SCAN_BRAIN_IDS,
+    FREE_BRAIN_ID_SET,
     GIT_TIMEOUT_SECONDS,
 )
 from .db import get_db
@@ -55,8 +56,9 @@ BADGE_CACHE_SECONDS = 300
 CI_RESULT_STORE_LIMIT = 200
 
 # 抽样预览：基础引擎（规范层，免费可见）vs 深度引擎（质量层+防护层，锁定预览）
-BASIC_BRAIN_IDS = {'1', '4', '5', '6'}  # 规范层（E1+E4+E5+E6）= 免费可见
-DEEP_BRAIN_IDS = {'2', '3', '7', 'ai', 'poc'}  # 质量层（E3+E7+AI语义）+ 防护层（E2+PoC）= 锁定预览
+# 引擎清单以 constants 为单一事实来源，别在这里再抄一份。
+BASIC_BRAIN_IDS = set(FREE_BRAIN_ID_SET)  # 规范层（E1+E4+E5+E6）= 免费可见
+DEEP_BRAIN_IDS = set(ALL_BRAIN_IDS) - BASIC_BRAIN_IDS  # 质量层 + 防护层 = 锁定预览
 
 
 # ============================================================
@@ -211,12 +213,17 @@ def _calc_score_from_result(scanner_result):
 
 
 def _count_issues_by_severity(issues):
+    """三档严重度计数（CI 响应/徽章用）。口径与 scan._compute_severity_counts 对齐：
+    严重 = critical/blocker/error/fatal/high/suspicious；
+    警告 = warning/major/medium/correctness/restriction；其余 = 提示。
+    2026-12-17：原来漏了 high/medium，E2 安全问题的 high 全被算成 info（提示）——
+    免费 CI 开始跑 E2 后，3 个高危在接口里报成「3 条提示」，直接误导人。"""
     counts = {'critical': 0, 'warning': 0, 'info': 0}
     for issue in issues:
         sev = str(issue.get('severity', '')).lower()
-        if sev in ('critical', 'error', 'fatal'):
+        if sev in ('critical', 'blocker', 'error', 'fatal', 'high', 'suspicious'):
             counts['critical'] += 1
-        elif sev in ('warning', 'major'):
+        elif sev in ('warning', 'major', 'medium', 'correctness', 'restriction'):
             counts['warning'] += 1
         else:
             counts['info'] += 1
@@ -502,10 +509,11 @@ def api_scan_github():
                                credits_needed=credits_cost, credits_balance=balance), HTTP_PAYMENT_REQUIRED
 
         # ── 调用扫描引擎（brain_ids 按 scan_mode 裁剪，与主扫描链路对齐）──
-        # free → 规范层 4 引擎；quick → E1-E7 纯规则；smart → +AI 语义；deep → +PoC
+        # free → 规范层 + E2 安全检测（详情锁定，只报条数）；quick → E1-E7 纯规则；
+        # smart → +AI 语义；deep → +PoC
         is_vip_engine = scan_mode in ('smart', 'deep')
         if scan_mode == 'free':
-            ci_brain_ids = list(FREE_BRAIN_IDS)
+            ci_brain_ids = list(FREE_SCAN_BRAIN_IDS)
         elif scan_mode == 'quick':
             ci_brain_ids = [b for b in ALL_BRAIN_IDS if b not in ('ai', 'poc')]
         elif scan_mode == 'smart':
@@ -676,7 +684,7 @@ def api_ci_scan():
     # 7. 调用扫描引擎（brain_ids 按 scan_mode 裁剪，与主扫描链路对齐）
     is_vip_engine = scan_mode in ('smart', 'deep')
     if scan_mode == 'free':
-        _ci_brain_ids = list(FREE_BRAIN_IDS)
+        _ci_brain_ids = list(FREE_SCAN_BRAIN_IDS)
     elif scan_mode == 'quick':
         _ci_brain_ids = [b for b in ALL_BRAIN_IDS if b not in ('ai', 'poc')]
     elif scan_mode == 'smart':
@@ -837,7 +845,33 @@ def api_ci_scan_result(scan_id):
         results = json.loads(row[8]) if row[8] else {}
     except:
         results = {}
-    
+
+    # 2026-12-17：免费用户读 CI 结果时，安全检测（E2）只给条数不给详情，
+    # 与报告页、分享页同一口径。付费会员（含未过期）照常看全部。
+    vip = False
+    u = db.execute("SELECT is_vip, vip_expire_at FROM users WHERE id = ?", (row[1],)).fetchone()
+    if u and u[0]:
+        vip = True
+        if u[1]:
+            try:
+                if datetime.strptime(u[1], '%Y-%m-%d %H:%M:%S') < datetime.now():
+                    vip = False
+            except (ValueError, TypeError):
+                pass
+    if not vip and isinstance(results, dict):
+        from .rule_kind import is_style_rule
+        from .scan import _compute_severity_counts
+        _all = results.get('issues') or []
+        _is_sec = lambda i: (isinstance(i, dict) and str(i.get('brain_id')) == '2'
+                             and not is_style_rule(i.get('rule_id') or i.get('check_id')))
+        _sec = [i for i in _all if _is_sec(i)]
+        results = dict(results)
+        results['issues'] = [i for i in _all if not _is_sec(i)]
+        results['locked_security'] = {
+            'count': len(_sec),
+            'by_severity': _compute_severity_counts(_sec),
+        }
+
     return jsonify(
         status='ok',
         scan_id=row[0],
@@ -950,6 +984,7 @@ def report_share_page(share_token):
 
     # 抽样预览：按引擎层级分组
     is_paid_scan = scan_mode in ('smart', 'deep', 'full')
+    locked_security = {'count': 0, 'by_severity': {}}
     if is_paid_scan:
         # 付费扫描：全部展示，不锁定
         basic_issues = issues
@@ -959,13 +994,27 @@ def report_share_page(share_token):
         basic_issues = []
         deep_issues = []
         for issue in issues:
-            if issue.get('brain_id') in BASIC_BRAIN_IDS:
+            bid = str(issue.get('brain_id'))
+            if bid in BASIC_BRAIN_IDS:
                 basic_issues.append(issue)
-            elif issue.get('brain_id') in DEEP_BRAIN_IDS:
+            elif bid in DEEP_BRAIN_IDS:
                 deep_issues.append(issue)
             else:
                 # 未知引擎 → 兜底归入基础
                 basic_issues.append(issue)
+        # 2026-12-17：免费扫描也跑 E2 安全检测，但只给条数与严重度分布——
+        # 原来 E2 落在 deep_issues 里，模板会把标题和文件:行号印在分享页上。
+        # 现在 E2 一律从 deep_issues 剔掉，改成摘要卡；与完整报告页同一口径。
+        from .rule_kind import is_style_rule
+        from .scan import _compute_severity_counts
+        _sec = [i for i in issues
+                if isinstance(i, dict) and str(i.get('brain_id')) == '2'
+                and not is_style_rule(i.get('rule_id') or i.get('check_id'))]
+        deep_issues = [i for i in deep_issues
+                       if not (isinstance(i, dict) and str(i.get('brain_id')) == '2')]
+        if _sec:
+            locked_security = {'count': len(_sec),
+                               'by_severity': _compute_severity_counts(_sec)}
 
     # 基础 issues 按严重度分类（用于完整展示区）
     critical = [i for i in basic_issues if str(i.get('severity','')).lower() in ('critical','error','fatal','blocker')]
@@ -986,6 +1035,7 @@ def report_share_page(share_token):
         critical=critical, warning=warning, info=info,
         issues=basic_issues, files_meta=files_meta,
         is_paid_scan=is_paid_scan,
+        locked_security=locked_security,
         deep_issues=deep_issues,
         deep_critical=deep_critical, deep_warning=deep_warning, deep_info=deep_info,
         # 样式建议 / 依赖画像：与完整报告页同口径，均不计入问题数、不影响评分

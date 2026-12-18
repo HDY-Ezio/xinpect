@@ -32,7 +32,7 @@ helpers.is_vip_user = lambda: True
 from modules.db import get_db          # noqa: E402
 from modules.scoring import calculate_score, calculate_tier_scores, grade_of  # noqa: E402
 from modules.scan import _ledger_of    # noqa: E402
-from modules.constants import FREE_BRAIN_IDS  # noqa: E402
+from modules.constants import FREE_SCAN_BRAIN_IDS  # noqa: E402
 from app import app                    # noqa: E402
 
 
@@ -89,11 +89,11 @@ with app.app_context():
         mode = (r['scan_mode'] or '').lower()
         vip = (mode not in ('free', 'basic')) or (r['credits_spent'] or 0) > 0
         vip_mix['VIP' if vip else '免费'] += 1
-        avail = None if vip else FREE_BRAIN_IDS
+        avail = None if vip else FREE_SCAN_BRAIN_IDS
 
         ledger, uns, trim = _ledger_of(data)
         score_vip = calculate_score(issues, available_brain_ids=None)
-        score_free = calculate_score(issues, available_brain_ids=FREE_BRAIN_IDS)
+        score_free = calculate_score(issues, available_brain_ids=FREE_SCAN_BRAIN_IDS)
         if score_vip != score_free:
             filter_matters += 1
         new_score = score_vip if vip else score_free
