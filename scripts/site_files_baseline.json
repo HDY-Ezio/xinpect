@@ -30,7 +30,7 @@
     "content/blog/2026-12-14-file-download-three-ownership-gaps.md": "e7d3f4a2301a262c97c84986ff3cf047",
     "content/blog/2026-12-16-frontend-hidden-button-is-not-authorization.md": "38a0e250616176f52270892338c61fa0",
     "content/blog/2026-12-18-batch-query-export-object-level-authorization.md": "ff61c9824343defb9cdfade1e675d515",
-    "critical_path_monitor.py": "4dddfcb4441a9cf794a4b63cddc5aa07",
+    "critical_path_monitor.py": "4915bf2c5516e5ead61e77f07d55ff31",
     "daily_inspection.py": "ab97531fd55055ba2319b40da46141d0",
     "data_migrate.py": "b7e036a4a8af545c1084e95cb6a2b2f5",
     "design.md": "dc0cc187c74573f5ec5215563fdb6c85",
@@ -94,7 +94,7 @@
     "modules/visitor_analytics.py": "1051c77a7182c0394818aed27d03241e",
     "modules/visitor_scope.py": "54161ec679fb449b3091e8ccc3f53f39",
     "modules/webhook_manager.py": "4f9f6b29675abcf599acd2c667b62780",
-    "monitoring/alert_pause.py": "16dd7162e06829fd73eecd1b3ed076dc",
+    "monitoring/alert_pause.py": "d738f68935ebe7298479aae95fa3280a",
     "monitoring/full_scan.py": "61171b065cfde9a4129d2c056e0f6da8",
     "monitoring/safe_write.py": "f5c4d36cbed561f6e22cbe23c8964d18",
     "monitoring/secrets_env.py": "3bc3b52d211ae4a4e0b3b629728596cb",
@@ -804,7 +804,7 @@
     "tests/proc_guard.py": "20cbda3ab2b69d8efaf7824f8ad2e6d9",
     "tests/qa_guardian.py": "8adbd7e4b954a0383d77d7c83df49bcf",
     "tests/test_alert_digest.py": "3a7dc10a285b4417e6b5ce7dfb86cbaa",
-    "tests/test_alert_pause.py": "1c7b031147192189732df99a26fa9851",
+    "tests/test_alert_pause.py": "3e974983fdb5f891a61c16aade9453dd",
     "tests/test_api_integration.py": "3dfef2c51a9ab1eea4fa53d534d802f7",
     "tests/test_bb_dimension.py": "a151a0ee222962077b543b4216d092da",
     "tests/test_beian.py": "80f7b56fc2a03b0789a692cf47df34ec",
@@ -890,7 +890,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-18T20:44:38+08:00",
+  "generated_at": "2026-12-18T21:02:45+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -907,9 +907,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "1d9c062e511eb4543e2d6d6d4a85b656e71bdb3a0e17a586826a840fd3aca0b2",
+  "integrity": "a9093f4a6049d287f2ed27660d3494e5c3d4fc5350326977eb4e267cfcad5bca",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "收尾免费版E2安全摘要+访客口径+三篇博客（含12-18告警暂停/侧边栏/真跑测试修复）"
+  "task": "告警分级：暂停只压自检噪声/真故障照发+外网探测"
 }
