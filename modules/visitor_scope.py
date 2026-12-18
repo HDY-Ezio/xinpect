@@ -155,15 +155,19 @@ def suspect_vids_sql(days, extra_filter=''):
     )
 
 
-# 真人口径（严）：在 VISITOR_FILTER 之上，再剔掉分布式抓取器。
+# 真人口径（严）：在 VISITOR_FILTER 之上，再剔掉单页零深度的机器。
+# 2026-12-17 实测：12-04 的「单页 + 非首页 + 无 referer」挡不住改打首页或
+# 带 referer 的机器 —— 12-11~12-17 每天 100+ 个「真人」里 940 个 vid 只看了
+# 1 个页面（538 个打首页），零翻页零试扫；多页的 20 来个是同一秒多 IP 同 UA
+# 的代理池。真人至少翻 2 页或产生一个 event（try.submit / try.ok 等）。
 # 日报和漏斗报表一律用这一条 —— 报一个掺了机器的数，比不报更糟。
 REAL_VISITOR_STRICT = (
     'is_bot = 0 AND is_internal = 0'
     ' AND vid NOT IN (SELECT vid FROM visitor_events'
-    "   WHERE kind = 'page' AND created_at >= datetime('now','localtime','-{days} day')"
+    "   WHERE created_at >= datetime('now','localtime','-{days} day')"
     '   GROUP BY vid'
-    '   HAVING count(*) <= 1'
-    "      AND sum(CASE WHEN path <> '/' AND COALESCE(referer,'')='' THEN 1 ELSE 0 END) = 1)"
+    "   HAVING sum(CASE WHEN kind = 'page' THEN 1 ELSE 0 END) <= 1"
+    "      AND sum(CASE WHEN kind = 'event' THEN 1 ELSE 0 END) = 0)"
 )
 
 

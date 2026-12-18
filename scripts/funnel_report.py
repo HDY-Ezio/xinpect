@@ -45,21 +45,52 @@ TEST_USER = ("email NOT LIKE '%test%' AND email NOT LIKE '%example%' "
              "AND email NOT LIKE '%test.local%'")
 OWNER_EMAIL = 'hdyabcd@163.com'
 
-# 「一目了然是抓取器」的 vid 子查询。判据与出处见
-# modules/visitor_scope.py 的 suspect_vids_sql() / REAL_VISITOR_STRICT：
-# 全站只产生过 1 次页面访问、那页不是首页、且没有 referer。
-# 2026-12-04 加这一档的起因：当天 20 个「访客」里 14 个是这种形状，
-# UA 全是 `iPhone OS 13_2_3`（2019 年的系统），IP 横跨云厂商多个段。
-# 这不是优化口径，是「不报一个掺了机器的数」。
-#
-# 窗口必须是「同一天」：第一版写成 `-1 day` 滚动窗口，跑 --days 7 时子查询
-# 只看最近 24 小时，前面几天的 vid 全查不到，于是 7 天报表里只剔掉 1 个，
-# 而当天单独跑剔掉 14 个 —— 同一个判据两个数。改成按 date 对齐。
-SUSPECT_VID_SUB = (
-    "SELECT vid FROM visitor_events WHERE kind='page' AND date(created_at)=? "
-    "GROUP BY vid HAVING count(*) <= 1 "
-    "AND sum(CASE WHEN path <> '/' AND COALESCE(referer,'')='' THEN 1 ELSE 0 END) = 1"
-)
+# 真人判据见下面的 real_vids()：单页零深度 / 同会话多 IP / 秒级连翻，三条都剔。
+# 2026-12-17 起因：12-11~12-17 每天 100+ 个「真人」逐条看动作深度，全是机器
+# （940 个 vid 单页零深度，其中 538 个打首页；多页的是同秒多 IP 或 1 秒一页的抓取）。
+# 2026-12-04 的「单页 + 非首页 + 无 referer」只挡住了老形状，机器改打首页就漏过。
+
+
+def real_vids(conn, day):
+    """当天算作真人的 vid 集合。
+
+    判据（从 12-11~12-17 的 968 个「访客」里逐条看出来的形状）：
+    0) 本机回环 127.0.0.1 / ::1 是我们自己的测试；老板自己账号（OWNER_EMAIL）的
+       浏览也不算客户 —— 站长本机浏览是 12-13 唯一的「真人」，不剔就永远有 1。
+    1) 单页零深度：当天只有 1 次页面访问、且没有任何 event → 机器。
+    2) 同会话多 IP：同一 vid 当天出现在 2 个以上 IP → 代理池共用 cookie。
+    3) 秒级连翻：≥2 次页面访问、但相邻两次间隔全都 < 8 秒 → 脚本抓取。
+       对照：12-10 从百度来的那位真人，相邻间隔 2~67 秒、单一 IP、16 次页面。
+    有任意 event（try.submit / try.ok / try.fail）的 vid 直接算人。
+    """
+    owner_ids = {r[0] for r in q(conn, "SELECT id FROM users WHERE email=?", (OWNER_EMAIL,))}
+    rows = q(conn, f"""
+        SELECT vid, created_at, ip, kind, user_id FROM visitor_events
+        WHERE date(created_at)=? AND {REAL_VISITOR}
+          AND ip NOT IN ('127.0.0.1', '::1')
+        ORDER BY vid, created_at, id""", (day,))
+    by = {}
+    for vid, ts, ip, kind, uid in rows:
+        by.setdefault(vid, []).append((ts, ip, kind, uid))
+    real = set()
+    for vid, ev in by.items():
+        # 老板自己账号的浏览（含未登录时同一个 cookie 的页面）不算客户
+        if any(uid in owner_ids for _, _, _, uid in ev if uid is not None):
+            continue
+        if any(k == 'event' for _, _, k, _ in ev):
+            real.add(vid)
+            continue
+        pages = [(ts, ip) for ts, ip, k, _ in ev if k == 'page']
+        if len(pages) <= 1:
+            continue
+        if len({ip for _, ip in pages}) > 1:
+            continue
+        gaps = [(datetime.fromisoformat(pages[i][0]) - datetime.fromisoformat(pages[i-1][0])).total_seconds()
+                for i in range(1, len(pages))]
+        if max(gaps) < 8:
+            continue
+        real.add(vid)
+    return real
 
 
 def q(conn, sql, args=()):
@@ -75,19 +106,17 @@ def day_stats(conn, d):
     """单日四个环节 + 来源拆分。"""
     day = d.isoformat()
     st = {}
-    st['uv'] = one(conn, f"""
-        SELECT count(DISTINCT vid) FROM visitor_events
-        WHERE {REAL_VISITOR} AND kind='page' AND date(created_at)=?""", (day,))
-
-    # 严格口径：剔除「单页 + 无 referer + 非首页」的抓取器。按同一天判。
-    st['uv_machine'] = one(conn, f"""
-        SELECT count(DISTINCT vid) FROM visitor_events
-        WHERE {REAL_VISITOR} AND kind='page' AND date(created_at)=?
-          AND vid IN ({SUSPECT_VID_SUB})""", (day, day))
-    st['uv_real'] = st['uv'] - st['uv_machine']
-    st['try_page'] = one(conn, f"""
-        SELECT count(DISTINCT vid) FROM visitor_events
-        WHERE {REAL_VISITOR} AND kind='page' AND path='/try' AND date(created_at)=?""", (day,))
+    page_vids = {r[0] for r in q(conn, f"""
+        SELECT DISTINCT vid FROM visitor_events
+        WHERE {REAL_VISITOR} AND kind='page' AND date(created_at)=?""", (day,))}
+    st['uv'] = len(page_vids)
+    real = real_vids(conn, day)
+    st['uv_real'] = len(real & page_vids)
+    st['uv_machine'] = st['uv'] - st['uv_real']
+    try_vids = {r[0] for r in q(conn, f"""
+        SELECT DISTINCT vid FROM visitor_events
+        WHERE {REAL_VISITOR} AND kind='page' AND path='/try' AND date(created_at)=?""", (day,))}
+    st['try_page'] = len(real & try_vids)
     st['try_submit'] = one(conn, f"""
         SELECT count(DISTINCT vid) FROM visitor_events
         WHERE {REAL_VISITOR} AND path='try.submit' AND date(created_at)=?""", (day,))
@@ -111,17 +140,21 @@ def day_stats(conn, d):
     st['scans'] = one(conn, """
         SELECT count(*) FROM scans WHERE date(created_at)=?""", (day,))
 
-    # 来源：按 utm_campaign 分，只看真人页面访问
+    # 来源：按 utm_campaign 分，只看真人页面访问（机器带着 utm 来也不计）
     rows = q(conn, f"""
         SELECT json_extract(detail,'$.utm_campaign') AS c,
                json_extract(detail,'$.utm_source') AS s,
-               count(DISTINCT vid) AS uv
+               vid
         FROM visitor_events
         WHERE {REAL_VISITOR} AND kind='page' AND detail IS NOT NULL
           AND json_extract(detail,'$.utm_campaign') IS NOT NULL
-          AND date(created_at)=?
-        GROUP BY c, s ORDER BY uv DESC""", (day,))
-    st['sources'] = rows
+          AND date(created_at)=?""", (day,))
+    agg = {}
+    for c, src, vid in rows:
+        if vid in real:
+            agg.setdefault((c, src), set()).add(vid)
+    st['sources'] = sorted([(c, src, len(v)) for (c, src), v in agg.items()],
+                           key=lambda x: -x[2])
 
     # 从文章来、并且已经登录/注册过的人（真正的闭环归因）
     st['from_article_registered'] = q(conn, f"""
@@ -163,8 +196,8 @@ def render(conn, days, label):
         '合计', tot['uv_real'], tot['try_page'], tot['try_submit'], tot['reg'],
         tot['paid_n'], tot['scans']))
     if tot['uv_machine']:
-        lines.append('（「到站」只算真人。同期另有 %d 个「单页 + 无来源 + 非首页」的抓取器，'
-                     '已剔除，判据见 visitor_scope.suspect_vids_sql）' % tot['uv_machine'])
+        lines.append('（「到站」只算真人。同期另有 %d 个机器访问已剔除：'
+                     '单页零深度 / 同会话多 IP / 秒级连翻，判据见 real_vids）' % tot['uv_machine'])
     lines.append('')
 
     # 一句话结论：只说事实
@@ -219,7 +252,7 @@ def main(argv):
             print('真人 %d 人 / 到 /try %d 人 / 试扫 %d 人 / 新注册 %d 人 / 新付费 %d 笔'
                   % (s['uv_real'], s['try_page'], s['try_submit'], s['reg'], s['paid_n']))
             if s['uv_machine']:
-                print('（另有 %d 个抓取器已剔除：单页 + 无来源 + 非首页）' % s['uv_machine'])
+                print('（另有 %d 个机器访问已剔除）' % s['uv_machine'])
             if s['sources']:
                 print('来源：' + '，'.join('%s %d 人' % (c, n) for c, _, n in s['sources']))
             if s['reg']:

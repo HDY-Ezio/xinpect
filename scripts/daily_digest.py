@@ -142,7 +142,7 @@ def build(conn):
     L.append('  真人 %d 人 ｜ 到 /try %d 人 ｜ 试扫 %d 人 ｜ 注册 %d 人 ｜ 付费 %d 笔 ｜ 扫单 %d'
              % (uv, s['try_page'], s['try_submit'], s['reg'], s['paid_n'], s['scans']))
     if uv_m:
-        L.append('  （另有 %d 个抓取器：单页、无来源、直接抓深页。已剔除，不算人。）' % uv_m)
+        L.append('  （另有 %d 个机器访问已剔除：单页零深度 / 同会话多 IP / 秒级连翻。）' % uv_m)
     L.append('  昨天：真人 %d ｜ 到 /try %d ｜ 试扫 %d ｜ 注册 %d'
              % (y['uv_real'], y['try_page'], y['try_submit'], y['reg']))
     L.append('')
@@ -154,7 +154,7 @@ def build(conn):
                  % (d.strftime('%m-%d'), w['uv_real'], w['try_page'], w['try_submit'], w['reg'], w['paid_n']))
     wm = sum(w['uv_machine'] for _, w in week)
     wr = sum(w['uv_real'] for _, w in week)
-    L.append('  七天合计真人 %d，另有 %d 个抓取器已剔除。' % (wr, wm))
+    L.append('  七天合计真人 %d，另有 %d 个机器访问已剔除。' % (wr, wm))
     L.append('')
 
     # 来源：文章到底能不能带人，看这里
