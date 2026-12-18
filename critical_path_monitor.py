@@ -29,7 +29,7 @@ SMTP_SERVER = _SECRETS.get('SMTP_HOST') or 'smtp.163.com'
 SMTP_PORT = int(_SECRETS.get('SMTP_PORT') or 465)
 SMTP_USER = _SECRETS.get('SMTP_USER', '')
 SMTP_PASS = _SECRETS.get('SMTP_PASSWORD', '')
-# 2026-12-18：告警暂停开关——改代码期间不发告警邮件，改完恢复（见 monitoring/alert_pause.py）
+# 2026-12-18：告警暂停开关——改代码期间只压「自检类」告警邮件，真故障照发（见 monitoring/alert_pause.py）
 from alert_pause import read_pause as _read_alert_pause  # noqa: E402
 
 def load_state():
@@ -193,19 +193,81 @@ def check_db_query(query, expected_value=None):
         _log(f'[DB ERROR] {query[:50]}... : {e}')
         return None
 
+# ── 外网可用性（用户视角，2026-12-18）────────────────────────────────────
+# 上面的健康检查全走 127.0.0.1：nginx 挂了、证书过期、域名接错时本机探针全绿，
+# 用户却打不开页面 —— 这类「用户没法用、我还不知道」必须由外网真连一次兜住。
+# 服务器本机 DNS 解析不到自家域名，用公网 IP + SNI 直连（等同 curl --resolve）。
+PUBLIC_HOST = 'xinpect.xingwangzhineng.com'
+PUBLIC_IP = '154.8.211.17'
+PUBLIC_PORT = 443
+PUBLIC_CERT_WARN_DAYS = 14
+
+
+def probe_public_site(host=PUBLIC_HOST, ip=PUBLIC_IP, port=PUBLIC_PORT,
+                      timeout=8, now=None):
+    """HTTPS 直连公网入口（校验证书 + 看首页是否 200）。只探测，不下结论。"""
+    import socket
+    import ssl
+    now = time.time() if now is None else now
+    try:
+        ctx = ssl.create_default_context()
+        with socket.create_connection((ip, port), timeout=timeout) as raw:
+            with ctx.wrap_socket(raw, server_hostname=host) as tls:
+                cert = tls.getpeercert() or {}
+                days = None
+                if cert.get('notAfter'):
+                    days = int((ssl.cert_time_to_seconds(cert['notAfter']) - now) // 86400)
+                req = 'HEAD / HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n' % host
+                tls.sendall(req.encode('ascii'))
+                first = tls.recv(256).decode('latin-1', 'ignore').split('\r\n')[0]
+                parts = first.split(' ')
+                code = parts[1] if len(parts) >= 2 else ''
+                if code == '200':
+                    return {'ok': True, 'http': code, 'cert_days': days, 'error': ''}
+                return {'ok': False, 'http': code, 'cert_days': days,
+                        'error': '首页返回非 200: %s' % (first[:80] or '空响应')}
+    except Exception as e:
+        return {'ok': False, 'http': '', 'cert_days': None,
+                'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
+
+
+def public_site_alerts(probe, warn_days=PUBLIC_CERT_WARN_DAYS):
+    """把外网探测结果翻成告警（空 = 正常）。纯函数，便于离线测。"""
+    out = []
+    if not probe or not probe.get('ok'):
+        out.append('外网官网不可用（用户打不开）: %s' % (
+            (probe or {}).get('error') or 'HTTP %s' % (probe or {}).get('http')))
+        return out
+    days = probe.get('cert_days')
+    if days is not None and days < warn_days:
+        out.append('外网官网 HTTPS 证书 %d 天后过期（%s）' % (
+            days, '已过期' if days < 0 else '尽快续签'))
+    return out
+
+
 # ── 告警汇总（2026-12-18）────────────────────────────────────────────────
 # 检查仍然 15 分钟一轮；发信改成「攒够一小时、合并成一封」。
 # 起因：should_alert 的 10 分钟去重比 15 分钟检查间隔还短，每次检查都被当成
 # 新告警发出，一条长期异常一天 96 封，收件箱攒了 2000 多封。
 DIGEST_MIN_INTERVAL_SECONDS = 3600
-_LEVEL_KEYS_P0 = ('服务异常', '端口', '健康检查失败', '数据库', '支付', '积分', '扫描引擎', '门房')
+_LEVEL_KEYS_P0 = ('服务异常', '端口', '健康检查失败', '数据库', '支付', '积分', '扫描引擎', '门房', '外网官网')
 _LEVEL_KEYS_P2 = ('前端', '路由', '备份')
+# 改代码期间「必然红」的自检类告警前缀：暂停只压这一类；
+# 其余（服务/端口/健康/支付/数据库/备份/外网）都是影响用户使用的真故障，暂停也照发。
+_DEVEL_ALERT_PREFIXES = ('全站自检',)
 
 
 def _alert_key(text):
     """同一条告警的判断依据：取首行（明细行会随轮次变化，不参与判重）。"""
     lines = [ln.strip() for ln in (text or '').splitlines() if ln.strip()]
     return (lines[0] if lines else '')[:120]
+
+
+def _alert_kind(text):
+    """'devel' = 自检类噪声（改代码期间必然红，暂停时压住）；'fault' = 真故障（永不压）。"""
+    if _alert_key(text).startswith(_DEVEL_ALERT_PREFIXES):
+        return 'devel'
+    return 'fault'
 
 
 def _alert_level(text):
@@ -252,6 +314,7 @@ def collect_pending(state, alerts, now):
         else:
             by_key[k] = {
                 'key': k, 'text': a, 'level': _alert_level(a),
+                'kind': _alert_kind(a),
                 'first_seen': now_s, 'last_seen': now_s, 'count': 1,
                 'active': True, 'resolved_at': '',
             }
@@ -261,6 +324,7 @@ def collect_pending(state, alerts, now):
             p['resolved_at'] = now_s
     for p in by_key.values():
         p['level'] = _alert_level(p.get('text', ''))
+        p['kind'] = _alert_kind(p.get('text', ''))
     return list(by_key.values())
 
 
@@ -274,20 +338,28 @@ def digest_due(state, now):
     return (now - last).total_seconds() >= DIGEST_MIN_INTERVAL_SECONDS
 
 
-def build_digest(pending, now):
-    """拼一封汇总邮件的 (subject, body)。只拼装，不发信。"""
+def build_digest(pending, now, paused=False):
+    """拼一封汇总邮件的 (subject, body)。只拼装，不发信。
+
+    paused=True：暂停期间专发「真故障」的汇总，标题与正文都标明
+    「自检类告警仍压着」，避免被当成全部告警都已恢复。
+    """
     active = [p for p in pending if p.get('active')]
     resolved = [p for p in pending if not p.get('active')]
     p0 = sum(1 for p in active if p.get('level') == 'P0')
+    tag = '[煋鉴真故障·暂停中]' if paused else '[煋鉴告警汇总]'
     if active:
-        subject = '[煋鉴告警汇总] %d 项未恢复' % len(active)
+        subject = '%s %d 项未恢复' % (tag, len(active))
         subject += '（含 P0 %d 项）' % p0 if p0 else '（最高 %s）' % (
             'P1' if any(p.get('level') == 'P1' for p in active) else 'P2')
     else:
-        subject = '[煋鉴告警汇总] 期间告警均已恢复'
+        subject = '%s 期间真故障均已恢复' % tag
 
     body = '煋鉴关键链路监控 · 告警汇总\n\n'
-    body += '汇总时间: %s（同一类告警每小时最多一封）\n\n' % now.strftime('%Y-%m-%d %H:%M:%S')
+    body += '汇总时间: %s（同一类告警每小时最多一封）\n' % now.strftime('%Y-%m-%d %H:%M:%S')
+    if paused:
+        body += '注意: 开发自检类告警暂停中（不影响用户使用的通知暂压着，恢复后汇总）；本封只含影响用户使用的真故障。\n'
+    body += '\n'
 
     def _item(p, idx):
         lines = (p.get('text') or '').strip().splitlines() or ['']
@@ -313,35 +385,46 @@ def build_digest(pending, now):
     return subject, body
 
 
-def flush_digest(state, now, sender=None):
-    """到点就发一封汇总并清空队列。
+def flush_digest(state, now, sender=None, only_kind=None):
+    """到点就发一封汇总并清空队列（only_kind 时只发该种类、其余留在队列）。
 
-    返回 'empty'（无待发）/ 'wait'（没到一小时）/ 'failed'（发送失败）/
+    返回 'empty'（无可发）/ 'wait'（没到一小时）/ 'failed'（发送失败）/
     'sent'（已发）。发送失败不清 pending、不更新 last_digest_at，
     下一轮会重试 —— 不能因为 SMTP 抽风把告警丢掉。
     """
     sender = sender or send_alert
-    pending = state.get('pending') or []
+    all_pending = state.get('pending') or []
+    pending = ([p for p in all_pending if p.get('kind') == only_kind]
+               if only_kind else all_pending)
     if not pending:
         return 'empty'
     if not digest_due(state, now):
         return 'wait'
-    subject, body = build_digest(pending, now)
+    subject, body = build_digest(pending, now, paused=bool(only_kind))
     if not sender(subject, body):
         return 'failed'
-    state['pending'] = []
+    if only_kind:
+        state['pending'] = [p for p in all_pending if p.get('kind') != only_kind]
+    else:
+        state['pending'] = []
     state['last_digest_at'] = now.strftime('%Y-%m-%d %H:%M:%S')
     return 'sent'
 
 
 def digest_gate(state, now, pause_info=None, sender=None):
-    """暂停期间不发汇总（队列照攒），恢复后照常到点发一封。
+    """暂停期间只压自检类告警；影响用户使用的真故障照常按一小时节流发。
 
-    返回 'paused' 时不发信、不动 last_digest_at，pending 原样保留。
+    - 暂停中 + 队列里没有真故障：返回 'paused'（队列照攒，恢复后汇总）
+    - 暂停中 + 有真故障：只把 fault 项发一封（devel 留队），仍受一小时节流
+    - 未暂停：原样 flush_digest 全部
     pause_info 传 read_pause() 的 info（暂停中才有值）。
     """
     if pause_info:
-        return 'paused'
+        has_fault = any(p.get('kind') == 'fault' for p in (state.get('pending') or []))
+        if not has_fault:
+            return 'paused'
+        r = flush_digest(state, now, sender=sender, only_kind='fault')
+        return 'paused' if r == 'empty' else r
     return flush_digest(state, now, sender=sender)
 
 
@@ -623,6 +706,8 @@ def main():
     # 9. 全站自检的最近结论（自检红了没人看，等于没检查）
     alerts.extend(check_selfcheck_result())
     alerts.extend(check_offsite_backup())
+    # 10. 外网可用性（用户视角）：本机探针全绿而 nginx/证书/域名出问题时用户打不开
+    alerts.extend(public_site_alerts(probe_public_site()))
 
     # 更新状态；旧 last_alerts 字段已由 pending 队列取代，顺手清掉
     now_dt = datetime.now()
@@ -633,18 +718,22 @@ def main():
     paused, pause_info = _read_alert_pause()
     result = digest_gate(state, now_dt, pause_info if paused else None)
 
+    left = state.get('pending') or []
     if result == 'sent':
-        _log('[DIGEST] 已发汇总（%d 项），下一封最早一小时后' % len(pending))
+        if paused:
+            _log('[SENT-FAULT] 暂停期间真故障已发（队列另剩 %d 项自检告警压着，恢复后汇总）' % len(left))
+        else:
+            _log('[DIGEST] 已发汇总，下一封最早一小时后')
     elif result == 'failed':
-        _log('[ERROR] 汇总发送失败，保留 %d 项待下轮重试' % len(pending))
+        _log('[ERROR] 汇总发送失败，保留 %d 项待下轮重试' % len(left))
     elif result == 'paused':
-        n_active = sum(1 for p in pending if p.get('active'))
+        n_active = sum(1 for p in left if p.get('active'))
         _log('[PAUSED] 告警已暂停（%s，至 %s）：待汇总 %d 项（未恢复 %d），恢复后再发' % (
             pause_info.get('owner') or '-', pause_info.get('expires_at') or '-',
-            len(pending), n_active))
+            len(left), n_active))
     elif result == 'wait':
-        n_active = sum(1 for p in pending if p.get('active'))
-        _log('[QUEUE] 待汇总 %d 项（未恢复 %d），未到一小时发信间隔' % (len(pending), n_active))
+        n_active = sum(1 for p in left if p.get('active'))
+        _log('[QUEUE] 待汇总 %d 项（未恢复 %d），未到一小时发信间隔' % (len(left), n_active))
     else:
         _log('[OK] ALL CLEAR - 所有链路正常')
 

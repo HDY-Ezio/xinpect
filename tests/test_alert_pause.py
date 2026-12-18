@@ -12,7 +12,10 @@
 6. ttl 上限 720 分钟、非法 ttl 拒绝
 7. 暂停期间 digest_gate 不发信、队列照攒；恢复后第一轮立刻发一封，不丢告警
 8. 24 小时仿真：暂停 2 小时期间零封，恢复后每小时最多一封
-9. 命令行 start/end/status 往返与别人不能解
+9. 暂停只压「全站自检」类噪声；真故障（官网/支付/数据库/外网）暂停期间照发，
+   仍受一小时一封节流，且不与自检噪声混在一封里
+10. 外网可用性探测的判定（不可用/证书将过期 → 告警；正常 → 静默）
+11. 命令行 start/end/status 往返与别人不能解
 """
 import datetime as dt
 import os
@@ -190,6 +193,88 @@ def test_cli_start_end_status_roundtrip():
                     os.environ.pop(k, None)
                 else:
                     os.environ[k] = v
+
+
+# ── 2026-12-18 第二轮：暂停只压自检噪声，真故障照发 ──────────────────────
+
+FAULT = '官网服务异常: failed'
+
+
+def test_alert_kind_separates_selfcheck_from_fault():
+    assert cpm._alert_kind(ALERT) == 'devel'
+    for fault in (FAULT, '扫描引擎端口 8620 未监听', '门房服务异常: inactive',
+                  '支付相关错误: 3 条（5分钟内）', '数据库连接失败: timeout',
+                  '外网官网不可用（用户打不开）: timeout'):
+        assert cpm._alert_kind(fault) == 'fault', fault
+
+
+def test_paused_real_fault_still_sent_while_noise_held():
+    """暂停中：真故障照发一封（标明暂停中），自检噪声留在队列不发。"""
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, 'alert_pause.json')
+        os.environ['XINPECT_ALERT_PAUSE_AUDIT'] = os.path.join(d, 'audit.log')
+        ap.start_pause('workbuddy-xinpect', '改代码', ttl_min=60,
+                       path=p, now=T0.timestamp())
+        st, sent = _state(), []
+        paused, info = ap.read_pause(now=T0.timestamp(), path=p)
+        r = _round(st, [ALERT, FAULT], T0, info, sent)
+        assert r == 'sent', r
+        assert len(sent) == 1
+        subj, body = sent[0]
+        assert '暂停中' in subj, subj
+        assert FAULT in body
+        assert '全站自检失败' not in body, '暂停期间把自检噪声也一起发出来了'
+        kinds = sorted(x['kind'] for x in st['pending'])
+        assert kinds == ['devel'], st['pending']
+        # 后续 45 分钟真故障仍在但未到一小时：不再发；噪声继续累加
+        for i in (1, 2, 3):
+            t = T0 + i * 15 * MIN
+            r = _round(st, [ALERT, FAULT], t, info, sent)
+            assert r == 'wait', r
+        assert len(sent) == 1
+        assert st['pending'][0]['count'] == 4
+
+
+def test_paused_fault_hourly_capped_and_noise_released_after_pause():
+    """暂停 2 小时：真故障仍每小时最多一封；恢复后第一轮才把自检噪声发出来。"""
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, 'alert_pause.json')
+        os.environ['XINPECT_ALERT_PAUSE_AUDIT'] = os.path.join(d, 'audit.log')
+        ap.start_pause('workbuddy-xinpect', '改代码', ttl_min=120,
+                       path=p, now=T0.timestamp())
+        st, sent = _state(), []
+        now = T0
+        for _ in range(12):  # 3 小时，每 15 分钟一轮（前 2 小时暂停，后 1 小时已恢复）
+            paused, info = ap.read_pause(now=now.timestamp(), path=p)
+            st['pending'] = cpm.collect_pending(st, [ALERT, FAULT], now)
+            r = cpm.digest_gate(
+                st, now, info if paused else None,
+                sender=lambda s, b: sent.append((now, s, b)) or True)
+            assert r in ('paused', 'sent', 'wait'), r
+            now += 15 * MIN
+        assert 3 <= len(sent) <= 4, [t for t, _, _ in sent]
+        for a, b in zip(sent, sent[1:]):
+            assert (b[0] - a[0]).total_seconds() >= 3600, (a[0], b[0])
+        # 暂停期内的封里不许带自检噪声
+        for t, s, b in sent:
+            if t < T0 + 120 * MIN and '暂停中' in s:
+                assert '全站自检失败' not in b, (t, s)
+        # 恢复后至少有一封带上自检噪声
+        assert any('全站自检失败' in b for t, s, b in sent if t >= T0 + 120 * MIN), sent
+
+
+def test_public_site_probe_verdicts():
+    assert cpm.public_site_alerts(
+        {'ok': True, 'http': '200', 'cert_days': 80, 'error': ''}) == []
+    warn = cpm.public_site_alerts(
+        {'ok': True, 'http': '200', 'cert_days': 5, 'error': ''})
+    assert len(warn) == 1 and '证书' in warn[0] and '5 天' in warn[0]
+    down = cpm.public_site_alerts(
+        {'ok': False, 'http': '', 'cert_days': None,
+         'error': 'SSLCertVerificationError: certificate has expired'})
+    assert len(down) == 1 and '外网官网不可用' in down[0]
+    assert cpm._alert_level(down[0]) == 'P0'
+    assert cpm._alert_kind(down[0]) == 'fault'
 
 
 if __name__ == '__main__':
