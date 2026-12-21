@@ -1,5 +1,5 @@
 {
-  "count": 888,
+  "count": 890,
   "files": {
     "app.py": "06305456cc8d891320b85380b38fd781",
     "base.html": "f67d3b1d4f4cfc1ca528a6b024542f86",
@@ -30,7 +30,8 @@
     "content/blog/2026-12-14-file-download-three-ownership-gaps.md": "e7d3f4a2301a262c97c84986ff3cf047",
     "content/blog/2026-12-16-frontend-hidden-button-is-not-authorization.md": "38a0e250616176f52270892338c61fa0",
     "content/blog/2026-12-18-batch-query-export-object-level-authorization.md": "ff61c9824343defb9cdfade1e675d515",
-    "critical_path_monitor.py": "4915bf2c5516e5ead61e77f07d55ff31",
+    "content/blog/2026-12-21-soft-delete-trash-object-level-authorization.md": "b57286f972d43c725978c198bd43d75f",
+    "critical_path_monitor.py": "88258a1b771d2fa837cd5cd9708d2839",
     "daily_inspection.py": "ab97531fd55055ba2319b40da46141d0",
     "data_migrate.py": "b7e036a4a8af545c1084e95cb6a2b2f5",
     "design.md": "dc0cc187c74573f5ec5215563fdb6c85",
@@ -160,7 +161,7 @@
     "scripts/run_cold_outreach.sh": "f4b6558dad69ebca6164b9536bc59c20",
     "scripts/run_membership_reminder.sh": "38593ebb4f88548113aa0f02405312c1",
     "scripts/run_paid_audit.sh": "67d7e55b1696b31357281b4172fb0e14",
-    "scripts/run_qa_suite.sh": "efae9b315fbaf91cc7e97c23b8469cf9",
+    "scripts/run_qa_suite.sh": "25baf643fdcc74346ad1751d6a01ea32",
     "scripts/run_recall_never_scanned.sh": "59584b3e747909ade5f5e81b959e2c26",
     "scripts/run_scan_cost_report.sh": "9296332670be4e88af7c8ff44ac64855",
     "scripts/sample_report.json": "1ae98bd60c5fbfb6568e395f3bfdcbba",
@@ -713,7 +714,7 @@
     "static/img/blog/fig2-bad-code-32E.png": "e24e50b365cce263f8d917df7b3c7e09",
     "static/js/main.js": "b40b43652a478a900b143b8cc6d944f8",
     "static/js/scan-fx.js": "75411dc6815fbc11bc52e8291afd4dfe",
-    "static/llms.txt": "79dd326d1719f5855d257a6641161bef",
+    "static/llms.txt": "b7dfbd29e89169f291a135898c299c88",
     "static/og-default.png": "9ede0743fc7477448c3f15b1aa6554a1",
     "static/pages/about.html": "a696e27f93cfdab81fdcb8fae164f34e",
     "static/pages/product.html": "17bcc9357dee5f1fa07118113b0ad8d8",
@@ -801,6 +802,7 @@
     "tests/SCENARIO_CHECKLIST.md": "c42f911703fc499bb56e915094a1ef1f",
     "tests/__init__.py": "d41d8cd98f00b204e9800998ecf8427e",
     "tests/e2e_serve.py": "ae89c1b1649da699d85eae7572c4b1c9",
+    "tests/fixtures/scan_cost_real_day_20261130.json": "55bc1ddd734b17175d946da7aface7e8",
     "tests/proc_guard.py": "20cbda3ab2b69d8efaf7824f8ad2e6d9",
     "tests/qa_guardian.py": "8adbd7e4b954a0383d77d7c83df49bcf",
     "tests/test_alert_digest.py": "3a7dc10a285b4417e6b5ce7dfb86cbaa",
@@ -851,11 +853,11 @@
     "tests/test_safe_write_contract.py": "9cbae83e6d6a9bbad7abd4b5fe49fd6b",
     "tests/test_scan_cache_retention.py": "939e9d299c42c46a7f33caa2b5441492",
     "tests/test_scan_chunk_yield.py": "2ab1d9821e8f595a14d60381ae8b6484",
-    "tests/test_scan_cost_report.py": "0b8abbdc6dc7438631ab18665b063db6",
+    "tests/test_scan_cost_report.py": "0c1ebc3bc9501e403bf61e4a0b25e57a",
     "tests/test_scenario_checklist.py": "19e54119793b74c1e7e42b86c3db7ad5",
     "tests/test_scoring_single_source.py": "9ef258bc823f771677db688ad8051054",
     "tests/test_security_extended.py": "a1abdb9420bfaa762032c9e38b6a24b6",
-    "tests/test_selfcheck_alerts.py": "15190a3fedfc2e40b2317799c810e4b4",
+    "tests/test_selfcheck_alerts.py": "1198cb40449b580e83aec2b6f5fadb75",
     "tests/test_severity_semantics.py": "0e6b9645c30113029c0aff478e09875a",
     "tests/test_sidebar_interactions_e2e.py": "044b2b13717636f69d78c9425a8f8c0a",
     "tests/test_style_not_scored.py": "ce9d93b32ad3860ede24e776c57494d1",
@@ -890,7 +892,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-18T21:02:45+08:00",
+  "generated_at": "2026-12-21T20:18:06+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -907,9 +909,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "a9093f4a6049d287f2ed27660d3494e5c3d4fc5350326977eb4e267cfcad5bca",
+  "integrity": "9ebcebea72a5fe3f93709fcb5cd6af7b9847c076dc75f27ca626a407ea53ab5c",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "告警分级：暂停只压自检噪声/真故障照发+外网探测"
+  "task": "修全站自检红：成本守卫冻结快照+告警明细只抓本轮；收尾12-21博客WIP"
 }
