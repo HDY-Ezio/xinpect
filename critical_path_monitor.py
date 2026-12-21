@@ -245,11 +245,17 @@ def public_site_alerts(probe, warn_days=PUBLIC_CERT_WARN_DAYS):
     return out
 
 
-# ── 告警汇总（2026-12-18）────────────────────────────────────────────────
-# 检查仍然 15 分钟一轮；发信改成「攒够一小时、合并成一封」。
-# 起因：should_alert 的 10 分钟去重比 15 分钟检查间隔还短，每次检查都被当成
-# 新告警发出，一条长期异常一天 96 封，收件箱攒了 2000 多封。
+# ── 告警汇总（2026-12-18 初版 / 2026-12-21 改为只在有变化时发）───────────────
+# 检查仍然 15 分钟一轮；把多轮结果合并成一封汇总。
+# 起因一（12-18）：should_alert 的 10 分钟去重比 15 分钟检查间隔还短，每轮都
+# 当成新告警，一条长期异常一天 96 封。
+# 起因二（12-21）：改成「一小时最多一封」后，同一条长期没恢复的告警仍每小时
+# 复读一遍 —— 12-20 19:45 起一条挂了 25 小时的全站自检失败把邮箱刷了 25 封。
+# 现在按「状态变化」发：新增告警、恢复各发一封（一小时地板防抖）；同一项一直
+# 没恢复只按低频提醒 —— P0 每 6 小时、其余每 24 小时一次。
 DIGEST_MIN_INTERVAL_SECONDS = 3600
+REMIND_P0_SECONDS = 6 * 3600
+REMIND_DEFAULT_SECONDS = 24 * 3600
 _LEVEL_KEYS_P0 = ('服务异常', '端口', '健康检查失败', '数据库', '支付', '积分', '扫描引擎', '门房', '外网官网')
 _LEVEL_KEYS_P2 = ('前端', '路由', '备份')
 # 改代码期间「必然红」的自检类告警前缀：暂停只压这一类；
@@ -296,7 +302,9 @@ def collect_pending(state, alerts, now):
 
     - 同一条告警（按首行判）多轮出现只占一项，count 记出现次数；
     - 本轮没再出现的标 active=False（期间已恢复），汇总里如实写；
-    - 只入队不发信，发不发由 digest_due 说。
+    - 从没通知过、自己就好了的项直接丢弃（没发过信，不用发恢复信）；
+    - 只入队不发信，发不发由 digest_due 说。通知过的项发完信仍留在队列里
+      （带 notified_at），用来算提醒间隔，不能发完就忘。
     """
     by_key = {p['key']: p for p in (state.get('pending') or []) if p.get('key')}
     now_s = now.strftime('%Y-%m-%d %H:%M:%S')
@@ -316,7 +324,7 @@ def collect_pending(state, alerts, now):
                 'key': k, 'text': a, 'level': _alert_level(a),
                 'kind': _alert_kind(a),
                 'first_seen': now_s, 'last_seen': now_s, 'count': 1,
-                'active': True, 'resolved_at': '',
+                'active': True, 'resolved_at': '', 'notified_at': '',
             }
     for k, p in by_key.items():
         if k not in seen and p.get('active', True):
@@ -325,12 +333,43 @@ def collect_pending(state, alerts, now):
     for p in by_key.values():
         p['level'] = _alert_level(p.get('text', ''))
         p['kind'] = _alert_kind(p.get('text', ''))
-    return list(by_key.values())
+    # 从未通知过就已恢复的项静默丢弃，避免越攒越多
+    return [p for p in by_key.values()
+            if p.get('active', True) or p.get('notified_at')]
 
 
-def digest_due(state, now):
-    """距上次发汇总是否已满一小时。没有待发项则永远不发。"""
-    if not state.get('pending'):
+def _remind_seconds(p):
+    return REMIND_P0_SECONDS if p.get('level') == 'P0' else REMIND_DEFAULT_SECONDS
+
+
+def _needs_mail(pending, now):
+    """这批待发项里有没有『该发信』的变化：新告警 / 已恢复 / 到点提醒。"""
+    for p in pending or []:
+        active = p.get('active', True)
+        notified = _parse_dt(p.get('notified_at'))
+        if active:
+            if notified is None:
+                return True
+            if (now - notified).total_seconds() >= _remind_seconds(p):
+                return True
+        elif notified is not None:
+            return True
+    return False
+
+
+def digest_due(state, now, pending=None):
+    """现在该不该发一封汇总。
+
+    两个条件同时成立才发：
+    1) 这批项里有变化 —— 新告警（没通知过）、已恢复（通知过现在没了）、
+       或同一项持续没恢复但到了提醒间隔（P0 6 小时、其余 24 小时）；
+    2) 距上一封满 1 小时（地板，防抖动时连发）。
+    没有待发项则永远不发。
+    """
+    items = state.get('pending') if pending is None else pending
+    if not items:
+        return False
+    if not _needs_mail(items, now):
         return False
     last = _parse_dt(state.get('last_digest_at'))
     if last is None:
@@ -356,7 +395,7 @@ def build_digest(pending, now, paused=False):
         subject = '%s 期间真故障均已恢复' % tag
 
     body = '煋鉴关键链路监控 · 告警汇总\n\n'
-    body += '汇总时间: %s（同一类告警每小时最多一封）\n' % now.strftime('%Y-%m-%d %H:%M:%S')
+    body += '汇总时间: %s\n' % now.strftime('%Y-%m-%d %H:%M:%S')
     if paused:
         body += '注意: 开发自检类告警暂停中（不影响用户使用的通知暂压着，恢复后汇总）；本封只含影响用户使用的真故障。\n'
     body += '\n'
@@ -381,16 +420,19 @@ def build_digest(pending, now, paused=False):
         for p in resolved:
             idx += 1
             body += _item(p, idx) + '\n'
-    body += '\n（下一封汇总最早一小时后发出；期间新增告警并入下一封）\n'
+    body += '\n（新增/恢复会马上汇总；同一项一直没恢复时 P0 每 6 小时、其余每 24 小时提醒一次）\n'
     return subject, body
 
 
 def flush_digest(state, now, sender=None, only_kind=None):
-    """到点就发一封汇总并清空队列（only_kind 时只发该种类、其余留在队列）。
+    """到点就发一封汇总（only_kind 时只发该种类、其余留在队列）。
 
-    返回 'empty'（无可发）/ 'wait'（没到一小时）/ 'failed'（发送失败）/
-    'sent'（已发）。发送失败不清 pending、不更新 last_digest_at，
+    返回 'empty'（无可发）/ 'wait'（没到发信时机）/ 'failed'（发送失败）/
+    'sent'（已发）。发送失败不动 notified_at、不动队列、不更新 last_digest_at，
     下一轮会重试 —— 不能因为 SMTP 抽风把告警丢掉。
+
+    发成功后：本次汇总里「已恢复」的项出队；仍没恢复的项留在队列里并记下
+    notified_at，下次只有到提醒间隔才会再提，不会每轮当新告警重发。
     """
     sender = sender or send_alert
     all_pending = state.get('pending') or []
@@ -398,24 +440,30 @@ def flush_digest(state, now, sender=None, only_kind=None):
                if only_kind else all_pending)
     if not pending:
         return 'empty'
-    if not digest_due(state, now):
+    if not digest_due(state, now, pending):
         return 'wait'
     subject, body = build_digest(pending, now, paused=bool(only_kind))
     if not sender(subject, body):
         return 'failed'
+    now_s = now.strftime('%Y-%m-%d %H:%M:%S')
+    for p in pending:
+        p['notified_at'] = now_s
     if only_kind:
-        state['pending'] = [p for p in all_pending if p.get('kind') != only_kind]
+        state['pending'] = [
+            p for p in all_pending
+            if p.get('kind') != only_kind or p.get('active', True)]
     else:
-        state['pending'] = []
-    state['last_digest_at'] = now.strftime('%Y-%m-%d %H:%M:%S')
+        state['pending'] = [p for p in all_pending if p.get('active', True)]
+    state['last_digest_at'] = now_s
     return 'sent'
 
 
 def digest_gate(state, now, pause_info=None, sender=None):
-    """暂停期间只压自检类告警；影响用户使用的真故障照常按一小时节流发。
+    """暂停期间只压自检类告警；影响用户使用的真故障照常发。
 
     - 暂停中 + 队列里没有真故障：返回 'paused'（队列照攒，恢复后汇总）
-    - 暂停中 + 有真故障：只把 fault 项发一封（devel 留队），仍受一小时节流
+    - 暂停中 + 有真故障：只把 fault 项发一封（devel 留队），受同一套
+      变化/提醒间隔与一小时地板约束（不是每小时复读）
     - 未暂停：原样 flush_digest 全部
     pause_info 传 read_pause() 的 info（暂停中才有值）。
     """
@@ -735,7 +783,7 @@ def main():
         if paused:
             _log('[SENT-FAULT] 暂停期间真故障已发（队列另剩 %d 项自检告警压着，恢复后汇总）' % len(left))
         else:
-            _log('[DIGEST] 已发汇总，下一封最早一小时后')
+            _log('[DIGEST] 已发汇总（新增/恢复立即，未恢复的按 P0 6h、其余 24h 再提醒）')
     elif result == 'failed':
         _log('[ERROR] 汇总发送失败，保留 %d 项待下轮重试' % len(left))
     elif result == 'paused':
@@ -745,7 +793,7 @@ def main():
             len(left), n_active))
     elif result == 'wait':
         n_active = sum(1 for p in left if p.get('active'))
-        _log('[QUEUE] 待汇总 %d 项（未恢复 %d），未到一小时发信间隔' % (len(left), n_active))
+        _log('[QUEUE] 待汇总 %d 项（未恢复 %d），无新变化/未到提醒间隔' % (len(left), n_active))
     else:
         _log('[OK] ALL CLEAR - 所有链路正常')
 

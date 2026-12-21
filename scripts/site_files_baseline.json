@@ -31,7 +31,7 @@
     "content/blog/2026-12-16-frontend-hidden-button-is-not-authorization.md": "38a0e250616176f52270892338c61fa0",
     "content/blog/2026-12-18-batch-query-export-object-level-authorization.md": "ff61c9824343defb9cdfade1e675d515",
     "content/blog/2026-12-21-soft-delete-trash-object-level-authorization.md": "b57286f972d43c725978c198bd43d75f",
-    "critical_path_monitor.py": "88258a1b771d2fa837cd5cd9708d2839",
+    "critical_path_monitor.py": "3ead9fc107ebf06cc81e0eeb02d85b0d",
     "daily_inspection.py": "ab97531fd55055ba2319b40da46141d0",
     "data_migrate.py": "b7e036a4a8af545c1084e95cb6a2b2f5",
     "design.md": "dc0cc187c74573f5ec5215563fdb6c85",
@@ -805,8 +805,8 @@
     "tests/fixtures/scan_cost_real_day_20261130.json": "55bc1ddd734b17175d946da7aface7e8",
     "tests/proc_guard.py": "20cbda3ab2b69d8efaf7824f8ad2e6d9",
     "tests/qa_guardian.py": "8adbd7e4b954a0383d77d7c83df49bcf",
-    "tests/test_alert_digest.py": "3a7dc10a285b4417e6b5ce7dfb86cbaa",
-    "tests/test_alert_pause.py": "3e974983fdb5f891a61c16aade9453dd",
+    "tests/test_alert_digest.py": "71715d21e5449805d81e0ac79c303078",
+    "tests/test_alert_pause.py": "c4c8129f358d3af0db14240b23862206",
     "tests/test_api_integration.py": "3dfef2c51a9ab1eea4fa53d534d802f7",
     "tests/test_bb_dimension.py": "a151a0ee222962077b543b4216d092da",
     "tests/test_beian.py": "80f7b56fc2a03b0789a692cf47df34ec",
@@ -892,7 +892,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-21T20:18:06+08:00",
+  "generated_at": "2026-12-21T22:30:07+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -909,9 +909,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "9ebcebea72a5fe3f93709fcb5cd6af7b9847c076dc75f27ca626a407ea53ab5c",
+  "integrity": "347632a645c2a0f9e93abd58f2fe421d52f589a9f0697eea0e5ed9eea8082544",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "修全站自检红：成本守卫冻结快照+告警明细只抓本轮；收尾12-21博客WIP"
+  "task": "告警去重：同一项未恢复不再每小时复读（新增/恢复即发，P0 6h/其余 24h 提醒）"
 }
