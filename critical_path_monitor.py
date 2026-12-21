@@ -431,25 +431,37 @@ def digest_gate(state, now, pause_info=None, sender=None):
 QA_RESULT_FILE = '/opt/xinpect-website/tests/reports/last_result.json'
 QA_RESULT_MAX_AGE = 8 * 3600
 QA_LOG_FILE = '/opt/xinpect-website/tests/reports/extended_tests.log'
+QA_LOG_WINDOW_BYTES = 8 * 1024 * 1024
+# 每轮套件开头往 extended_tests.log 打的一条轮次分隔（scripts/run_qa_suite.sh 写）
+QA_RUN_BEGIN_MARK = '===== QA RUN BEGIN '
 # 只取判红行；自检的坏例输出带 [自检] 前缀，那些是「坏例生效」的证据，不算失败。
 QA_DETAIL_LINES = 12
 QA_DETAIL_MARKERS = ('❌', 'FAIL:', 'FAILED ', 'AssertionError', '判据失守')
 
 
 def qa_failure_detail(bad_segments, log_path=QA_LOG_FILE, limit=QA_DETAIL_LINES):
-    """从 QA 日志尾部抓判红行，附进告警正文。抓不到就返回空串，不编。
+    """从 QA 日志「本轮」部分抓判红行，附进告警正文。抓不到就返回空串，不编。
 
     只做搬运：判红的是守卫，这里不重新判断对错。
     自检的坏例输出带 [自检] 前缀 —— 那是「坏例生效」的证据，不是失败，跳过。
+
+    只认最后一轮：套件每轮开头写一条 QA_RUN_BEGIN 标记。旧写法抓尾部 2MB，
+    跨了前几轮，前几轮早就修掉的判红行仍被搬进告警正文（12-21 告警里
+    冒出三天前的 UI 门禁报错），读的人只能当成狼来了。
     """
     try:
         sz = os.path.getsize(log_path)
         with open(log_path, 'rb') as f:
-            if sz > 2 * 1024 * 1024:
-                f.seek(sz - 2 * 1024 * 1024)
+            if sz > QA_LOG_WINDOW_BYTES:
+                f.seek(sz - QA_LOG_WINDOW_BYTES)
             text = f.read().decode('utf-8', 'ignore')
     except Exception:
         return ''
+    idx = text.rfind(QA_RUN_BEGIN_MARK)
+    if idx == -1:
+        return ''
+    nl = text.find('\n', idx)
+    text = text[nl + 1:] if nl != -1 else ''
     out = []
     for line in text.splitlines():
         s = line.strip()

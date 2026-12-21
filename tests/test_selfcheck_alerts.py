@@ -100,6 +100,41 @@ def test_monitor_actually_consumes_result():
     assert 'check_selfcheck_result()' in src, '监控没调这条检查'
 
 
+def test_detail_only_from_latest_run():
+    """告警明细只抓最后一轮：前几轮早修掉的判红行不许再冒出来（狼来了）。"""
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, 'ext.log')
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write('===== QA RUN BEGIN 2026-12-21 12:00:00 =====\n')
+        f.write('❌ 三天前就修掉的旧失败\n')
+        f.write('===== QA RUN BEGIN 2026-12-21 18:00:01 =====\n')
+        f.write('❌ 本轮真失败\n')
+        f.write('ok  判红：自检坏例  →  AssertionError: FAIL: x\n')
+    out = cpm.qa_failure_detail(['pytest'], log_path=p)
+    assert '本轮真失败' in out, out
+    assert '三天前' not in out, '旧轮次的判红行混进了告警明细: %s' % out
+
+
+def test_detail_quiet_when_latest_run_clean():
+    """最后一轮没有判红行时返回空，不许把上一轮的旧账翻出来当明细。"""
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, 'ext.log')
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write('===== QA RUN BEGIN 2026-12-21 12:00:00 =====\n')
+        f.write('❌ 旧失败\n')
+        f.write('===== QA RUN BEGIN 2026-12-21 18:00:01 =====\n')
+        f.write('全部通过\n')
+    assert cpm.qa_failure_detail(['pytest'], log_path=p) == ''
+
+
+def test_qa_suite_writes_run_marker():
+    """钉调用方：套件每轮开头必须写轮次标记，否则监控抓不到本轮明细。"""
+    p = os.path.join(_ROOT, 'scripts', 'run_qa_suite.sh')
+    with open(p, encoding='utf-8') as f:
+        src = f.read()
+    assert cpm.QA_RUN_BEGIN_MARK in src, '套件没写轮次标记，监控会抓不到明细'
+
+
 def main():
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_') and callable(v)]
     bad = 0

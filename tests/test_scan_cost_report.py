@@ -6,8 +6,11 @@
 3. 单次超限 / 单日超限 / 每文件超限，三条都要能判红（11-14 就是三条全中）
 4. 正常的一天必须静默，不许狼来了（否则告警会被无视）
 5. 同一个问题同一天只告一次（手动重跑不能轰炸邮箱）
-6. 拿 11-14 的真实数据真跑一遍，算出来必须跟实际 90.28 元对得上
-   —— 这条防的是「逻辑改坏了但单元测试还绿」这种假绿
+6. 拿真实一天的数据真跑一遍整条链路（解析→归集→总额），防「逻辑改坏了但单元
+   测试还绿」的假绿 —— 2026-12-21 起改为重放冻结快照
+   tests/fixtures/scan_cost_real_day_20261130.json：11-14 的原始明细在
+   2026-12-20 03:00 被 30 天保留期清掉，直查生产库的旧写法必然归集出 0.00 元；
+   11-14 实付 90.28 元另由 usage_daily_archive 归档长期守住
 
 造坏自检（python3 test_scan_cost_report.py --self-test）会把窗口上限和单次阈值
 故意改坏，确认上面这些测试真的会红。守卫自己不会红的测试等于没有。
@@ -15,6 +18,7 @@
 import importlib.util
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -128,26 +132,61 @@ def test_dedup():
 
 # ---------------------------------------------------------------- 真数据回归
 
-def test_real_20261114_matches_actual():
-    """11-14 真实数据：脚本算出 86.77 元，当时实际扣费 90.28 元。
+def test_real_day_pipeline_on_frozen_fixture():
+    """真实日数据全链路回归（2026-12-21 起改为冻结快照，不再随 30 天清理烂掉）。
 
-    允许 8% 误差（窗口上限会截掉少量零散调用）。这条防的是「函数都对、
-    但整条链路跑出来是错的」——只测函数不测真实产出，就是假绿。
+    原用例 test_real_20261114_matches_actual 直查生产 usage_records 里 11-14 的
+    明细；2026-12-20 03:00 cleanup_old_data.py 按 30 天保留期删掉它们之后，归集
+    必然 = 0.00 元（不是算错，是数据没了）。现在把 2026-11-30 真实一天（1 次扫描
+    + 47 条真实用量，时间格式原样）冻结进 fixture 永久重放。
     """
-    if not (os.path.exists(M.WEBSITE_DB) and os.path.exists(M.GATEWAY_DB)):
-        print("  [SKIP] 生产库不可读，跳过真数据回归")
-        return
-    scans = M.load_scans("2026-11-14", "2026-11-14")
-    if not scans:
-        print("  [SKIP] 库里没有 11-14 的扫描记录")
-        return
-    usage = M.load_usage("2026-11-14", "2026-11-14")
+    path = os.path.join(_ROOT, "tests", "fixtures", "scan_cost_real_day_20261130.json")
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    scans = []
+    for r in d["scans"]:
+        ts = M._parse(r["created_at"])
+        assert ts is not None, "fixture 里的扫描时间解析不了: %s" % r["created_at"]
+        scans.append({"user_id": r["user_id"], "scan_id": r["scan_id"],
+                      "title": (r["title"] or "")[:60],
+                      "file_count": int(r["file_count"] or 0), "at": ts})
+    usage = []
+    for r in d["usage"]:
+        ts = M._parse(r["created_at"])
+        assert ts is not None, "fixture 里的调用时间解析不了: %s" % r["created_at"]
+        usage.append({"at": ts, "key": r["api_key_id"] or "",
+                      "model": r["model"] or "",
+                      "tokens": int(r["total_tokens"] or 0),
+                      "cost": float(r["actual_cost"] or 0.0)})
+    meta = d["meta"]
     out = M.attribute(scans, usage)
     total = sum(s["cost"] for s in out)
-    actual = 90.28
-    assert abs(total - actual) / actual < 0.10, (
-        "11-14 归集出 %.2f 元，与实际 %.2f 元差超过 10%%，归集逻辑可能被改坏了" % (total, actual))
-    assert len(scans) > 100, "11-14 应有 200+ 次扫描记录，实际只有 %d 条" % len(scans)
+    exp = meta["expected_total"]
+    assert abs(total - exp) <= exp * meta["tolerance"], (
+        "冻结真实日预算归集 %.6f 元，与期望 %.6f 差超过 %.0f%%，归集逻辑可能被改坏了"
+        % (total, exp, meta["tolerance"] * 100))
+    assert len(scans) == meta["expected_scans"], "扫描条数对不上: %d" % len(scans)
+
+
+def test_archive_keeps_20261114_actual():
+    """11-14 实付 90.28 元长期账本：原始明细按保留期清了，usage_daily_archive 必须在。"""
+    if not os.path.exists(M.GATEWAY_DB):
+        print("  [SKIP] 网关库不可见，跳过归档回归")
+        return
+    try:
+        db = sqlite3.connect("file:%s?mode=ro" % M.GATEWAY_DB, uri=True)
+        try:
+            row = db.execute(
+                "SELECT actual_cost FROM usage_daily_archive WHERE day='2026-11-14'"
+            ).fetchone()
+        finally:
+            db.close()
+    except sqlite3.Error as e:
+        print("  [SKIP] 网关库读不了：%s" % e)
+        return
+    assert row is not None, "归档表里 2026-11-14 不见了——长期账本被清了"
+    assert abs(row[0] - 90.28) < 0.05, (
+        "归档 2026-11-14 实付 %.2f 元，与当年实测 90.28 对不上" % row[0])
 
 
 # ---------------------------------------------------------------- 自检入口
