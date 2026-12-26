@@ -146,9 +146,10 @@ def claim_scan(conn, scan_id, owner, ttl_seconds):
     expires = now_str(max(30, int(ttl_seconds)))
     cur = conn.execute(
         "UPDATE scans SET scan_epoch=COALESCE(scan_epoch,0)+1, "
-        "lease_owner=?, lease_expires_at=? "
+        "lease_owner=?, lease_expires_at=?, "
+        "started_at=COALESCE(started_at, ?) "
         "WHERE scan_id=? AND scan_status='pending'",
-        (owner, expires, scan_id))
+        (owner, expires, now_str(), scan_id))
     conn.commit()
     if cur.rowcount != 1:
         return None

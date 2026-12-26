@@ -511,12 +511,39 @@ def _scan_owner():
     return _scan_chunks.owner_token()
 
 
+# 在途状态唯一口径：网页异步扫描写 running，API 扫描写 pending，
+# 它们是同一件事（执行者正在跑），所有「在跑/占槽/串行/排队位置」都必须一起算。
+IN_FLIGHT_STATUSES = ('pending', 'running')
+IN_FLIGHT_SQL = ",".join("'%s'" % s for s in IN_FLIGHT_STATUSES)
+ACTIVE_STATUSES = IN_FLIGHT_STATUSES + ('queued',)
+ACTIVE_SQL = ",".join("'%s'" % s for s in ACTIVE_STATUSES)
+
+
+_SCAN_COLS_CACHE = {}
+_SCAN_COLS_LOCK = _threading.Lock()
+
+
 def _scan_columns(db):
-    """scans 实际列集合：老库/测试桩可能还没跑完迁移，SQL 要能降级。"""
+    """scans 实际列集合（缓存版）。
+
+    这个 PRAGMA 原来直接跑在 5 秒心跳循环与 2 秒调度循环里；缓存到
+    (库路径) 维度后，每个连接只查一次，避免把元数据查询做成热路径。
+    """
     try:
-        return {r[1] for r in db.execute("PRAGMA table_info(scans)").fetchall()}
+        _path = db.execute("PRAGMA database_list").fetchone()[2] or ''
     except Exception:
-        return set()
+        _path = ''
+    key = _path if _path else ('mem', id(db))
+    with _SCAN_COLS_LOCK:
+        if key in _SCAN_COLS_CACHE:
+            return _SCAN_COLS_CACHE[key]
+    try:
+        cols = {r[1] for r in db.execute("PRAGMA table_info(scans)").fetchall()}
+    except Exception:
+        cols = set()
+    with _SCAN_COLS_LOCK:
+        _SCAN_COLS_CACHE[key] = cols
+    return cols
 
 
 class _ScanFenced(Exception):
@@ -779,21 +806,35 @@ def _start_progress_ticker(scan_id, total_lines=0, total_bytes=0,
 def _queue_position(db, created_at, total_lines, rowid):
     """排队位置（1 = 下一个就轮到）。算法必须与调度器 _dispatch_queued_scans 的
     ORDER BY 完全一致：小任务优先；大任务排队满 10 分钟升级防饿死；同级按提交先后。
+
+    P1-2：原来把全部 queued 行拉进 Python 排序再比大小（O(N) 行传输 + 比较）。
+    现在一次 SQL 聚合出「排在我前面的行数」，不再把队列搬进内存。
     """
-    ahead = db.execute(
-        "SELECT COUNT(*) FROM scans WHERE scan_status='pending'").fetchone()[0]
     cut = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time() - 600))
+    mine = 0 if ((total_lines or 0) <= 2000 or (created_at or '') < cut) else 1
+    row = db.execute(
+        "SELECT (SELECT COUNT(*) FROM scans WHERE scan_status IN (%s)) + "
+        "(SELECT COUNT(*) FROM ("
+        "  SELECT CASE WHEN COALESCE(total_lines,0) <= 2000 OR created_at < ? "
+        "  THEN 0 ELSE 1 END AS pc, created_at AS ca, rowid AS rid "
+        "  FROM scans WHERE scan_status='queued'"
+        ") t WHERE t.pc < ? OR (t.pc = ? AND (t.ca < ? OR (t.ca = ? AND t.rid < ?))))"
+        % IN_FLIGHT_SQL,
+        (cut, mine, mine, created_at or '', created_at or '', rowid or 0)
+    ).fetchone()
+    return int(row[0] or 0) + 1
 
-    def _prio(tl, ca, rid):
-        return (0 if ((tl or 0) <= 2000 or (ca or '') < cut) else 1, ca or '', rid or 0)
 
-    me = _prio(total_lines, created_at, rowid)
-    for r in db.execute(
-            "SELECT COALESCE(total_lines,0) tl, created_at ca, rowid AS rid "
-            "FROM scans WHERE scan_status='queued'"):
-        if _prio(r['tl'], r['ca'], r['rid']) < me:
-            ahead += 1
-    return ahead + 1
+def _queued_wait_seconds(db):
+    """队列预计等待（秒）：一条 SQL 聚合，不再把队列逐行拉进 Python 求和。"""
+    fixed, per_line = _eta_baseline()
+    row = db.execute(
+        "SELECT COALESCE(SUM(MAX(20.0, MIN(1800.0, MAX("
+        "? + COALESCE(total_lines,0) * ?, "
+        "COALESCE(total_bytes,0) / 1024.0 * ?)))), 0) "
+        "FROM scans WHERE scan_status IN (%s)" % ACTIVE_SQL,
+        (fixed, per_line, _ETA_DEFAULT_PER_KB)).fetchone()
+    return int(row[0] or 0)
 
 
 def _dispatch_queued_scans():
@@ -802,26 +843,38 @@ def _dispatch_queued_scans():
     两条硬约束（用户拍板）：
       ① 同一账号同时只能有 1 个任务在跑 —— 队首若属于"已有任务在跑"的账号则跳过往下找
       ② 全局并行数 <= _slot_limit() —— 服务器吃得消时多个账号可各跑一条
+
+    P1-3：认领与执行分离。这里只同步认领（pending 立即可见、槽位计数准确），
+    执行交给独立线程；否则一个 30 分钟的排队任务会把 reaper / resume /
+    后续出队全部堵死。
     """
     started = 0
     db = get_db()
     limit = _slot_limit()
     for _ in range(limit + 2):
         running = db.execute(
-            "SELECT COUNT(*) FROM scans WHERE scan_status='pending'").fetchone()[0]
+            "SELECT COUNT(*) FROM scans WHERE scan_status IN (%s)"
+            % IN_FLIGHT_SQL).fetchone()[0]
         if running >= limit:
             break
         row = db.execute(
             "SELECT s.scan_id, s.user_id, s.language, s.total_lines FROM scans s "
             "WHERE s.scan_status='queued' AND NOT EXISTS ("
             "  SELECT 1 FROM scans x WHERE x.user_id = s.user_id "
-            "  AND x.scan_status = 'pending') "
-            "ORDER BY %s, s.created_at, s.rowid LIMIT 1" % _queue_order_sql('s')
+            "  AND x.scan_status IN (%s)) "
+            "ORDER BY %s, s.created_at, s.rowid LIMIT 1"
+            % (IN_FLIGHT_SQL, _queue_order_sql('s'))
         ).fetchone()
         if not row:
             break
-        if not _start_queued_scan(db, row):
+        ctx = _claim_queued_scan(db, row)
+        if ctx is None:
             break
+        if ctx.get('aborted'):
+            continue
+        _threading.Thread(
+            target=_run_queued_scan, args=(ctx,), daemon=True,
+            name='scan-queued-%s' % str(ctx['scan_id'])[:20]).start()
         started += 1
     return started
 
@@ -1264,34 +1317,41 @@ def _execute_persisted_chunks(scan_id, owner, epoch, language, thresholds,
 
 
 
-def _start_queued_scan(db, row):
-    """出队执行单个任务：扣费 -> 扫描 -> 落结果。返回 True 表示已处理（无论成败）。"""
+def _claim_queued_scan(db, row):
+    """认领 + 扣费（只做前置，不跑扫描）。
+
+    P1-3：调度器原来在 _start_queued_scan 里同步跑完整个扫描（可长达数十分钟），
+    期间 reaper / resume / 下一轮调度全部停摆。现在认领与执行分离：
+    这里同步认领（槽位计数立刻生效），真正扫描交给独立线程。
+    返回 ctx；None=认领失败（被取消/竞态）；ctx['aborted']=已终结不必执行。
+    """
     scan_id, user_id = row['scan_id'], row['user_id']
     language, total_lines = row['language'], row['total_lines']
+    now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-    # 原子认领：被 cancel 抢先则放弃
+    # 原子认领：被 cancel 抢先则放弃。
+    # R3：started_at 记录真实开始时间，created_at 保留客户提交时间（排序/审计用）。
     claimed = db.execute(
         "UPDATE scans SET scan_status='pending', scan_progress=1, "
-        "scan_progress_text='已出队，开始扫描', last_heartbeat_at=?, "
-        "created_at=? WHERE scan_id=? AND scan_status='queued'",
-        (datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-         datetime.now().strftime('%Y-%m-%d %H:%M:%S'), scan_id)).rowcount
+        "scan_progress_text='已出队，开始扫描', last_heartbeat_at=?, started_at=? "
+        "WHERE scan_id=? AND scan_status='queued'",
+        (now, now, scan_id)).rowcount
     db.commit()
     if not claimed:
-        return False
-    # 竞态兜底：认领后若同账号出现两个在跑任务（几乎不可能），退回队列重排
+        return None
+    # 竞态兜底：认领后若同账号出现两个在途任务（pending|running），退回队列重排
     dup = db.execute(
-        "SELECT COUNT(*) FROM scans WHERE user_id=? AND scan_status='pending'",
-        (user_id,)).fetchone()[0]
+        "SELECT COUNT(*) FROM scans WHERE user_id=? AND scan_status IN (%s)"
+        % IN_FLIGHT_SQL, (user_id,)).fetchone()[0]
     if dup > 1:
         db.execute(
             "UPDATE scans SET scan_status='queued', scan_progress=0, "
             "scan_progress_text='排队中' WHERE scan_id=? AND scan_status='pending'",
             (scan_id,))
         db.commit()
-        return False
+        return None
 
-    _t0 = time.time()
+    t0 = time.time()
 
     # 出队才扣费；余额不足 -> 失败、不扣费
     cost = calculate_scan_cost(total_lines or 0, is_full_scan=True, user_id=user_id)
@@ -1301,21 +1361,49 @@ def _start_queued_scan(db, row):
                        "scan_error='排队到执行时积分余额不足' WHERE scan_id=?", (scan_id,))
             db.commit()
             _discard_queue_payload(scan_id)
-            return True
+            return {'scan_id': scan_id, 'aborted': True}
         if not consume_credits(user_id, cost, ref_type='api_scan',
                                remark='API扫描: 排队出队扣费'):
             db.execute("UPDATE scans SET scan_status='failed', "
                        "scan_error='积分扣减失败' WHERE scan_id=?", (scan_id,))
             db.commit()
             _discard_queue_payload(scan_id)
-            return True
+            return {'scan_id': scan_id, 'aborted': True}
         db.execute("UPDATE scans SET credits_spent=? WHERE scan_id=?", (cost, scan_id))
         db.commit()
+
+    return {'scan_id': scan_id, 'user_id': user_id, 'language': language,
+            'total_lines': total_lines, 't0': t0, 'cost': cost}
+
+
+def _run_queued_scan(ctx):
+    """线程入口：在独立 app_context 里执行已认领任务。"""
+    with app.app_context():
+        try:
+            return _run_queued_scan_locked(ctx)
+        except Exception as e:
+            # 线程静默死亡会让任务悬挂；收敛成幂等失败 + 退款
+            scan_id = ctx.get('scan_id')
+            logger.exception('scan %s 排队执行线程异常: %s', scan_id, e)
+            try:
+                _fail_scan_once(scan_id, str(e), refund=True)
+            except Exception:
+                logger.exception('scan %s 线程异常收尾失败', scan_id)
+            return False
+
+
+def _run_queued_scan_locked(ctx, db=None):
+    """执行已认领任务（调用方保证处于 app_context 中）。"""
+    db = db or get_db()
+    scan_id, user_id = ctx['scan_id'], ctx['user_id']
+    language, total_lines = ctx['language'], ctx['total_lines']
+    _t0, cost = ctx['t0'], ctx['cost']
 
     payload = _load_queue_payload(scan_id)
     if payload is None:
         db.execute("UPDATE scans SET scan_status='failed', "
-                   "scan_error='排队载荷丢失' WHERE scan_id=?", (scan_id,))
+                   "scan_error='排队载荷丢失' WHERE scan_id=? AND "
+                   "scan_status IN (%s)" % IN_FLIGHT_SQL, (scan_id,))
         db.commit()
         if cost > 0:
             grant_credits(user_id, cost, ref_type='refund', ref_id=scan_id,
@@ -1406,6 +1494,20 @@ def _start_queued_scan(db, row):
     return True
 
 
+def _start_queued_scan(db, row):
+    """兼容入口：同步认领 + 就地执行（单测/单任务调用）。
+
+    生产调度器不再走这里，而是 _claim_queued_scan 后把 _run_queued_scan 丢给线程，
+    这样长扫描不会阻塞 reaper / resume / 后续出队。
+    """
+    ctx = _claim_queued_scan(db, row)
+    if ctx is None:
+        return False
+    if ctx.get('aborted'):
+        return True
+    return _run_queued_scan_locked(ctx, db)
+
+
 def count_active_scans():
     """当前在跑的任务数（pending | running）。
 
@@ -1417,8 +1519,8 @@ def count_active_scans():
     try:
         db = get_db()
         row = db.execute(
-            "SELECT COUNT(*) FROM scans WHERE scan_status IN ('pending','running')"
-        ).fetchone()
+            "SELECT COUNT(*) FROM scans WHERE scan_status IN (%s)"
+            % IN_FLIGHT_SQL).fetchone()
         return int(row[0]) if row else 0
     except Exception:
         return 0
@@ -1557,8 +1659,13 @@ def _resume_orphaned_scans():
     started = 0
     for r in rows:
         scan_id = r['scan_id']
+        # 本进程登记为活跃、但租约已经过期 = 执行线程卡死（或心跳线程停续租）。
+        # 不能因为"登记还在"就既不续跑也不收割——那样卡死的单会永久悬挂。
+        # 接管会 bump scan_epoch，旧线程晚到的写入被 fencing 拒绝。
         if _is_scan_active(scan_id):
-            continue
+            logger.warning('scan %s 本进程执行者租约已过期，疑似卡死，强制接管续跑',
+                           scan_id)
+            _unmark_scan_active(scan_id)
         if _scan_chunks.unfinished_count(db, scan_id) == 0:
             # 所有片都已完成、整单没收尾（崩在合并/落库前）：直接交付
             payloads = _scan_chunks.completed_payloads(db, scan_id)
@@ -1673,13 +1780,8 @@ def _status_queued(resp, db, row, scan_id):
     resp['credits_used'] = 0
     resp['server_slots'] = _slot_limit()
     resp['fast_lane'] = (row['total_lines'] or 0) <= 2000
-    # 预计等待：0.06 秒/行 估算（实测 148KB/6400 行大任务 406s ≈ 0.063 s/行）
-    _wait = 0.0
-    for _r in db.execute(
-            "SELECT COALESCE(total_lines,0) tl, COALESCE(total_bytes,0) tb "
-            "FROM scans WHERE scan_status IN ('pending','queued')"):
-        _wait += _estimate_scan_seconds(_r['tl'], _r['tb'])
-    resp['estimated_wait_seconds'] = int(_wait)
+    # 预计等待：SQL 聚合（在途 pending|running + 排队 queued 一起算）
+    resp['estimated_wait_seconds'] = _queued_wait_seconds(db)
     try:
         _qt0 = datetime.strptime((row['created_at'] or '')[:19], '%Y-%m-%d %H:%M:%S')
         resp['elapsed_seconds'] = int(max(
@@ -1902,11 +2004,13 @@ def _enqueue_if_busy(user_id, code_files, language, total_lines, content_hash,
                      _total_bytes, scan_cost, _chunked):
     """排队闸门：同账号串行 + 服务器槽位限制。需排队返回 (response, HTTP_OK)，否则 None。"""
     _qdb = get_db()
+    # 在途口径统一：pending | running 都是「正在执行」，排队另计
     _my_active = _qdb.execute(
         "SELECT COUNT(*) FROM scans WHERE user_id=? "
-        "AND scan_status IN ('pending','queued')", (user_id,)).fetchone()[0]
+        "AND scan_status IN (%s)" % ACTIVE_SQL, (user_id,)).fetchone()[0]
     _running = _qdb.execute(
-        "SELECT COUNT(*) FROM scans WHERE scan_status='pending'").fetchone()[0]
+        "SELECT COUNT(*) FROM scans WHERE scan_status IN (%s)"
+        % IN_FLIGHT_SQL).fetchone()[0]
     _slots = _slot_limit()
     if not (_my_active or _running >= _slots):
         return None
@@ -1915,6 +2019,8 @@ def _enqueue_if_busy(user_id, code_files, language, total_lines, content_hash,
     _qm = _qdb.execute(
         "SELECT created_at, rowid AS rid FROM scans WHERE scan_id=?", (_qid,)).fetchone()
     _pos = _queue_position(_qdb, _qm['created_at'], total_lines, _qm['rid'])
+    # 预计等待：P1-2 用一条 SQL 聚合算出队列总耗时，不再把队列拉进 Python 逐行求和
+    _eta_seconds = _queued_wait_seconds(_qdb)
     return jsonify({
         'status': 'queued',
         'scan_id': _qid,
@@ -1924,10 +2030,7 @@ def _enqueue_if_busy(user_id, code_files, language, total_lines, content_hash,
                          if _my_active else '服务器并行槽位已满，按提交顺序排队'),
         'server_slots': _slots,
         'fast_lane': total_lines <= 2000,
-        'estimated_wait_seconds': int(sum(
-            _estimate_scan_seconds(_r['tl'], _r['tb']) for _r in _qdb.execute(
-                "SELECT COALESCE(total_lines,0) tl, COALESCE(total_bytes,0) tb "
-                "FROM scans WHERE scan_status IN ('pending','queued')"))),
+        'estimated_wait_seconds': _eta_seconds,
         'message': ('%s；本任务已入队（排队不扣积分，轮到执行时扣 %d 分）%s；排队中可随时免费取消%s'
                     % ('您的账号已有任务在跑或在排队（同一账号串行执行）'
                        if _my_active else '服务器当前有任务在执行，按提交顺序排队',

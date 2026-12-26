@@ -36,7 +36,7 @@ from .constants import (
     HTTP_PAYMENT_REQUIRED, HTTP_ENTITY_TOO_LARGE,
     SCANNER_URL, SCANNER_API_KEY, REPORT_TIMEOUT_SECONDS,
 )
-from .db import get_db
+from .db import get_db, is_admin_user
 from .helpers import login_required, get_current_user, is_vip_user, _safe_http_post, _safe_http_get
 from .scoring import (
     get_user_credits, consume_credits, grant_credits,
@@ -734,8 +734,9 @@ def _scan_visible_to_session(scan):
     uid = session.get('user_id')
     if uid == owner:
         return True
-    admin_id = int(os.environ.get('XINPECT_ADMIN_USER_ID', '6'))
-    if uid == admin_id:
+    # 管理员判定走统一权限源（db.is_admin_user），不再读 XINPECT_ADMIN_USER_ID：
+    # 环境变量一改就换人、且和后台/API 的管理员口径不一致。
+    if uid and is_admin_user(uid):
         return True
 
     # P3 团队共享：报告归属团队，团队内成员可见
@@ -945,6 +946,18 @@ def _async_scan_fail(scan_id, user_id, credits_cost, err):
     except Exception:
         pass
 
+    _db = _sqlite3.connect(DB_PATH)
+    # 状态守卫（2026-12-26）：只有仍在途的单才允许落 failed。
+    # 已被收割/判死/取消的单，失败结果晚到时不得覆盖，也不得二次退款。
+    changed = _db.execute(
+        "UPDATE scans SET scan_status='failed', scan_error=? "
+        "WHERE scan_id=? AND scan_status IN ('pending','running')",
+        (err_msg, scan_id)).rowcount
+    _db.commit()
+    _db.close()
+    if not changed:
+        logger.info("async scan %s 失败结果被丢弃（已判死/取消/完成）", scan_id)
+        return
     if user_id and credits_cost > 0:
         for _ra in range(3):
             try:
@@ -954,11 +967,6 @@ def _async_scan_fail(scan_id, user_id, credits_cost, err):
             except Exception:
                 if _ra == 2:
                     logger.critical("Refund permanently failed: user=%s amount=%s", user_id, credits_cost)
-    _db = _sqlite3.connect(DB_PATH)
-    _db.execute("UPDATE scans SET scan_status=?, scan_error=? WHERE scan_id=?",
-               ("failed", err_msg, scan_id))
-    _db.commit()
-    _db.close()
 
 
 def _row_scale(scan):
@@ -993,9 +1001,17 @@ def _async_scan_success(scan_id, user_id, files_dict, total_lines, results, vip)
                      file_count=len(files_dict), total_lines=total_lines)
 
     _db = _sqlite3.connect(DB_PATH)
-    _db.execute("UPDATE scans SET results=?, score=?, grade=?, issue_count=?, scan_status=?, scan_progress=?, scan_progress_text=? WHERE scan_id=?",
-               (json.dumps(results, ensure_ascii=False), score, grade, results["total_issues"],
-                "completed", 100, "扫描完成", scan_id))
+    # 状态守卫（2026-12-26）：被判死/取消后晚到的成功结果不能再翻回 completed
+    changed = _db.execute(
+        "UPDATE scans SET results=?, score=?, grade=?, issue_count=?, "
+        "scan_status='completed', scan_progress=?, scan_progress_text=? "
+        "WHERE scan_id=? AND scan_status IN ('pending','running')",
+        (json.dumps(results, ensure_ascii=False), score, grade,
+         results["total_issues"], 100, "扫描完成", scan_id)).rowcount
+    if not changed:
+        _db.close()
+        logger.info("async scan %s 成功结果被丢弃（已判死/取消）", scan_id)
+        return None
 
     if vip and user_id:
         last_tx = _db.execute("SELECT id FROM credit_transactions WHERE user_id = ? AND type = ? AND ref_type = ? ORDER BY id DESC LIMIT 1",
@@ -1056,6 +1072,10 @@ def _async_scan_task(scan_id, user_id, files_dict, brain_ids, language, vip,
                 return
 
             score, grade = _async_scan_success(scan_id, user_id, files_dict, total_lines, results, vip)
+            if score is None:
+                # 已被判死/取消：结果丢弃，不再跑后处理、不写指标告警
+                logger.info("Async scan %s 状态已被接管，跳过成功交付", scan_id)
+                return
 
             # 2026-10-22 修复：接回扫描后处理链（指标写入 / 告警触发 / 质量门禁）
             # 回归原因：10/21 异步化改造时丢失了 _run_post_scan_hooks 调用，

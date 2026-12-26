@@ -726,6 +726,11 @@ def _run_versioned_migrations(conn):
         ("053_add_scans_refunded_at",
          "scans 增加 refunded_at 字段（退款发生时间：状态机幂等审计）",
          "ALTER TABLE scans ADD COLUMN refunded_at TEXT DEFAULT NULL"),
+        # R3（2026-12-26）：区分「提交时间」与「真正开始执行时间」。
+        # 旧代码出队认领时把 created_at 覆盖成当前时间，历史提交时间被吃掉。
+        ("054_add_scans_started_at",
+         "scans 增加 started_at 字段（真正开始执行时间；created_at 保留提交时间）",
+         "ALTER TABLE scans ADD COLUMN started_at TEXT DEFAULT NULL"),
     ]
 
     for mid, desc, sql in migrations:
@@ -797,6 +802,8 @@ def _create_all_indexes(conn):
         'CREATE INDEX IF NOT EXISTS idx_scans_user ON scans(user_id)',
         'CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)',
         'CREATE INDEX IF NOT EXISTS idx_scans_scan_id ON scans(scan_id)',
+        'CREATE INDEX IF NOT EXISTS idx_scans_status ON scans(scan_status)',
+        'CREATE INDEX IF NOT EXISTS idx_scans_status_created ON scans(scan_status, created_at)',
         'CREATE INDEX IF NOT EXISTS idx_scan_chunks_scan ON scan_chunks(scan_id, chunk_idx)',
         'CREATE INDEX IF NOT EXISTS idx_scan_chunks_status ON scan_chunks(status, lease_expires_at)',
         'CREATE INDEX IF NOT EXISTS idx_reset_codes_email ON reset_codes(email)',
