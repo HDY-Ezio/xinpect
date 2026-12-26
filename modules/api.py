@@ -998,13 +998,11 @@ def _start_queued_scan(db, row):
                           remark='API扫描失败退款')
         return True
 
-    _chunks_q = _plan_scan_chunks(payload['code_files'])
-    _ticker_stop = None
-    if len(_chunks_q) <= 1:
-        # 单片任务没有中间进度可报，继续用心跳匀速推进；多片由分片循环实时报进度
-        _ticker_stop = _start_progress_ticker(
-            scan_id, total_lines,
-            sum(len(v) for v in payload['code_files'].values() if isinstance(v, str)))
+    # 与异步路径同一规则（2026-12-26 修）：多片任务也必须有心跳线程，
+    # 否则排队出队的大包同样会在单片跑满 180 秒后判死。
+    _ticker_stop = _start_progress_ticker(
+        scan_id, total_lines,
+        sum(len(v) for v in payload['code_files'].values() if isinstance(v, str)))
     try:
         thresholds = _load_user_thresholds(db, user_id)
         issues, r = _execute_scan_in_chunks(
@@ -1460,11 +1458,12 @@ def _start_async_scan(user_id, key_id, code_files, language, user_thresholds,
 
     def _bg_scan():
         _t_bg = time.time()
-        _chunks_bg = _plan_scan_chunks(code_files)
-        _ticker_stop = None
-        if len(_chunks_bg) <= 1:
-            # 单片任务没有中间进度可报，用心跳匀速推进；多片由分片循环实时报进度
-            _ticker_stop = _start_progress_ticker(scan_id, total_lines, total_code_size)
+        # 心跳线程与分片数无关（2026-12-26 修）：多片任务只在每片开头写一次心跳，
+        # 而单片引擎允许跑 300~900 秒（scanner.py dynamic_timeout），中间没人续
+        # last_heartbeat_at 就会被 _reap_stale_scans 按 180 秒静默判死
+        # （生产 api_scan_1798277730142_6：79 片只跑完第 1 片即判死退款）。
+        # 这里只续心跳，不改 scan_progress 文案，分片进度照旧由分片循环写。
+        _ticker_stop = _start_progress_ticker(scan_id, total_lines, total_code_size)
         try:
             issues, r = _execute_scan_in_chunks(
                 scan_id, code_files, language, user_thresholds,
