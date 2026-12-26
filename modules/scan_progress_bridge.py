@@ -50,7 +50,7 @@ def _write(scan_id, snap):
             db.execute(
                 "UPDATE scans SET scan_progress=?, scan_progress_text=?, "
                 "scan_progress_events=?, last_heartbeat_at=? "
-                "WHERE scan_id=? AND scan_status='pending'",
+                "WHERE scan_id=? AND scan_status IN ('pending','running')",
                 (pct, text, events,
                  time.strftime("%Y-%m-%d %H:%M:%S"), scan_id))
             db.commit()
