@@ -1,5 +1,5 @@
 {
-  "count": 888,
+  "count": 890,
   "files": {
     "app.py": "15413843f721ae7b24b362592f18a8c1",
     "base.html": "f67d3b1d4f4cfc1ca528a6b024542f86",
@@ -31,6 +31,8 @@
     "content/blog/2026-12-16-frontend-hidden-button-is-not-authorization.md": "38a0e250616176f52270892338c61fa0",
     "content/blog/2026-12-18-batch-query-export-object-level-authorization.md": "ff61c9824343defb9cdfade1e675d515",
     "content/blog/2026-12-21-soft-delete-trash-object-level-authorization.md": "b57286f972d43c725978c198bd43d75f",
+    "content/blog/2026-12-23-order-approval-flow-object-level-authorization.md": "8c191be0435c53440336ca77c50e519a",
+    "content/blog/2026-12-25-notice-center-object-level-authorization.md": "f535c0caaf911eed9f21b55d48291770",
     "critical_path_monitor.py": "3ead9fc107ebf06cc81e0eeb02d85b0d",
     "daily_inspection.py": "ab97531fd55055ba2319b40da46141d0",
     "data_migrate.py": "b7e036a4a8af545c1084e95cb6a2b2f5",
@@ -709,7 +711,7 @@
     "static/img/blog/fig2-bad-code-32E.png": "e24e50b365cce263f8d917df7b3c7e09",
     "static/js/main.js": "b40b43652a478a900b143b8cc6d944f8",
     "static/js/scan-fx.js": "75411dc6815fbc11bc52e8291afd4dfe",
-    "static/llms.txt": "b7dfbd29e89169f291a135898c299c88",
+    "static/llms.txt": "47c3d6d17c4026f0c95d444f0bae2321",
     "static/og-default.png": "9ede0743fc7477448c3f15b1aa6554a1",
     "static/pages/about.html": "a696e27f93cfdab81fdcb8fae164f34e",
     "static/pages/product.html": "17bcc9357dee5f1fa07118113b0ad8d8",
@@ -890,7 +892,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-27T01:30:47+08:00",
+  "generated_at": "2026-12-27T02:25:45+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -906,9 +908,9 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "8a7328e1ec982de440f8e00285521badc3605b459d32fa970cf8e47c47299824",
+  "integrity": "965598bbdcf4b3345a54bd9d997d0be1c67f7d76dc237a736d09453ce3c5c9b8",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
-  "task": "rebase 4 个修复到 02f58a6：片级持久化 + 产品口径批次（下线 queue_system）"
+  "task": "content-2026-12-23-25"
 }
