@@ -23,7 +23,8 @@ from .constants import (
     SCAN_MAX_FILES, SCAN_MAX_BYTES, SCAN_MAX_LINES,
 )
 from .db import get_db, init_db, is_admin_user
-from .scanner import call_scanner, ScanEngineError
+from .scanner import call_scanner, ScanEngineError, compute_chunk_budget
+from . import scan_chunks as _scan_chunks
 from .scoring import (
     calculate_score, calculate_building_block_scores, calculate_tier_scores,
     score_to_grade, grade_of, severity_label,
@@ -469,6 +470,63 @@ _HEARTBEAT_SILENCE_SECONDS = 180
 # 大文件分片扫描只要心跳在动就一直跑，不受固定钟点限制（历史最大单 38 分钟）
 _dispatcher_guard = _threading.Event()
 
+# ============================================================
+# 片级持久化（方案 B，2026-12-26）
+#   scans 存整单游标/租约摘要，scan_chunks 存每片的输入、结果、owner、lease、epoch。
+#   开关：SCAN_CHUNK_MODE=on/off。off = 回滚到旧的「整单内存循环 + 心跳线程」，
+#   新建的扫描不再落片级明细；已存在的片级明细保留但不再续跑。
+# ============================================================
+_CHUNK_STORE_ENABLED = (_os.environ.get('SCAN_CHUNK_MODE', 'on').strip().lower()
+                        not in ('off', '0', 'false', 'legacy'))
+
+# 本进程正在执行的 scan_id：调度器据此区分「自己在跑」与「重启遗留」。
+_ACTIVE_SCANS = set()
+_ACTIVE_LOCK = _threading.Lock()
+
+
+def _chunk_store_enabled():
+    return _CHUNK_STORE_ENABLED
+
+
+def _mark_scan_active(scan_id):
+    with _ACTIVE_LOCK:
+        _ACTIVE_SCANS.add(scan_id)
+
+
+def _unmark_scan_active(scan_id):
+    with _ACTIVE_LOCK:
+        _ACTIVE_SCANS.discard(scan_id)
+
+
+def _is_scan_active(scan_id):
+    with _ACTIVE_LOCK:
+        return scan_id in _ACTIVE_SCANS
+
+
+def _now_str(offset_seconds=0):
+    return _scan_chunks.now_str(offset_seconds)
+
+
+def _scan_owner():
+    return _scan_chunks.owner_token()
+
+
+def _scan_columns(db):
+    """scans 实际列集合：老库/测试桩可能还没跑完迁移，SQL 要能降级。"""
+    try:
+        return {r[1] for r in db.execute("PRAGMA table_info(scans)").fetchall()}
+    except Exception:
+        return set()
+
+
+class _ScanFenced(Exception):
+    """执行权已被接管/任务被取消/被判死：丢弃结果，不写库、不退款。"""
+
+
+class _ChunkAttemptsExceeded(Exception):
+    """同一片反复失败超过上限：按普通失败处理（失败 + 退款一次）。"""
+
+
 
 def _queue_payload_path(scan_id):
     return _os.path.join(_QUEUE_PAYLOAD_DIR, scan_id + '.json')
@@ -637,27 +695,70 @@ def _estimate_scan_seconds(total_lines, total_bytes=0):
     return max(20.0, min(1800.0, max(by_lines, by_bytes)))
 
 
-def _start_progress_ticker(scan_id, total_lines, total_bytes=0):
-    """在途任务的心跳（后台线程，返回 stop 事件）。
+_TICKER_INTERVAL = 5.0   # 心跳/租约续期间隔（测试可调小）
+# 心跳线程在「当前片已超出该片引擎预算 + 宽限」后主动停止续租：
+# 线程活着不等于扫描还在推进，卡死的任务必须让租约自然过期、由调度器接管或判死。
+_TICKER_BUDGET_GRACE = 90
 
-    2026-11-05 治本：原先按「预计总耗时」把 5%→80% 匀速推进，还报
-    「预计还需约 N 秒」——那是按时间编的，跟实际扫到哪一步毫无关系。
-    现在这里只续存活心跳，绝不再写百分比、绝不再报倒计时。
-    进度百分比只由扫描器真实事件写入（见 scan_progress_bridge）。
-    收尾时由调用方 stop.set() 停表。参数保留是为了不改动两处调用点。
+
+def _start_progress_ticker(scan_id, total_lines=0, total_bytes=0,
+                           owner=None, epoch=None, budget=0):
+    """在途任务的心跳 + 租约续期（后台线程，返回 stop 事件）。
+
+    2026-11-05：只续存活心跳，不写百分比、不报倒计时。
+    2026-12-26（方案 B）：升级为「租约续期」——
+      · 每 tick 先看 scans.chunk_started_at / chunk_budget_seconds：
+        当前片已超出预算 + 宽限就停止续租（返回），让租约过期由调度器接管；
+      · 带 owner + scan_epoch 的 writes 让被接管/取消的旧执行者无法继续续命。
+    收尾由调用方 stop.set() 停表。
     """
     stop = _threading.Event()
 
     def _tick():
         fails = 0
-        while not stop.wait(5.0):
+        t0 = time.time()
+        while not stop.wait(_TICKER_INTERVAL):
             try:
                 with app.app_context():
                     _db = get_db()
+                    cols = _scan_columns(_db)
+                    row = _db.execute(
+                        "SELECT scan_status, chunk_started_at, chunk_budget_seconds "
+                        "FROM scans WHERE scan_id=?", (scan_id,)).fetchone()
+                    if not row or (row['scan_status'] or '') not in ('pending', 'running'):
+                        return
+                    started = row['chunk_started_at'] if 'chunk_started_at' in cols else None
+                    _budget = (row['chunk_budget_seconds']
+                               if 'chunk_budget_seconds' in cols else 0) or budget or 0
+                    try:
+                        _elapsed = (datetime.now() - datetime.strptime(
+                            started[:19], '%Y-%m-%d %H:%M:%S')).total_seconds() \
+                            if started else (time.time() - t0)
+                    except Exception:
+                        _elapsed = time.time() - t0
+                    if _budget and _elapsed > float(_budget) + _TICKER_BUDGET_GRACE:
+                        logger.warning(
+                            "scan %s 当前片已超预算（%.0fs > %ss+%ss），停止续租，"
+                            "交给调度器接管/判死", scan_id, _elapsed, _budget,
+                            _TICKER_BUDGET_GRACE)
+                        return
+                    # 心跳（保留这条独立语句：进度真实性守卫据此确认只写心跳字段）
                     _db.execute(
                         "UPDATE scans SET last_heartbeat_at=? "
-                        "WHERE scan_id=? AND scan_status='pending'",
+                        "WHERE scan_id=? AND scan_status IN ('pending','running')",
                         (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), scan_id))
+                    if 'lease_expires_at' in cols:
+                        _sql = ("UPDATE scans SET lease_expires_at=? "
+                                "WHERE scan_id=? AND scan_status IN ('pending','running')")
+                        _params = [_now_str(max(60, int(_budget) + _TICKER_BUDGET_GRACE)),
+                                   scan_id]
+                        if owner is not None and 'lease_owner' in cols:
+                            _sql += " AND lease_owner=?"
+                            _params.append(owner)
+                        if epoch is not None and 'scan_epoch' in cols:
+                            _sql += " AND COALESCE(scan_epoch,0)=?"
+                            _params.append(int(epoch))
+                        _db.execute(_sql, tuple(_params))
                     _db.commit()
                     fails = 0
             except Exception as e:
@@ -820,9 +921,8 @@ def _chunk_files_brief(names):
 def _update_scan_progress(scan_id, pct, text):
     """更新在途任务进度 + 存活心跳。
 
-    心跳供 _reap_stale_scans 判活：大文件分片扫描合法可达数十分钟，
-    只要心跳还在刷新就不是卡死；心跳停更才判死退款
-    （根治"大扫描被 45 分钟规则误判超时"）。
+    在途状态集合 = pending | running（网页异步扫描在库里写 running，2026-12-26
+    收口：判活条件必须覆盖它，否则网页大扫描同样会被当成"遗留状态"误杀）。
     """
     if not scan_id:
         return   # 同步路径没有在途行，跳过进度落库
@@ -830,11 +930,89 @@ def _update_scan_progress(scan_id, pct, text):
         _db = get_db()
         _db.execute(
             "UPDATE scans SET scan_progress=?, scan_progress_text=?, "
-            "last_heartbeat_at=? WHERE scan_id=? AND scan_status='pending'",
+            "last_heartbeat_at=? WHERE scan_id=? AND scan_status IN ('pending','running')",
             (pct, text, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), scan_id))
         _db.commit()
     except Exception as e:
         logger.warning("progress update %s: %s", scan_id, e)
+
+
+def _set_chunk_cursor(scan_id, chunk_idx, chunk_total, budget_seconds):
+    """记录整单当前片游标 + 该片预算。
+
+    心跳线程读 chunk_started_at/chunk_budget_seconds 判断「是否已超出该片预算」：
+    线程活着但这一片早就超过引擎最大超时，就不再续租。
+    """
+    if not scan_id:
+        return
+    try:
+        _db = get_db()
+        _db.execute(
+            "UPDATE scans SET chunk_index=?, chunk_total=?, chunk_started_at=?, "
+            "chunk_budget_seconds=?, last_heartbeat_at=? "
+            "WHERE scan_id=? AND scan_status IN ('pending','running')",
+            (int(chunk_idx), int(chunk_total),
+             datetime.now().strftime('%Y-%m-%d %H:%M:%S'), int(budget_seconds or 0),
+             datetime.now().strftime('%Y-%m-%d %H:%M:%S'), scan_id))
+        _db.commit()
+    except Exception as e:
+        logger.warning("chunk cursor update %s: %s", scan_id, e)
+
+
+def _absorb_chunk_issues(ch, r):
+    """把一片的引擎结果整理成可直接入库的 issues（行窗偏移回正 + 片段噪音过滤）。"""
+    offs = ch.get('offsets') or {}
+    _is_window = bool(offs)   # 行窗片 = 大文件切出的片段，不是完整文件
+    out = []
+    for i in r.get('issues', []):
+        # 行窗片不是完整文件，有两类"整文件断言跑到片段上"的假象：
+        # ① 编译失败——片段当然编译不过，不是客户代码有问题；
+        # ② 整文件级架构规则（如 3S 行数红线）——把"片段共 873 行"
+        #    当成"文件共 873 行"报，行数和语义都是假的。
+        # 首片/整文件片的这两类发现是真信号，保留（治本：按片的性质分流，
+        # 而不是给具体案例开白名单）
+        if _is_window:
+            _t = str(i.get('title') or '')
+            _rid = str(i.get('rule_id') or '')
+            if ('编译失败' in _t or 'compile' in _rid.lower()
+                    or _rid.startswith('E5-ARCH-3S')
+                    or _re.search(r'文件共\s*\d+\s*行', str(i.get('message') or ''))):
+                continue
+        off = offs.get(i.get('file'), 0)
+        if off and isinstance(i.get('line'), int) and i['line'] > 0:
+            i = dict(i)
+            i['line'] = i['line'] + off
+        out.append(i)
+    return out
+
+
+def _merge_issue_payloads(payloads, file_count, total_scan_time=None):
+    """合并片结果：去重（同文件+同行+同规则），最后一个 result 作骨架。"""
+    all_issues, last = [], None
+    _times = 0.0
+    for p in payloads:
+        if not isinstance(p, dict):
+            continue
+        all_issues.extend(p.get('issues') or [])
+        _r = p.get('result')
+        if isinstance(_r, dict):
+            last = _r
+            _times += float(_r.get('scan_time', 0) or 0)
+    seen, issues = set(), []
+    for i in all_issues:
+        k = (i.get('file'), i.get('line'), i.get('rule_id'))
+        if k in seen:
+            continue
+        seen.add(k)
+        issues.append(i)
+    result = dict(last or {})
+    result.update({
+        'issues': issues,
+        'total_issues': len(issues),
+        'file_count': file_count,
+        'scan_time': round(total_scan_time if total_scan_time is not None else _times, 2),
+    })
+    return issues, result
 
 
 # 片间让路：每片跑完主动把 CPU 交还系统，避免连续占满全部核心。
@@ -848,16 +1026,10 @@ _CHUNK_YIELD_SECONDS = 0.8
 
 def _execute_scan_in_chunks(scan_id, code_files, language, thresholds, user_id,
                             total_lines):
-    """分片调用扫描引擎并合并结果（安装包式逐片检查）。
+    """分片调用扫描引擎并合并结果（内存版：同步小任务 / 回滚模式使用）。
 
     返回 (issues, merged_result)。任何一片失败都向上抛异常，
     由调用方统一走失败退款流程（与整包扫描的失败语义一致）。
-
-    稳定性子句（2026-11-14）：
-    - 片间让路：每片结束 sleep + GC，不连续独占 CPU（否则整站像卡死）。
-    - 进度说实话：多片任务显示「第 k/N 片 + 约剩几分钟」。
-      大包要跑几十分钟，只写"正在检查 xxx"客户会以为死机了；
-      给出片序与剩余时间，客户知道它在往前走。
     """
     chunks = _plan_scan_chunks(code_files)
     total_chunks = len(chunks)
@@ -894,50 +1066,202 @@ def _execute_scan_in_chunks(scan_id, code_files, language, thresholds, user_id,
             'thresholds': thresholds, 'user_id': str(user_id),
         })
         total_scan_time += float(r.get('scan_time', 0) or 0)
-        # 行窗偏移回正：片内行号 + 偏移 = 原文件行号
-        offs = ch.get('offsets') or {}
-        _is_window = bool(offs)   # 行窗片 = 大文件切出的片段，不是完整文件
-        for i in r.get('issues', []):
-            # 行窗片不是完整文件，有两类"整文件断言跑到片段上"的假象：
-            # ① 编译失败——片段当然编译不过，不是客户代码有问题；
-            # ② 整文件级架构规则（如 3S 行数红线）——把"片段共 873 行"
-            #    当成"文件共 873 行"报，行数和语义都是假的。
-            # 首片/整文件片的这两类发现是真信号，保留（治本：按片的性质分流，
-            # 而不是给具体案例开白名单）
-            if _is_window:
-                _t = str(i.get('title') or '')
-                _rid = str(i.get('rule_id') or '')
-                if ('编译失败' in _t or 'compile' in _rid.lower()
-                        or _rid.startswith('E5-ARCH-3S')
-                        or _re.search(r'文件共\s*\d+\s*行', str(i.get('message') or ''))):
-                    continue
-            off = offs.get(i.get('file'), 0)
-            if off and isinstance(i.get('line'), int) and i['line'] > 0:
-                i = dict(i)
-                i['line'] = i['line'] + off
-            all_issues.append(i)
+        all_issues.extend(_absorb_chunk_issues(ch, r))
         done_lines += ch['lines']
         last = r
         # 片间让路：交还 CPU + 回收本片占用的内存，下一片再开
         if idx < total_chunks:
             time.sleep(_CHUNK_YIELD_SECONDS)
             gc.collect()
-    # 去重：同文件 + 同行 + 同规则只留一条（行窗不重叠，这里是兜底）
-    seen, issues = set(), []
-    for i in all_issues:
-        k = (i.get('file'), i.get('line'), i.get('rule_id'))
-        if k in seen:
+    return _merge_issue_payloads(
+        [{'issues': all_issues, 'result': last}], len(code_files), total_scan_time)
+
+
+def _finalize_scan_success(scan_id, results_json, score, grade, issue_count,
+                           duration, epoch=None):
+    """整单完成：只有仍属本执行权（status=pending + epoch 匹配）的写入才生效。
+
+    返回 True=已交付；False=任务已被取消/判死/接管，调用方必须丢弃结果。
+    """
+    db = get_db()
+    cols = _scan_columns(db)
+    sets = ["results=?", "score=?", "grade=?", "issue_count=?",
+            "scan_status='completed'", "scan_progress=100",
+            "scan_progress_text='扫描完成'", "duration_seconds=?"]
+    params = [results_json, score, grade, issue_count, round(duration, 2)]
+    if 'lease_owner' in cols:
+        sets += ["lease_owner=NULL", "lease_expires_at=NULL"]
+    if 'chunk_index' in cols:
+        sets.append("chunk_index=chunk_total")
+    sql = "UPDATE scans SET %s WHERE scan_id=? AND scan_status='pending'" % \
+          ", ".join(sets)
+    params.append(scan_id)
+    if epoch is not None and 'scan_epoch' in cols:
+        sql += " AND COALESCE(scan_epoch,0)=?"
+        params.append(int(epoch))
+    cur = db.execute(sql, tuple(params))
+    db.commit()
+    return cur.rowcount == 1
+
+
+def _fail_scan_once(scan_id, error, epoch=None, refund=True,
+                    lease_expired_before=None):
+    """失败收敛（幂等）：只有把「在途 → failed」这个状态变迁做成的那一次才退款。
+
+    多个执行者/收割器同时到达时，原子 UPDATE 只有一个 rowcount=1，
+    其余直接返回 False —— 不会重复退款，也不会把已取消/已完成的任务改坏。
+    """
+    db = get_db()
+    cols = _scan_columns(db)
+    sets = ["scan_status='failed'", "scan_error=?"]
+    params = [str(error)[:500]]
+    if 'scan_epoch' in cols:
+        sets.append("scan_epoch=COALESCE(scan_epoch,0)+1")
+    if 'refunded_at' in cols:
+        sets.append("refunded_at=?")
+        params.append(_now_str())
+    if 'lease_owner' in cols:
+        sets += ["lease_owner=NULL", "lease_expires_at=NULL"]
+    sql = "UPDATE scans SET %s WHERE scan_id=? AND scan_status IN ('pending','running')" % \
+          ", ".join(sets)
+    params.append(scan_id)
+    if epoch is not None and 'scan_epoch' in cols:
+        sql += " AND COALESCE(scan_epoch,0)=?"
+        params.append(int(epoch))
+    if lease_expired_before and 'lease_expires_at' in cols:
+        sql += (" AND COALESCE(lease_expires_at, datetime(COALESCE("
+                "last_heartbeat_at, created_at), '+%d seconds')) < ?"
+                % _HEARTBEAT_SILENCE_SECONDS)
+        params.append(lease_expired_before)
+    cur = db.execute(sql, tuple(params))
+    db.commit()
+    if cur.rowcount != 1 or not refund:
+        if cur.rowcount == 1:
+            try:
+                _scan_chunks.abandon_chunks(db, scan_id)
+            except Exception:
+                pass
+        return cur.rowcount == 1
+    # 失败是终态：作废未完成片，杜绝旧执行者的迟到写入
+    try:
+        _scan_chunks.abandon_chunks(db, scan_id)
+    except Exception:
+        pass
+    row = db.execute("SELECT user_id, credits_spent FROM scans WHERE scan_id=?",
+                     (scan_id,)).fetchone()
+    if row and (row['credits_spent'] or 0) > 0:
+        grant_credits(row['user_id'], row['credits_spent'], ref_type='refund',
+                      ref_id=str(scan_id), remark='API扫描失败退款')
+        db.commit()
+    return True
+
+
+def _mark_scan_cancelled(db, scan_id, message, statuses=('pending', 'running')):
+    """取消（幂等）：翻转状态 + epoch+1 + 作废未完成片，旧执行者写入全部失效。"""
+    cols = _scan_columns(db)
+    sets = ["scan_status='cancelled'", "scan_error=?"]
+    params = [message]
+    if 'scan_epoch' in cols:
+        sets.append("scan_epoch=COALESCE(scan_epoch,0)+1")
+    if 'lease_owner' in cols:
+        sets += ["lease_owner=NULL", "lease_expires_at=NULL"]
+    placeholders = ",".join("'%s'" % s for s in statuses)
+    cur = db.execute(
+        "UPDATE scans SET %s WHERE scan_id=? AND scan_status IN (%s)"
+        % (", ".join(sets), placeholders), tuple(params + [scan_id]))
+    db.commit()
+    if cur.rowcount != 1:
+        return False
+    _scan_chunks.abandon_chunks(db, scan_id)
+    return True
+
+
+def _execute_persisted_chunks(scan_id, owner, epoch, language, thresholds,
+                              user_id, total_lines, file_count, code_files=None):
+    """按片执行：逐片认领 -> 调用引擎 -> fencing 落片结果 -> 推进游标。
+
+    - code_files 非空：首次执行，先幂等落切片计划；为空：重启续跑，输入从
+      scan_chunks.input_json 还原。
+    - 已完成片直接跳过，不重跑；被取消/接管时抛 _ScanFenced（不写不退款）。
+    返回 (issues, merged_result)。
+    """
+    db = get_db()
+    if code_files is not None:
+        _scan_chunks.store_plan(db, scan_id, _plan_scan_chunks(code_files))
+    rows = _scan_chunks.chunk_rows(db, scan_id)
+    total_chunks = len(rows)
+    if total_chunks == 0:
+        raise ScanEngineError('分片计划为空，无法执行')
+    done_lines = 0
+    started_at = time.time()
+    for pos, row in enumerate(rows, 1):
+        idx = int(row['chunk_idx'])
+        if row['status'] == _scan_chunks.STATUS_COMPLETED:
+            done_lines += int(row['lines'] or 0)
             continue
-        seen.add(k)
-        issues.append(i)
-    result = dict(last or {})
-    result.update({
-        'issues': issues,
-        'total_issues': len(issues),
-        'file_count': len(code_files),
-        'scan_time': round(total_scan_time, 2),
-    })
-    return issues, result
+        if int(row['attempts'] or 0) >= _scan_chunks.MAX_CHUNK_ATTEMPTS:
+            raise _ChunkAttemptsExceeded(
+                '第 %d/%d 片已连续失败 %d 次，判定为不可恢复'
+                % (pos, total_chunks, int(row['attempts'] or 0)))
+        cur = db.execute(
+            "SELECT scan_status, COALESCE(scan_epoch,0) AS ep FROM scans "
+            "WHERE scan_id=?", (scan_id,)).fetchone()
+        if not cur or cur['scan_status'] != 'pending' or \
+                (epoch is not None and int(cur['ep']) != int(epoch)):
+            raise _ScanFenced('任务已不在本执行权下（status=%s）'
+                              % (cur['scan_status'] if cur else 'missing'))
+        try:
+            files = json.loads(row['input_json']) if row['input_json'] else {}
+            offsets = json.loads(row['offsets_json']) if row['offsets_json'] else {}
+        except Exception as e:
+            raise ScanEngineError('分片输入损坏（chunk %d）: %s' % (idx, e))
+        budget = compute_chunk_budget(files)
+        claimed = _scan_chunks.claim_chunk(
+            db, scan_id, idx, owner, budget + _scan_chunks.LEASE_GRACE_SECONDS)
+        if claimed is None:
+            raise _ScanFenced('第 %d 片已被其他执行者认领' % pos)
+        chunk_epoch, _attempts = claimed
+        _set_chunk_cursor(scan_id, pos, total_chunks, budget)
+        brief = _chunk_files_brief(list(files.keys()))
+        if total_chunks > 1:
+            # 用已完成片的平均耗时外推剩余时间；第 1 片还没跑，先不给
+            eta = ''
+            if pos > 1:
+                per_chunk = (time.time() - started_at) / (pos - 1)
+                remain_sec = per_chunk * (total_chunks - pos + 1)
+                if remain_sec >= 60:
+                    eta = '（约剩 %d 分钟）' % int(remain_sec / 60)
+                elif remain_sec >= 10:
+                    eta = '（约剩 %d 秒）' % int(remain_sec)
+                else:
+                    eta = '（马上完成）'
+            _update_scan_progress(
+                scan_id, int(5 + 90 * done_lines / max(1, total_lines)),
+                '第 %d/%d 片%s · 正在检查：%s' % (pos, total_chunks, eta, brief))
+        else:
+            _update_scan_progress(
+                scan_id, int(5 + 90 * done_lines / max(1, total_lines)),
+                '正在检查：%s' % brief)
+        r = call_scanner(files, ALL_BRAIN_IDS, {
+            'language': language, 'scan_mode': 'full', 'is_vip': True,
+            'thresholds': thresholds, 'user_id': str(user_id),
+        })
+        issues = _absorb_chunk_issues({'offsets': offsets}, r)
+        if not _scan_chunks.finish_chunk(
+                db, scan_id, idx, owner, chunk_epoch,
+                {'issues': issues, 'result': r}):
+            # 片结果晚到：执行权已被接管/任务被取消 —— 丢弃，不覆盖新结果
+            raise _ScanFenced('第 %d 片结果写入被 fencing 拒绝' % pos)
+        done_lines += int(row['lines'] or 0)
+        if pos < total_chunks:
+            time.sleep(_CHUNK_YIELD_SECONDS)
+            gc.collect()
+    payloads = _scan_chunks.completed_payloads(db, scan_id)
+    if len(payloads) < total_chunks:
+        raise ScanEngineError(
+            '分片结果不完整（已完成 %d/%d 片）' % (len(payloads), total_chunks))
+    return _merge_issue_payloads(payloads, file_count)
+
 
 
 def _start_queued_scan(db, row):
@@ -998,103 +1322,170 @@ def _start_queued_scan(db, row):
                           remark='API扫描失败退款')
         return True
 
-    # 与异步路径同一规则（2026-12-26 修）：多片任务也必须有心跳线程，
-    # 否则排队出队的大包同样会在单片跑满 180 秒后判死。
-    _ticker_stop = _start_progress_ticker(
-        scan_id, total_lines,
-        sum(len(v) for v in payload['code_files'].values() if isinstance(v, str)))
+    # 方案 B：片级持久化执行（逐片认领/落结果/可断点续跑）；
+    # SCAN_CHUNK_MODE=off 时回滚到旧的整单内存循环。
+    _ticker_stop = None
+    _owner = None
+    _epoch = None
     try:
         thresholds = _load_user_thresholds(db, user_id)
-        issues, r = _execute_scan_in_chunks(
-            scan_id, payload['code_files'],
-            payload.get('language') or language or 'auto',
-            thresholds, user_id, total_lines or 0)
+        lang = payload.get('language') or language or 'auto'
+        file_count = len(payload['code_files'])
+        if _chunk_store_enabled():
+            _owner = _scan_owner()
+            _mark_scan_active(scan_id)
+            _scan_chunks.store_plan(
+                db, scan_id, _plan_scan_chunks(payload['code_files']))
+            _epoch = _scan_chunks.claim_scan(
+                db, scan_id, _owner, 300 + _scan_chunks.LEASE_GRACE_SECONDS)
+            if _epoch is None:
+                return True        # 认领前被取消：按已处理返回
+            _ticker_stop = _start_progress_ticker(
+                scan_id, total_lines,
+                sum(len(v) for v in payload['code_files'].values()
+                    if isinstance(v, str)),
+                owner=_owner, epoch=_epoch)
+            issues, r = _execute_persisted_chunks(
+                scan_id, _owner, _epoch, lang, thresholds, user_id,
+                total_lines or 0, file_count)
+        else:
+            _ticker_stop = _start_progress_ticker(
+                scan_id, total_lines,
+                sum(len(v) for v in payload['code_files'].values()
+                    if isinstance(v, str)))
+            issues, r = _execute_scan_in_chunks(
+                scan_id, payload['code_files'], lang, thresholds, user_id,
+                total_lines or 0)
         # 扣分与等级走主站同一出口（2026-11-23）。
         # 这里原来是第四套算法：自建扣分表（critical 10 / blocker 15 / high 5）
         # 加自建等级表（S 线 90，网页端是 95）。同一份代码走 API 和走网页
         # 拿到两个分数、两个等级，评级就不再是「等级」而是「看你从哪个门进来」。
         score = calculate_score(issues, available_brain_ids=None)
         grade = grade_of(score, None, is_vip=True,
-                         file_count=len(payload['code_files']), total_lines=total_lines)
-        # 守卫：运行中被用户取消的，结果丢弃、状态不翻转、积分不退（用户拍板）
-        db.execute(
-            "UPDATE scans SET results=?, score=?, grade=?, issue_count=?, "
-            "scan_status='completed', scan_progress=100, scan_progress_text='扫描完成', "
-            "duration_seconds=? "
-            "WHERE scan_id=? AND scan_status='pending'",
-            (json.dumps({'issues': issues, 'result': r}, ensure_ascii=False, default=str),
-             score, grade, len(issues), round(time.time() - _t0, 2), scan_id))
-        db.commit()
-    except Exception as e:
-        cur = db.execute("SELECT scan_status FROM scans WHERE scan_id=?",
-                         (scan_id,)).fetchone()
-        if cur and cur['scan_status'] == 'pending':
-            db.execute("UPDATE scans SET scan_status='failed', scan_error=? "
-                       "WHERE scan_id=?", (str(e)[:500], scan_id))
+                         file_count=file_count, total_lines=total_lines)
+        _payload = json.dumps({'issues': issues, 'result': r},
+                              ensure_ascii=False, default=str)
+        if _chunk_store_enabled():
+            # 守卫：运行中被取消/判死的，完成写入命中 0 行，结果丢弃、积分不退
+            if not _finalize_scan_success(
+                    scan_id, _payload, score, grade, len(issues),
+                    time.time() - _t0, epoch=_epoch):
+                logger.info('scan %s 完成结果被丢弃（已取消/接管）', scan_id)
+        else:
+            db.execute(
+                "UPDATE scans SET results=?, score=?, grade=?, issue_count=?, "
+                "scan_status='completed', scan_progress=100, "
+                "scan_progress_text='扫描完成', duration_seconds=? "
+                "WHERE scan_id=? AND scan_status='pending'",
+                (_payload, score, grade, len(issues),
+                 round(time.time() - _t0, 2), scan_id))
             db.commit()
-            if cost > 0:
-                grant_credits(user_id, cost, ref_type='refund', ref_id=scan_id,
-                              remark='API扫描失败退款')
+    except _ScanFenced as e:
+        # 结果晚到：任务已被取消/接管/判死。丢弃，不退款、不覆盖。
+        logger.info('scan %s 结果丢弃（fencing）: %s', scan_id, e)
+    except Exception as e:
+        if _chunk_store_enabled() and _epoch is not None:
+            # 幂等失败收敛：只有把 pending→failed 做成的那一次才退款
+            _fail_scan_once(scan_id, str(e), epoch=_epoch)
+        else:
+            cur = db.execute("SELECT scan_status FROM scans WHERE scan_id=?",
+                             (scan_id,)).fetchone()
+            if cur and cur['scan_status'] == 'pending':
+                db.execute("UPDATE scans SET scan_status='failed', scan_error=? "
+                           "WHERE scan_id=?", (str(e)[:500], scan_id))
+                db.commit()
+                if cost > 0:
+                    grant_credits(user_id, cost, ref_type='refund',
+                                  ref_id=scan_id, remark='API扫描失败退款')
     finally:
         if _ticker_stop:
             _ticker_stop.set()
+        if _chunk_store_enabled():
+            _unmark_scan_active(scan_id)
         _discard_queue_payload(scan_id)
     return True
 
 
 def count_active_scans():
-    """当前在跑的任务数。
+    """当前在跑的任务数（pending | running）。
 
     巡检脚本据此判断「此刻重启会不会打断客户」——官网进程里跑着扫描线程，
     重启等于把客户正在等的任务掐断。健康检查端点也把它透出来。
+    2026-12-26 收口：网页异步扫描在库里写 running，必须一并计入，否则巡检
+    会在网页大扫描进行中重启服务。
     """
     try:
         db = get_db()
         row = db.execute(
-            "SELECT COUNT(*) FROM scans WHERE scan_status='pending'").fetchone()
+            "SELECT COUNT(*) FROM scans WHERE scan_status IN ('pending','running')"
+        ).fetchone()
         return int(row[0]) if row else 0
     except Exception:
         return 0
 
 
+def _lease_expression(db):
+    """判活表达式 + 比较基准。
+
+    有 lease_expires_at（迁移后）就用租约；租约为空时回退到「心跳 + 180 秒」，
+    老库/测试桩没这列时退回旧的「心跳即时间戳」口径，保证灰度期可混跑。
+    """
+    cols = _scan_columns(db)
+    if 'lease_expires_at' in cols:
+        return cols, ("COALESCE(lease_expires_at, datetime(COALESCE("
+                      "last_heartbeat_at, created_at), '+%d seconds'))"
+                      % _HEARTBEAT_SILENCE_SECONDS), _now_str(), True
+    return (cols, "COALESCE(last_heartbeat_at, created_at)",
+            _now_str(-_HEARTBEAT_SILENCE_SECONDS), False)
+
+
 def _reap_stale_scans():
-    """卡死兜底：在途超时判死退款；排队超 24h 自动取消（从未扣费）；
-    遗留非受管状态（如老代码写过的 'running'）按同一套心跳规则兜底收割。"""
+    """卡死兜底：租约过期判死退款；排队超 24h 自动取消（从未扣费）。
+
+    2026-12-26（方案 B）：
+      · 在途状态统一为 pending | running，同一套租约判据；
+      · 有片级明细的扫描（chunk_total>0）不在这里判死——由
+        _resume_orphaned_scans 接管续跑，超过重试上限才失败退款；
+      · 失败/退款走 _fail_scan_once 的原子状态变迁，天然幂等。
+    """
     db = get_db()
+    cols, expr, threshold, has_lease = _lease_expression(db)
+    guard = (" AND COALESCE(chunk_total,0)=0"
+             if (_chunk_store_enabled() and 'chunk_total' in cols) else "")
     stuck = db.execute(
-        "SELECT scan_id, user_id, credits_spent FROM scans WHERE scan_status='pending' "
-        # 判活看心跳而不是看提交时间：大文件分片扫描合法可达数十分钟，
-        # 只要分片循环还在刷新心跳就不是卡死（心跳停更才判死）
-        "AND COALESCE(last_heartbeat_at, created_at) < datetime('now','+8 hours','-%d seconds')"
-        % _HEARTBEAT_SILENCE_SECONDS).fetchall()
+        "SELECT scan_id FROM scans WHERE scan_status IN ('pending','running') "
+        "AND %s < ?%s" % (expr, guard), (threshold,)).fetchall()
     for r in stuck:
-        done = db.execute(
-            "UPDATE scans SET scan_status='failed', "
-            "scan_error='扫描中断：心跳停止超过 %d 秒，执行它的进程已不在' "
-            "WHERE scan_id=? AND scan_status='pending'"
-            % _HEARTBEAT_SILENCE_SECONDS, (r['scan_id'],)).rowcount
-        db.commit()
-        if done and (r['credits_spent'] or 0) > 0:
-            grant_credits(r['user_id'], r['credits_spent'], ref_type='refund',
-                          ref_id=r['scan_id'], remark='API扫描超时退款')
-    # 遗留状态兜底：老版本代码写过 'running' 等当前已不再产生的状态，而调度/占位/
-    # 轮询/收割都只认 pending/queued——这类行会永久滞留，任何规则都看不见它。
-    # 按同一套心跳判活规则一并收割（判活看心跳，不停更才判死）。
-    # NULL 状态是老内部 API 的已交付历史单（库内近千条带扣费记录），不是在途任务，
-    # 明确排除，否则会把已交付的扫描误判失败并重复退款。
+        _fail_scan_once(
+            r['scan_id'],
+            '扫描中断：心跳停止超过 %d 秒，执行它的进程已不在'
+            % _HEARTBEAT_SILENCE_SECONDS,
+            refund=True,
+            lease_expired_before=threshold if has_lease else None)
+    # 遗留状态兜底：老版本代码写过 'scanning' 等当前已不再产生的状态，
+    # 调度/占位/轮询/收割都只认 pending/queued——这类行会永久滞留。
+    # 按同一套租约判活规则一并收割（不停更才判死）。
+    # NULL 状态是老内部 API 的已交付历史单，明确排除，避免误判失败重复退款。
     legacy = db.execute(
         "SELECT scan_id, user_id, credits_spent FROM scans "
         "WHERE scan_status IS NOT NULL "
-        "AND scan_status NOT IN ('completed','failed','cancelled','pending','queued') "
-        "AND COALESCE(last_heartbeat_at, created_at) < datetime('now','+8 hours','-%d seconds')"
-        % _HEARTBEAT_SILENCE_SECONDS).fetchall()
+        "AND scan_status NOT IN ('completed','failed','cancelled','pending','queued','running') "
+        "AND %s < ?" % expr, (threshold,)).fetchall()
     for r in legacy:
+        sets = ["scan_status='failed'", "scan_error=?"]
+        params = ['扫描中断：心跳停止超过 %d 秒，执行它的进程已不在'
+                  % _HEARTBEAT_SILENCE_SECONDS]
+        if 'scan_epoch' in cols:
+            sets.append("scan_epoch=COALESCE(scan_epoch,0)+1")
+        if 'refunded_at' in cols:
+            sets.append("refunded_at=?")
+            params.append(_now_str())
+        if 'lease_owner' in cols:
+            sets += ["lease_owner=NULL", "lease_expires_at=NULL"]
         done = db.execute(
-            "UPDATE scans SET scan_status='failed', "
-            "scan_error='扫描超时中断（遗留状态兜底收割）' "
-            "WHERE scan_id=? AND scan_status IS NOT NULL "
-            "AND scan_status NOT IN ('completed','failed','cancelled','pending','queued')",
-            (r['scan_id'],)).rowcount
+            "UPDATE scans SET %s WHERE scan_id=? AND scan_status IS NOT NULL "
+            "AND scan_status NOT IN ('completed','failed','cancelled','pending','queued','running')"
+            % ", ".join(sets), tuple(params + [r['scan_id']])).rowcount
         db.commit()
         if done and (r['credits_spent'] or 0) > 0:
             grant_credits(r['user_id'], r['credits_spent'], ref_type='refund',
@@ -1106,11 +1497,118 @@ def _reap_stale_scans():
     db.commit()
 
 
+def _resume_scan_worker(scan_id, owner, epoch):
+    """重启/接管后从第一个未完成片续跑（已完成片不重跑）。"""
+    with app.app_context():
+        ticker = None
+        try:
+            db = get_db()
+            row = db.execute(
+                "SELECT user_id, total_lines, file_count, language FROM scans "
+                "WHERE scan_id=?", (scan_id,)).fetchone()
+            if not row:
+                return
+            t0 = time.time()
+            ticker = _start_progress_ticker(
+                scan_id, row['total_lines'] or 0, 0, owner=owner, epoch=epoch)
+            thresholds = _load_user_thresholds(db, row['user_id'])
+            issues, r = _execute_persisted_chunks(
+                scan_id, owner, epoch, row['language'] or 'auto', thresholds,
+                row['user_id'], row['total_lines'] or 0, row['file_count'] or 0)
+            score = calculate_score(issues, available_brain_ids=None)
+            grade = grade_of(score, None, is_vip=True,
+                             file_count=row['file_count'] or 0,
+                             total_lines=row['total_lines'] or 0)
+            if not _finalize_scan_success(
+                    scan_id, json.dumps({'issues': issues, 'result': r},
+                                        ensure_ascii=False, default=str),
+                    score, grade, len(issues), time.time() - t0, epoch=epoch):
+                logger.info('scan %s 续跑完成结果被丢弃（已取消/接管）', scan_id)
+        except _ScanFenced as e:
+            logger.info('scan %s 续跑放弃（fencing）: %s', scan_id, e)
+        except Exception as e:
+            logger.warning('scan %s 续跑失败: %s', scan_id, e)
+            _fail_scan_once(scan_id, str(e), epoch=epoch)
+            try:
+                _scan_chunks.abandon_chunks(get_db(), scan_id)
+            except Exception:
+                pass
+        finally:
+            if ticker:
+                ticker.set()
+            _unmark_scan_active(scan_id)
+
+
+def _resume_orphaned_scans():
+    """接管重启遗留：租约过期且有片级明细的 pending 扫描从断点续跑。
+
+    单进程模型下「本进程正在执行」用内存登记表排除；租约 + scan_epoch
+    保证即使两个调度器同时来抢，也只有一个能写结果。
+    """
+    if not _chunk_store_enabled():
+        return 0
+    db = get_db()
+    cols, expr, threshold, _has_lease = _lease_expression(db)
+    if not {'chunk_total', 'lease_expires_at', 'scan_epoch', 'lease_owner'} <= cols:
+        return 0     # 还没跑迁移的老库：交给旧收割逻辑，不做续跑
+    rows = db.execute(
+        "SELECT scan_id FROM scans WHERE scan_status='pending' "
+        "AND COALESCE(chunk_total,0)>0 AND %s < ?" % expr, (threshold,)).fetchall()
+    started = 0
+    for r in rows:
+        scan_id = r['scan_id']
+        if _is_scan_active(scan_id):
+            continue
+        if _scan_chunks.unfinished_count(db, scan_id) == 0:
+            # 所有片都已完成、整单没收尾（崩在合并/落库前）：直接交付
+            payloads = _scan_chunks.completed_payloads(db, scan_id)
+            row = db.execute(
+                "SELECT user_id, total_lines, file_count FROM scans WHERE scan_id=?",
+                (scan_id,)).fetchone()
+            if not payloads or not row:
+                continue
+            epoch = _scan_chunks.claim_scan(
+                db, scan_id, _scan_owner(),
+                300 + _scan_chunks.LEASE_GRACE_SECONDS)
+            if epoch is None:
+                continue
+            issues, res = _merge_issue_payloads(payloads, row['file_count'] or 0)
+            score = calculate_score(issues, available_brain_ids=None)
+            grade = grade_of(score, None, is_vip=True,
+                             file_count=row['file_count'] or 0,
+                             total_lines=row['total_lines'] or 0)
+            _finalize_scan_success(
+                scan_id, json.dumps({'issues': issues, 'result': res},
+                                    ensure_ascii=False, default=str),
+                score, grade, len(issues), 0, epoch=epoch)
+            continue
+        if _scan_chunks.max_attempts(db, scan_id) >= _scan_chunks.MAX_CHUNK_ATTEMPTS:
+            _fail_scan_once(
+                scan_id,
+                '扫描中断：同一分片连续失败 %d 次，已终止并退款'
+                % _scan_chunks.MAX_CHUNK_ATTEMPTS, refund=True)
+            _scan_chunks.abandon_chunks(db, scan_id)
+            continue
+        owner = _scan_owner()
+        epoch = _scan_chunks.claim_scan(
+            db, scan_id, owner, 300 + _scan_chunks.LEASE_GRACE_SECONDS)
+        if epoch is None:
+            continue
+        _mark_scan_active(scan_id)
+        _threading.Thread(
+            target=_resume_scan_worker, args=(scan_id, owner, epoch),
+            daemon=True, name='scan-resume-%s' % str(scan_id)[:20]).start()
+        started += 1
+        logger.info('scan %s 检测到重启遗留，从断点续跑（epoch=%s）',
+                    scan_id, epoch)
+    return started
+
 
 def _queue_dispatcher_loop():
     while True:
         try:
             with app.app_context():
+                _resume_orphaned_scans()
                 _reap_stale_scans()
                 _dispatch_queued_scans()
         except Exception as e:
@@ -1300,12 +1798,12 @@ def api_cancel_scan(scan_id):
             'status': 'cancelled', 'scan_id': scan_id,
             'charged': 0, 'refunded': 0,
             'message': '排队任务已取消，全程未扣积分'}), HTTP_OK
-    if st == 'pending':
-        db.execute(
-            "UPDATE scans SET scan_status='cancelled', "
-            "scan_error='用户取消（运行中中断，积分不退）' "
-            "WHERE scan_id=? AND scan_status='pending'", (scan_id,))
-        db.commit()
+    if st in ('pending', 'running'):
+        # 运行中取消：状态翻转 + epoch+1 + 作废未完成片。
+        # 旧执行者的迟到结果会被 fencing 拒绝，结果丢弃、积分不退（用户拍板）。
+        _mark_scan_cancelled(
+            db, scan_id, '用户取消（运行中中断，积分不退）',
+            statuses=('pending', 'running'))
         return jsonify({
             'status': 'cancelled', 'scan_id': scan_id,
             'charged': row['credits_spent'] or 0, 'refunded': 0,
@@ -1458,38 +1956,78 @@ def _start_async_scan(user_id, key_id, code_files, language, user_thresholds,
 
     def _bg_scan():
         _t_bg = time.time()
-        # 心跳线程与分片数无关（2026-12-26 修）：多片任务只在每片开头写一次心跳，
-        # 而单片引擎允许跑 300~900 秒（scanner.py dynamic_timeout），中间没人续
-        # last_heartbeat_at 就会被 _reap_stale_scans 按 180 秒静默判死
-        # （生产 api_scan_1798277730142_6：79 片只跑完第 1 片即判死退款）。
-        # 这里只续心跳，不改 scan_progress 文案，分片进度照旧由分片循环写。
-        _ticker_stop = _start_progress_ticker(scan_id, total_lines, total_code_size)
+        db = get_db()          # 后台线程必须取自己的连接（不能复用请求上下文的 g）
+        ticker = None
+        owner = None
+        epoch = None
         try:
-            issues, r = _execute_scan_in_chunks(
-                scan_id, code_files, language, user_thresholds,
-                user_id, total_lines)
+            if _chunk_store_enabled():
+                # 方案 B：先落切片计划再认领整单（epoch 为 fencing 令牌），
+                # 之后逐片认领/落结果/推进游标；进程重启可从第一个未完成片续跑。
+                _mark_scan_active(scan_id)
+                _scan_chunks.store_plan(db, scan_id, _plan_scan_chunks(code_files))
+                owner = _scan_owner()
+                epoch = _scan_chunks.claim_scan(
+                    db, scan_id, owner, 300 + _scan_chunks.LEASE_GRACE_SECONDS)
+                if epoch is None:
+                    return
+                ticker = _start_progress_ticker(
+                    scan_id, total_lines, total_code_size,
+                    owner=owner, epoch=epoch)
+                issues, r = _execute_persisted_chunks(
+                    scan_id, owner, epoch, language, user_thresholds,
+                    user_id, total_lines, len(code_files))
+            else:
+                ticker = _start_progress_ticker(
+                    scan_id, total_lines, total_code_size)
+                issues, r = _execute_scan_in_chunks(
+                    scan_id, code_files, language, user_thresholds,
+                    user_id, total_lines)
             # 同上一处：扣分与等级都走主站出口，不再自算一套。
             score = calculate_score(issues, available_brain_ids=None)
             grade = grade_of(score, None, is_vip=True,
                              file_count=len(code_files), total_lines=total_lines)
-            _db = get_db()
-            _db.execute("UPDATE scans SET results=?, score=?, grade=?, issue_count=?, scan_status='completed', scan_progress=100, scan_progress_text='扫描完成', duration_seconds=? WHERE scan_id=? AND scan_status='pending'",
-                (json.dumps({'issues': issues, 'result': r}, ensure_ascii=False, default=str), score, grade, len(issues), round(time.time() - _t_bg, 2), scan_id))
-            _db.commit()
+            _payload = json.dumps({'issues': issues, 'result': r},
+                                  ensure_ascii=False, default=str)
+            if _chunk_store_enabled():
+                if not _finalize_scan_success(
+                        scan_id, _payload, score, grade, len(issues),
+                        time.time() - _t_bg, epoch=epoch):
+                    logger.info('scan %s 完成结果被丢弃（已取消/接管）', scan_id)
+            else:
+                _db = get_db()
+                _db.execute(
+                    "UPDATE scans SET results=?, score=?, grade=?, issue_count=?, "
+                    "scan_status='completed', scan_progress=100, "
+                    "scan_progress_text='扫描完成', duration_seconds=? "
+                    "WHERE scan_id=? AND scan_status='pending'",
+                    (_payload, score, grade, len(issues),
+                     round(time.time() - _t_bg, 2), scan_id))
+                _db.commit()
+        except _ScanFenced as e:
+            logger.info('scan %s 结果丢弃（fencing）: %s', scan_id, e)
         except Exception as e:
             try:
-                _db = get_db()
-                _db.execute("UPDATE scans SET scan_status='failed', scan_error=? WHERE scan_id=? AND scan_status='pending'", (str(e)[:500], scan_id))
-                _db.commit()
-                if credits_used > 0:
-                    from modules.scoring import grant_credits as _gc
-                    _gc(user_id, credits_used, ref_type='refund', ref_id=str(key_id), remark='API扫描失败退款')
+                if _chunk_store_enabled() and epoch is not None:
+                    _fail_scan_once(scan_id, str(e), epoch=epoch)
+                else:
+                    _db = get_db()
+                    _db.execute(
+                        "UPDATE scans SET scan_status='failed', scan_error=? "
+                        "WHERE scan_id=? AND scan_status='pending'",
+                        (str(e)[:500], scan_id))
                     _db.commit()
+                    if credits_used > 0:
+                        grant_credits(user_id, credits_used, ref_type='refund',
+                                      ref_id=str(key_id), remark='API扫描失败退款')
+                        _db.commit()
             except Exception as e2:
                 logger.exception('_bg_scan 收尾失败: %s (原异常: %s)', e2, e)
         finally:
-            if _ticker_stop:
-                _ticker_stop.set()
+            if ticker:
+                ticker.set()
+            if _chunk_store_enabled():
+                _unmark_scan_active(scan_id)
 
     def _bg_scan_with_ctx():
         # 后台线程无请求上下文，get_db() 依赖 flask.g -> 必须包 app_context

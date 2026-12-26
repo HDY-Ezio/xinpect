@@ -431,6 +431,10 @@ def _create_core_tables(conn):
             UNIQUE(date, user_id, ip)
         );
     ''')
+    # 片级扫描存储（方案 B，2026-12-26）：切片计划/片结果/片租约/fencing epoch。
+    # 与服务端幂等迁移共用同一份 DDL，避免新库与老库结构漂移。
+    from .scan_chunks import DDL as _SCAN_CHUNKS_DDL
+    conn.executescript(_SCAN_CHUNKS_DDL)
 
 
 def _create_credit_tables(conn):
@@ -695,6 +699,33 @@ def _run_versioned_migrations(conn):
         ("045_add_orders_hidden_at",
          "orders 增加 hidden_at 字段（用户删除过期订单：只隐藏不物理删）",
          "ALTER TABLE orders ADD COLUMN hidden_at TEXT DEFAULT NULL"),
+        # 046~053：片级扫描存储（方案 B，2026-12-26）
+        # scans 只存整单的游标与租约摘要；片级明细在 scan_chunks。
+        # 全部可空/带默认，旧代码读写不受影响，回滚时无需删列。
+        ("046_add_scans_chunk_total",
+         "scans 增加 chunk_total 字段（本次扫描共切几片）",
+         "ALTER TABLE scans ADD COLUMN chunk_total INTEGER DEFAULT 0"),
+        ("047_add_scans_chunk_index",
+         "scans 增加 chunk_index 字段（当前/最后执行到第几片，断点续跑的游标）",
+         "ALTER TABLE scans ADD COLUMN chunk_index INTEGER DEFAULT 0"),
+        ("048_add_scans_chunk_started_at",
+         "scans 增加 chunk_started_at 字段（当前片开始时间：心跳线程据此判断是否超出该片预算）",
+         "ALTER TABLE scans ADD COLUMN chunk_started_at TEXT DEFAULT NULL"),
+        ("049_add_scans_chunk_budget_seconds",
+         "scans 增加 chunk_budget_seconds 字段（当前片的引擎动态超时预算，秒）",
+         "ALTER TABLE scans ADD COLUMN chunk_budget_seconds INTEGER DEFAULT 0"),
+        ("050_add_scans_lease_owner",
+         "scans 增加 lease_owner 字段（整单执行者标识：host:pid:boot_id，用于租约归属）",
+         "ALTER TABLE scans ADD COLUMN lease_owner TEXT DEFAULT NULL"),
+        ("051_add_scans_lease_expires_at",
+         "scans 增加 lease_expires_at 字段（整单租约到期时间：过期才允许接管/判死）",
+         "ALTER TABLE scans ADD COLUMN lease_expires_at TEXT DEFAULT NULL"),
+        ("052_add_scans_scan_epoch",
+         "scans 增加 scan_epoch 字段（整单 fencing epoch：接管/判死时 +1，旧执行者写入失效）",
+         "ALTER TABLE scans ADD COLUMN scan_epoch INTEGER DEFAULT 0"),
+        ("053_add_scans_refunded_at",
+         "scans 增加 refunded_at 字段（退款发生时间：状态机幂等审计）",
+         "ALTER TABLE scans ADD COLUMN refunded_at TEXT DEFAULT NULL"),
     ]
 
     for mid, desc, sql in migrations:
@@ -766,6 +797,8 @@ def _create_all_indexes(conn):
         'CREATE INDEX IF NOT EXISTS idx_scans_user ON scans(user_id)',
         'CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)',
         'CREATE INDEX IF NOT EXISTS idx_scans_scan_id ON scans(scan_id)',
+        'CREATE INDEX IF NOT EXISTS idx_scan_chunks_scan ON scan_chunks(scan_id, chunk_idx)',
+        'CREATE INDEX IF NOT EXISTS idx_scan_chunks_status ON scan_chunks(status, lease_expires_at)',
         'CREATE INDEX IF NOT EXISTS idx_reset_codes_email ON reset_codes(email)',
         'CREATE INDEX IF NOT EXISTS idx_announcements_active ON announcements(is_active)',
         'CREATE INDEX IF NOT EXISTS idx_announcements_created ON announcements(created_at DESC)',

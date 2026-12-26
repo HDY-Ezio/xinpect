@@ -1031,11 +1031,22 @@ def _async_scan_task(scan_id, user_id, files_dict, brain_ids, language, vip,
     """后台线程执行的异步扫描任务（在 app_context 中运行）"""
     import sqlite3 as _sqlite3
     with app.app_context():
+        _lease_stop = None
         try:
             # 2026-11-05：进度只来自扫描器真实事件。删掉原先编的
             # 「正在连接扫描引擎 / 正在生成报告 / 后处理中」三段（它们跟实际毫无关系）。
             from modules.scan_progress_bridge import start as _progress_start
             _progress_start(scan_id)
+            # 2026-12-26 收口：网页异步扫描在库里是 running，心跳/租约写者
+            # 必须覆盖它；预算按引擎动态超时算，线程活着但超出预算就不再续租。
+            try:
+                from modules.api import _start_progress_ticker
+                from modules.scanner import compute_chunk_budget
+                _lease_stop = _start_progress_ticker(
+                    scan_id, total_lines, 0,
+                    budget=compute_chunk_budget(files_dict))
+            except Exception as _le:
+                logger.warning("网页扫描租约线程启动失败: %s", _le)
             results, err = _execute_scanner_call(files_dict, brain_ids, language, vip,
                                                  user_id, scan_mode=scan_mode,
                                                  progress_job_id=scan_id)
@@ -1065,6 +1076,8 @@ def _async_scan_task(scan_id, user_id, files_dict, brain_ids, language, vip,
             except Exception:
                 pass
         finally:
+            if _lease_stop:
+                _lease_stop.set()
             try:
                 from modules.scan_progress_bridge import stop as _progress_stop
                 _progress_stop(scan_id)

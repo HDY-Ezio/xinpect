@@ -75,7 +75,7 @@ def test_queued_scan_starts_heartbeat():
     """排队出队任务必须启动心跳线程（与片数无关），否则单片跑满 180 秒就被判死。"""
     calls = []
 
-    def fake_ticker(scan_id, total_lines, total_bytes=0):
+    def fake_ticker(scan_id, total_lines=0, total_bytes=0, **kw):
         ev = threading.Event()
         calls.append((scan_id, total_lines, total_bytes, ev))
         return ev
@@ -83,7 +83,8 @@ def test_queued_scan_starts_heartbeat():
     origin = (api_mod._start_progress_ticker, api_mod._load_queue_payload,
               api_mod._load_user_thresholds, api_mod._execute_scan_in_chunks,
               api_mod.calculate_scan_cost, api_mod.calculate_score,
-              api_mod.grade_of, api_mod._discard_queue_payload)
+              api_mod.grade_of, api_mod._discard_queue_payload,
+              api_mod._CHUNK_STORE_ENABLED)
     api_mod._start_progress_ticker = fake_ticker
     api_mod._load_queue_payload = lambda sid: {
         'code_files': {'a.py': 'x = 1\n'}, 'language': 'python'}
@@ -93,6 +94,7 @@ def test_queued_scan_starts_heartbeat():
     api_mod.calculate_score = lambda *a, **kw: 100
     api_mod.grade_of = lambda *a, **kw: 'A'
     api_mod._discard_queue_payload = lambda sid: None
+    api_mod._CHUNK_STORE_ENABLED = False   # 本用例只关心心跳线程接线（回滚路径）
     try:
         ok = api_mod._start_queued_scan(
             _FakeDB(),
@@ -103,7 +105,8 @@ def test_queued_scan_starts_heartbeat():
         (api_mod._start_progress_ticker, api_mod._load_queue_payload,
          api_mod._load_user_thresholds, api_mod._execute_scan_in_chunks,
          api_mod.calculate_scan_cost, api_mod.calculate_score,
-         api_mod.grade_of, api_mod._discard_queue_payload) = origin
+         api_mod.grade_of, api_mod._discard_queue_payload,
+         api_mod._CHUNK_STORE_ENABLED) = origin
 
     assert len(calls) == 1, '多片任务没有启动心跳线程（调用 %d 次）' % len(calls)
     assert calls[0][0] == 'api_scan_q_guard_79'
@@ -118,11 +121,15 @@ def _bg_scan_src():
 
 
 def test_async_multi_chunk_starts_heartbeat():
-    """异步路径的心跳线程不许再按分片数分支（`if len(_chunks_bg) <= 1`）。"""
+    """异步路径的心跳线程不许再按分片数分支（`if len(_chunks_bg) <= 1`）。
+
+    现在有两条并列分支：片级持久化（enforce）与回滚模式（legacy），
+    各自都要启动心跳，且都不看分片数。
+    """
     body = _bg_scan_src()
     assert '_start_progress_ticker(' in body, '异步扫描不再启动心跳线程'
-    assert body.count('_start_progress_ticker(') == 1, \
-        '异步路径心跳线程启动点不唯一，可能重复起线程'
+    assert body.count('_start_progress_ticker(') == 2, \
+        '异步路径应在「片级持久化 / 回滚」两条分支各启动一次心跳'
     assert '_chunks_bg' not in body, '异步路径又按分片数决定是否起心跳线程'
     assert 'if len(_chunks' not in body, '异步路径的心跳线程又被分片数条件挡住'
 
@@ -131,16 +138,15 @@ def test_no_chunk_count_guard_left():
     """全文件不允许再出现「片数 <= 1 才起心跳」这类判据。"""
     assert 'if len(_chunks_bg) <= 1' not in API_SRC
     assert 'if len(_chunks_q) <= 1' not in API_SRC
-    # def 1 处 + 异步、排队两个启动点
-    assert API_SRC.count('_start_progress_ticker(') == 3, \
-        '心跳线程启动点数量异常（应为 1 个定义 + 2 个调用）'
+    # def 1 处 + 排队 2 处（片级/回滚）+ 异步 2 处（片级/回滚）+ 续跑 1 处
+    assert API_SRC.count('_start_progress_ticker(') == 6, \
+        '心跳线程启动点数量异常（应为 1 个定义 + 5 个调用）'
 
 
 def test_ticker_stop_in_finally():
-    """两条路径收尾都必须 stop 心跳线程，否则线程泄漏。"""
-    assert API_SRC.count('if _ticker_stop:') == 2, \
-        '心跳线程的 stop 不在两条路径的 finally 里'
-    assert API_SRC.count('_ticker_stop.set()') == 2
+    """三条路径收尾都必须 stop 心跳线程，否则线程泄漏。"""
+    stops = API_SRC.count('_ticker_stop.set()') + API_SRC.count('ticker.set()')
+    assert stops == 3, '心跳线程的 stop 不在三条路径的 finally 里（实际 %d 处）' % stops
 
 
 if __name__ == '__main__':

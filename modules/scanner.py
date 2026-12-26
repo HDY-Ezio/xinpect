@@ -22,6 +22,34 @@ SCANNER_MAX_RETRIES = 3
 SCANNER_RETRY_DELAYS = [1, 2, 4]  # 指数退避（秒）
 
 
+def compute_dynamic_timeout(files_dict):
+    """单次引擎调用的动态超时（秒），300~900。
+
+    抽成单一事实来源：call_scanner 的 HTTP timeout 与片级租约的
+    「该片预算」必须是同一个数，否则心跳/租约的判活尺度又会和引擎脱节。
+    """
+    files_dict = files_dict or {}
+    total_code_size = sum(
+        len(v) for v in files_dict.values() if isinstance(v, str))
+    file_count = len(files_dict)
+    size_kb = total_code_size / 1024.0
+    budget = max(300, 300 + file_count * 5 + int(size_kb) * 1)
+    return min(budget, 900)  # 上限15分钟，防止极端情况
+
+
+def compute_chunk_budget(files_dict):
+    """一整片（含引擎内部重试）最多可能占用多久，秒。
+
+    call_scanner 对瞬时错误最多重试 SCANNER_MAX_RETRIES 次，每次都以
+    dynamic_timeout 为上限——租约/超时预算如果只算一次尝试，就会在
+    「引擎超时后正在重试」时把还活着的任务判死。
+    """
+    per_attempt = compute_dynamic_timeout(files_dict)
+    attempts = SCANNER_MAX_RETRIES + 1
+    delays = sum(SCANNER_RETRY_DELAYS[:SCANNER_MAX_RETRIES])
+    return int(per_attempt * attempts + delays)
+
+
 # ============================================================
 # 自定义异常
 # ============================================================
@@ -472,8 +500,7 @@ def call_scanner(files_dict, brain_ids, options=None):
             # 大项目耗时长是正常的，不应该因为耗时长就报错
             # 超时按代码体积+文件数动态计算：基础300秒 + 每文件5秒 + 每10KB代码10秒
             size_kb = total_code_size / 1024
-            dynamic_timeout = max(300, 300 + file_count * 5 + int(size_kb) * 1)
-            dynamic_timeout = min(dynamic_timeout, 900)  # 上限15分钟，防止极端情况
+            dynamic_timeout = compute_dynamic_timeout(files_dict)
             logger.info("扫描超时设置: %ds (files=%d, size=%.1fKB, code_size=%d bytes)", dynamic_timeout, file_count, size_kb, total_code_size)
             logger.info("扫描超时设置: %ds (files=%d, code_size=%d bytes)", dynamic_timeout, file_count, total_code_size)
             resp = _safe_http_post(SCANNER_URL, json=payload, timeout=dynamic_timeout, headers={"X-API-Key": SCANNER_API_KEY} if SCANNER_API_KEY else {})
