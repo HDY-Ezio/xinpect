@@ -54,7 +54,7 @@ CREATE TABLE scans (
     chunk_total INTEGER DEFAULT 0, chunk_index INTEGER DEFAULT 0,
     chunk_started_at TEXT, chunk_budget_seconds INTEGER DEFAULT 0,
     lease_owner TEXT, lease_expires_at TEXT, scan_epoch INTEGER DEFAULT 0,
-    refunded_at TEXT
+    refunded_at TEXT, started_at TEXT
 );
 ''' + scan_chunks.DDL
 
@@ -91,7 +91,7 @@ class _Sandbox:
     def seed_scan(self, scan_id='s1', status='pending', credits=0,
                   total_lines=100, file_count=8, epoch=0,
                   lease='2000-01-01 00:00:00', heartbeat='2000-01-01 00:00:00',
-                  chunk_total=0):
+                  chunk_total=0, created_at=None):
         c = self.conn()
         c.execute(
             "INSERT INTO scans (scan_id, user_id, file_count, results, score, grade, "
@@ -99,8 +99,8 @@ class _Sandbox:
             "scan_status, scan_progress, scan_progress_text, last_heartbeat_at, "
             "chunk_total, scan_epoch, lease_expires_at) "
             "VALUES (?, 15, ?, '[]', 0, '', 0, 'python', ?, ?, ?, ?, 1, '准备中', ?, ?, ?, ?)",
-            (scan_id, file_count, heartbeat, credits, total_lines, status,
-             heartbeat, chunk_total, epoch, lease))
+            (scan_id, file_count, created_at or heartbeat, credits, total_lines,
+             status, heartbeat, chunk_total, epoch, lease))
         c.commit()
         c.close()
 
@@ -427,6 +427,147 @@ def test_chunk_attempts_exceeded_fails_and_refunds_once():
     assert row['scan_status'] == 'failed'
     assert '连续失败' in (row['scan_error'] or '')
     assert refunds == [(15, 60)], '续跑超过上限只能退一次，实际 %s' % refunds
+
+
+def test_queue_position_matches_priority_and_counts_running():
+    """P1-2：SQL 聚合出的排队位置必须与调度排序完全一致，且在途含 running。"""
+    sb = _Sandbox()
+    try:
+        c = sb.conn()
+        rows = [
+            # scan_id, status, total_lines, created_at
+            ('run1', 'running', 5000, '2026-12-26 10:00:00'),
+            ('q_small', 'queued', 100, '2026-12-26 10:01:00'),
+            ('q_big_old', 'queued', 9000, '2026-12-26 08:00:00'),
+            ('q_big_new', 'queued', 9000, '2026-12-26 10:02:00'),
+            ('q_small_new', 'queued', 100, '2026-12-26 10:03:00'),
+        ]
+        for sid, st, tl, ca in rows:
+            c.execute(
+                "INSERT INTO scans (scan_id, user_id, scan_status, total_lines, "
+                "created_at) VALUES (?, 15, ?, ?, ?)", (sid, st, tl, ca))
+        c.commit()
+        now_like = '2026-12-26 10:03:00'
+        got = api_mod._queue_position(c, now_like, 9000, 99)
+        # 手工按调度规则数：running 1 个 + 小任务 2 个 + 排队满 10 分钟的大任务 1 个
+        # （当前时间远晚于 2026，所有 created_at 都已满 10 分钟 → 全部按小任务级）
+        ahead = 1 + len(rows) - 1
+        assert got == ahead + 1
+        # 只算 queued 里排在我前面的（rowid 99 在最后）：同样的时间点
+        got2 = api_mod._queue_position(c, '2026-12-26 10:05:00', 100, 99)
+        assert got2 >= 2
+    finally:
+        sb.close()
+
+
+def test_claim_sets_started_at_and_keeps_created_at():
+    """R3：认领记录真实开始时间，不覆盖客户提交时间。"""
+    sb = _Sandbox()
+    origin = api_mod.calculate_scan_cost
+    api_mod.calculate_scan_cost = lambda *a, **kw: 0
+    try:
+        sb.seed_scan(status='queued', created_at='2026-12-26 09:00:00',
+                     total_lines=100, file_count=2)
+        ctx = api_mod._claim_queued_scan(
+            sb.conn(), {'scan_id': 's1', 'user_id': 15,
+                        'language': 'python', 'total_lines': 100})
+        row = sb.row()
+    finally:
+        api_mod.calculate_scan_cost = origin
+        sb.close()
+    assert ctx and not ctx.get('aborted')
+    assert row['scan_status'] == 'pending'
+    assert row['created_at'] == '2026-12-26 09:00:00', '提交时间被认领覆盖'
+    assert row['started_at'] and row['started_at'] != row['created_at']
+
+
+def test_dispatcher_claims_then_executes_in_thread():
+    """P1-3：调度器同步认领、异步执行，长扫描不再阻塞 reaper/resume。"""
+    sb = _Sandbox()
+    started_threads = []
+
+    class RecThread:
+        def __init__(self, target=None, args=(), daemon=None, name=None):
+            self.target, self.args, self.name = target, args, name
+
+        def start(self):
+            started_threads.append(self)
+
+    origin = (api_mod._threading.Thread, api_mod._slot_limit,
+              api_mod.calculate_scan_cost)
+    api_mod._threading.Thread = RecThread
+    api_mod._slot_limit = lambda: 1
+    api_mod.calculate_scan_cost = lambda *a, **kw: 0
+    try:
+        sb.seed_scan(status='queued', total_lines=100, file_count=2)
+        n = api_mod._dispatch_queued_scans()
+        row = sb.row()
+    finally:
+        (api_mod._threading.Thread, api_mod._slot_limit,
+         api_mod.calculate_scan_cost) = origin
+        sb.close()
+    assert n == 1
+    assert row['scan_status'] == 'pending', '认领没有同步生效'
+    assert len(started_threads) == 1
+    assert started_threads[0].target is api_mod._run_queued_scan
+    assert started_threads[0].args[0]['scan_id'] == 's1'
+
+
+def test_in_process_stuck_scan_is_taken_over():
+    """P1-4：本进程登记为活跃但租约过期（卡死）也要接管续跑，不能永久悬挂。"""
+    sb = _Sandbox()
+    calls = []
+    origin_call = api_mod.call_scanner
+    api_mod.call_scanner = _fake_call(calls)
+
+    class InlineThread:
+        def __init__(self, target=None, args=(), daemon=None, name=None):
+            self.target, self.args, self.name = target, args, name
+
+        def start(self):
+            if str(self.name).startswith('scan-ticker'):
+                return
+            self.target(*self.args)
+
+    origin_thread = api_mod._threading.Thread
+    try:
+        sb.seed_scan(file_count=1, chunk_total=1, epoch=1)
+        c = sb.conn()
+        scan_chunks.store_plan(c, 's1', [{'files': {'a.py': 'x = 1\n'},
+                                          'lines': 1, 'offsets': {}}])
+        c.commit()
+        api_mod._mark_scan_active('s1')     # 模拟本进程还"以为"它在跑
+        api_mod._threading.Thread = InlineThread
+        started = api_mod._resume_orphaned_scans()
+        row = sb.row()
+        chunks = sb.chunks()
+    finally:
+        api_mod._threading.Thread = origin_thread
+        api_mod.call_scanner = origin_call
+        sb.close()
+    assert started == 1, '卡死的本进程任务没有被接管'
+    assert row['scan_status'] == 'completed'
+    assert [r['status'] for r in chunks] == ['completed']
+    assert api_mod._is_scan_active('s1') is False
+
+
+# ---------- 静态守卫：XSS / 状态守卫 ----------
+
+def test_report_html_has_no_inline_onclick_with_issue_file():
+    """P0：报告页误报按钮不得把 issue.file 拼进内联 onclick（存储型 XSS）。"""
+    html = (SITE / 'templates' / 'report.html').read_text(encoding='utf-8')
+    assert 'onclick="markFalsePositive' not in html
+    assert "data-file=\"{{ issue.file|e }}\"" in html
+    assert ".fp-mark-btn" in html and 'addEventListener' in html
+
+
+def test_async_scan_finalizers_are_status_guarded():
+    """P1：网页扫描收尾必须带在途状态守卫，避免判死退款后被晚到结果翻回。"""
+    src = (SITE / 'modules' / 'scan.py').read_text(encoding='utf-8')
+    assert src.count("scan_status IN ('pending','running')") >= 2
+    assert 'if not changed:' in src
+    assert "os.environ.get('XINPECT_ADMIN_USER_ID'" not in src
+    assert 'is_admin_user(uid)' in src
 
 
 if __name__ == '__main__':

@@ -500,7 +500,7 @@ function expandFix(btn) {
                                 {{ issue.file }} 🔒 <span style="color:var(--accent-steel);font-weight:500;">升级查看位置</span>
                             {% endif %}
                         </span>
-                        <button class="fp-mark-btn" onclick="markFalsePositive(this, '{{ issue.rule_id }}', '{{ issue.file }}', {{ issue.line }}, '{{ issue.title|e }}')" title="标记为误报" style="background:none;border:none;cursor:pointer;padding:2px 6px;font-size:12px;color:var(--color-v-adb5bd);opacity:0.6;transition:background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, opacity 0.2s, transform 0.2s;" onmouseover="this.style.opacity='1';this.style.color='#ef4444'" onmouseout="this.style.opacity='0.6';this.style.color='#adb5bd'">⊘</button>
+                        <button class="fp-mark-btn" type="button" data-rule-id="{{ issue.rule_id|e }}" data-file="{{ issue.file|e }}" data-line="{{ issue.line }}" data-title="{{ issue.title|e }}" title="标记为误报" style="background:none;border:none;cursor:pointer;padding:2px 6px;font-size:12px;color:var(--color-v-adb5bd);opacity:0.6;transition:background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, opacity 0.2s, transform 0.2s;" onmouseover="this.style.opacity='1';this.style.color='#ef4444'" onmouseout="this.style.opacity='0.6';this.style.color='#adb5bd'">⊘</button>
                         <span class="issue-toggle">▼</span>
                     </div>
                     <div class="issue-body">
@@ -2253,7 +2253,7 @@ window.markFalsePositive = function(btn, ruleId, file, line, title) {
                 btn.textContent = '✓';
                 btn.title = '已标记为误报';
                 btn.style.color = '#22c55e';
-                btn.onclick = function() { unmarkFalsePositive(btn, ruleId, file, line, title); };
+                btn.dataset.fpState = '1';
             }
         } else {
             alert(data.error || '标记失败');
@@ -2288,12 +2288,26 @@ window.unmarkFalsePositive = function(btn, ruleId, file, line, title) {
                 btn.textContent = '⊘';
                 btn.title = '标记为误报';
                 btn.style.color = '#adb5bd';
-                btn.onclick = function() { markFalsePositive(btn, ruleId, file, line, title); };
+                delete btn.dataset.fpState;
             }
         }
     })
     .catch(function(e) { alert('网络错误'); });
 };
+
+// 误报按钮事件委托：不再把 issue.file 拼进内联 onclick（存储型 XSS）。
+// 数据全部来自 data-*，由这里按 fpState 分发「标记 / 取消标记」。
+document.addEventListener('click', function(ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.fp-mark-btn') : null;
+    if (!btn) return;
+    var d = btn.dataset || {};
+    var line = parseInt(d.line, 10) || 0;
+    if (d.fpState === '1') {
+        unmarkFalsePositive(btn, d.ruleId || '', d.file || '', line, d.title || '');
+    } else {
+        markFalsePositive(btn, d.ruleId || '', d.file || '', line, d.title || '');
+    }
+});
 </script>
 
 <!-- 免责声明 -->
