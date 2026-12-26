@@ -178,8 +178,9 @@ def test_entrypoint_starts_dispatcher_after_init():
     at = body.find('start_queue_dispatcher()')
     assert at > 0, '服务入口没有启动调度器，排队任务永远不会被执行'
     assert body.find('init_db()') < at, '调度器必须晚于建表启动，否则首圈会撞未建列'
-    assert body.find('start_worker_thread()') > 0, \
-        'Redis 队列 worker 移出模块级之后，入口里必须启动，否则队列没人干活'
+    # 2026-12-26：Redis 队列系统（queue_system）已下线，入口不许再启动它
+    assert 'start_worker_thread()' not in body, \
+        'queue_system 已移除，入口不应再启动 Redis worker'
 
 
 def test_ticker_retries_instead_of_dying():

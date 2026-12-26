@@ -36,7 +36,7 @@ DEFAULT_LEDGER = "/var/log/xinpect/site_baseline.log"
 INCLUDE = (
     "app.py", "design.md",
     "templates", "static", "content", "scripts", "modules", "tests",
-    "config", "queue_system", "ops", "codeact", "docker-deploy", "monitoring",
+    "config", "ops", "codeact", "docker-deploy", "monitoring",
 )
 EXCLUDE_DIR_NAMES = frozenset({
     "__pycache__", ".pytest_cache", ".git", "reports", "logs", "backups",

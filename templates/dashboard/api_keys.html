@@ -271,18 +271,22 @@
 {% block dashboard_content %}
 <div class="ap">
 
-{% if user_api_key %}
+{% if has_key %}
 
 <!-- ① 密钥 -->
 <div class="card">
     <div class="card-top">
         <div class="num">1</div>
         <h3>你的密钥</h3>
+        <span class="sub">完整密钥仅创建时显示一次</span>
     </div>
     <div class="card-body">
         <div class="key-row">
-            <div class="k-val" id="kDisp">{{ user_api_key }}</div>
-            <button class="k-btn" onclick="cpKey()"><i class="fas fa-copy"></i> 复制密钥</button>
+            <div class="k-val" id="kDisp">{{ masked_key }}</div>
+        </div>
+        <div class="tip" style="margin-top:12px;">
+            <div class="ti"><i class="fas fa-lock"></i></div>
+            <div class="tt">出于安全考虑，页面只显示遮罩值。如果你没有保存完整密钥，请删除后重新生成一个（旧密钥立即失效）。</div>
         </div>
     </div>
 </div>
@@ -309,7 +313,7 @@
 - 用途：检查代码的安全漏洞、质量缺陷、性能问题
 - 触发条件：当用户要求"检查代码""扫描代码""代码审查""安全检测"时，自动调用
 - API地址：https://xinpect.xingwangzhineng.com/api/v1/scan
-- 认证密钥：{{ user_api_key }}
+- 认证密钥：{{ masked_key }}（把这里替换成你创建时保存的完整密钥）
 - 支持语言：Python、JavaScript、Java、Go、PHP、Ruby、C、C++、TypeScript、Rust
 
 【调用方式】
@@ -366,7 +370,7 @@ POST https://xinpect.xingwangzhineng.com/api/v1/scan/{scan_id}/cancel
       <span class="k">"command"</span>: <span class="v">"python3"</span>,
       <span class="k">"args"</span>: [<span class="v">"/换成下载到的绝对路径/xinpect_mcp_server.py"</span>],
       <span class="k">"env"</span>: {
-        <span class="k">"XINPECT_API_KEY"</span>: <span class="v">"{{ user_api_key }}"</span>
+        <span class="k">"XINPECT_API_KEY"</span>: <span class="v">"&lt;你的完整密钥&gt;"</span>
       }
     }
   }
@@ -415,7 +419,6 @@ POST https://xinpect.xingwangzhineng.com/api/v1/scan/{scan_id}/cancel
 function _fbCopy(t){var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}document.body.removeChild(ta);return ok}
 function _copyText(t,ok,fail){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok).catch(function(){if(!_fbCopy(t)){if(fail)fail()}})}else{if(!_fbCopy(t)){if(fail)fail()}}}
 function sw(t){var d=document.getElementById('tp-d'),m=document.getElementById('tp-m'),a=document.getElementById('tabCmd'),b=document.getElementById('tabMcp');if(t==='m'){d.classList.remove('on');m.classList.add('on');a.classList.remove('on');b.classList.add('on')}else{d.classList.add('on');m.classList.remove('on');a.classList.add('on');b.classList.remove('on')}}
-function cpKey(){var t=document.getElementById('kDisp').textContent;_copyText(t,function(){var b=document.querySelector('.k-btn');b.innerHTML='<i class="fas fa-check"></i> \u5df2\u590d\u5236';setTimeout(function(){b.innerHTML='<i class="fas fa-copy"></i> \u590d\u5236\u5bc6\u94a5'},2000)},function(){alert('\u590d\u5236\u5931\u8d25\uff0c\u8bf7\u624b\u52a8\u590d\u5236')})}
 function cpCmd(btn){var t=document.getElementById('cmdTxt').textContent;_copyText(t,function(){btn.innerHTML='<i class="fas fa-check"></i> \u5df2\u590d\u5236\uff01\u53bb\u7c98\u8d34\u5427';btn.classList.add('done');setTimeout(function(){btn.innerHTML='<i class="fas fa-copy"></i> \u590d\u5236\u5168\u90e8\uff0c\u53d1\u7ed9AI\u52a9\u624b';btn.classList.remove('done')},3000)},function(){alert('\u590d\u5236\u5931\u8d25\uff0c\u8bf7\u624b\u52a8\u590d\u5236')})}
 function cpMcp(btn){var t=document.getElementById('mcpPre').textContent;_copyText(t,function(){btn.innerHTML='<i class="fas fa-check"></i> \u5df2\u590d\u5236';btn.classList.add('done');setTimeout(function(){btn.innerHTML='<i class="fas fa-copy"></i> \u590d\u5236';btn.classList.remove('done')},2000)},function(){alert('\u590d\u5236\u5931\u8d25\uff0c\u8bf7\u624b\u52a8\u590d\u5236')})}
 function cpDl(btn){var t=document.getElementById('dlC').textContent;_copyText(t,function(){btn.innerHTML='<i class="fas fa-check"></i>';setTimeout(function(){btn.innerHTML='<i class="fas fa-copy"></i>'},2000)},function(){alert('\u590d\u5236\u5931\u8d25\uff0c\u8bf7\u624b\u52a8\u590d\u5236')})}

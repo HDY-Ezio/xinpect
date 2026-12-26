@@ -33,11 +33,15 @@ from .constants import (
     GRADE_SCOPE_FRAGMENT,
     MAX_WXML_CODE_LENGTH,
     HTTP_OK, HTTP_BAD_REQUEST, HTTP_UNAUTHORIZED, HTTP_NOT_FOUND, HTTP_INTERNAL_ERROR,
-    HTTP_PAYMENT_REQUIRED, HTTP_ENTITY_TOO_LARGE,
+    HTTP_PAYMENT_REQUIRED, HTTP_ENTITY_TOO_LARGE, HTTP_TOO_MANY_REQUESTS,
     SCANNER_URL, SCANNER_API_KEY, REPORT_TIMEOUT_SECONDS,
+    SCAN_MAX_BYTES, SCAN_ARCHIVE_MAX_ENTRIES,
 )
 from .db import get_db, is_admin_user
-from .helpers import login_required, get_current_user, is_vip_user, _safe_http_post, _safe_http_get
+from .helpers import (
+    login_required, get_current_user, is_vip_user, _safe_http_post, _safe_http_get,
+    total_elapsed_seconds,
+)
 from .scoring import (
     get_user_credits, consume_credits, grant_credits,
     calculate_scan_cost, count_total_lines, check_credit_sufficient,
@@ -114,19 +118,52 @@ def _is_archive_filename(filename):
     )
 
 
-def _extract_code_from_archive(file_storage):
+class ArchiveLimitError(Exception):
+    """压缩包超出条目数或累计解压体积上限。
+
+    以前这两个上限都没有：一个几 KB 的 zip 里塞几十万个小文件、或高压缩比
+    的文本，能直接把进程内存/磁盘吃光。超限必须明确报错（413），
+    不能静默截断——截断后扫出来的「没问题」是假结论。
+    """
+
+
+def _archive_budget():
+    """一次请求内所有压缩包共享的额度（累计体积 + 条目数）。"""
+    return {'bytes': SCAN_MAX_BYTES, 'entries': SCAN_ARCHIVE_MAX_ENTRIES}
+
+
+def _archive_take_entries(budget, n=1):
+    budget['entries'] -= n
+    if budget['entries'] < 0:
+        raise ArchiveLimitError(
+            '压缩包条目数超过上限 %d 个，请拆分后再上传' % SCAN_ARCHIVE_MAX_ENTRIES)
+
+
+def _archive_take_bytes(budget, n):
+    budget['bytes'] -= n
+    if budget['bytes'] < 0:
+        raise ArchiveLimitError(
+            '压缩包累计解压后超过上限 %d MB，请拆分后再上传'
+            % (SCAN_MAX_BYTES // 1024 // 1024))
+
+
+def _extract_code_from_archive(file_storage, budget=None):
     """从压缩包中提取代码文件，返回 {path: content} 字典。
     支持 .zip / .tar.gz / .tgz / .tar 格式。
+    budget 由调用方在一次请求内共享，实现「累计解压 ≤ SCAN_MAX_BYTES」。
     """
     result = {}
     filename = file_storage.filename.lower()
     data = file_storage.read()
+    budget = budget or _archive_budget()
 
     try:
         if filename.endswith('.zip'):
-            _extract_zip_data(data, result)
+            _extract_zip_data(data, result, budget)
         elif filename.endswith(('.tar.gz', '.tgz', '.tar')):
-            _extract_tar_data(data, result)
+            _extract_tar_data(data, result, budget)
+    except ArchiveLimitError:
+        raise
     except (zipfile.BadZipFile, tarfile.TarError, OSError) as e:
         logger.warning('压缩包解析失败: %s', e)
     return result
@@ -171,14 +208,15 @@ def _strip_single_root_prefix(names):
     return stripped
 
 
-def _extract_zip_data(data, result):
-    """从 zip 数据中提取代码文件"""
+def _extract_zip_data(data, result, budget):
+    """从 zip 数据中提取代码文件（受条目数/累计解压体积约束）"""
     # 第一遍：收集所有代码文件路径
     candidates = []  # [(name, content)]
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
         for info in zf.infolist():
             if info.is_dir():
                 continue
+            _archive_take_entries(budget)
             name = info.filename
             if any(x in name for x in ARCHIVE_SKIP_DIRS) or name.startswith('.') or '/.' in name:
                 continue
@@ -186,7 +224,10 @@ def _extract_zip_data(data, result):
                 continue
             try:
                 with zf.open(info) as zf_file:
-                    file_content = zf_file.read().decode('utf-8', errors='replace')
+                    # 多读 1 字节用来判断是否越界，避免把超大条目整个读进内存
+                    raw = zf_file.read(budget['bytes'] + 1)
+                _archive_take_bytes(budget, len(raw))
+                file_content = raw.decode('utf-8', errors='replace')
                 candidates.append((name, file_content))
             except (UnicodeDecodeError, KeyError):
                 logger.debug('skip undecodable file in archive')
@@ -199,13 +240,14 @@ def _extract_zip_data(data, result):
         result[name_map[name]] = content
 
 
-def _extract_tar_data(data, result):
-    """从 tar 数据中提取代码文件"""
+def _extract_tar_data(data, result, budget):
+    """从 tar 数据中提取代码文件（受条目数/累计解压体积约束）"""
     candidates = []
     with tarfile.open(fileobj=io.BytesIO(data), mode='r:*') as tf:
         for member in tf.getmembers():
             if not member.isfile():
                 continue
+            _archive_take_entries(budget)
             name = member.name
             if any(x in name for x in ARCHIVE_SKIP_DIRS) or name.startswith('.') or '/.' in name:
                 continue
@@ -214,7 +256,9 @@ def _extract_tar_data(data, result):
             try:
                 tf_file = tf.extractfile(member)
                 if tf_file:
-                    file_content = tf_file.read().decode('utf-8', errors='replace')
+                    raw = tf_file.read(budget['bytes'] + 1)
+                    _archive_take_bytes(budget, len(raw))
+                    file_content = raw.decode('utf-8', errors='replace')
                     candidates.append((name, file_content))
             except (UnicodeDecodeError, KeyError):
                 logger.debug('skip undecodable file in archive')
@@ -231,13 +275,14 @@ def _collect_files_from_request():
     支持：上传文件（单文件/多文件/压缩包）、粘贴代码。
     """
     files_dict = {}
+    archive_budget = _archive_budget()   # 同一次请求的所有压缩包共享额度
     uploaded_files = request.files.getlist('files')
     if uploaded_files and uploaded_files[0].filename:
         for f in uploaded_files:
             if f and f.filename:
                 fname_lower = f.filename.lower()
                 if _is_archive_filename(f.filename):
-                    extracted = _extract_code_from_archive(f)
+                    extracted = _extract_code_from_archive(f, archive_budget)
                     files_dict.update(extracted)
                 else:
                     file_content = f.read().decode('utf-8', errors='replace')
@@ -782,9 +827,31 @@ def scan():
     _req_files = request.files.getlist('files') if request else []
     app.logger.debug("[SCAN] files count=%d, content_length=%s",
                      len(_req_files), request.content_length if request else 0)
-    check_daily_limit()
 
-    files_dict = _collect_files_from_request()
+    # 每日免费额度：以前只调用不判断返回值，等于没有限额。现在超限直接 429。
+    # VIP 由 check_daily_limit 返回 (True, -1)，不受影响。
+    _allowed, _remaining = check_daily_limit()
+    if not _allowed:
+        from .constants import DAILY_LIMIT_REGISTERED, DAILY_LIMIT_FREE
+        _limit = DAILY_LIMIT_REGISTERED if session.get('user_id') else DAILY_LIMIT_FREE
+        return jsonify({
+            'error': '今日免费检测次数已用完，升级会员可继续使用',
+            'code': 'daily_limit_reached',
+            'limit': _limit,
+            'remaining': 0,
+            'upgrade_url': '/pricing',
+        }), HTTP_TOO_MANY_REQUESTS
+
+    try:
+        files_dict = _collect_files_from_request()
+    except ArchiveLimitError as e:
+        # 超限必须明确说清楚是哪个上限，不能降级成「请上传文件」这种无效提示
+        return jsonify({
+            'error': str(e),
+            'code': 'archive_limit_exceeded',
+            'max_bytes': SCAN_MAX_BYTES,
+            'max_entries': SCAN_ARCHIVE_MAX_ENTRIES,
+        }), HTTP_ENTITY_TOO_LARGE
     if not files_dict:
         return jsonify({'error': '请上传文件或粘贴代码'}), HTTP_BAD_REQUEST
 
@@ -938,7 +1005,9 @@ def _async_scan_fail(scan_id, user_id, credits_cost, err):
     # 状态守卫（2026-12-26）：只有仍在途的单才允许落 failed。
     # 已被收割/判死/取消的单，失败结果晚到时不得覆盖，也不得二次退款。
     changed = _db.execute(
-        "UPDATE scans SET scan_status='failed', scan_error=? "
+        "UPDATE scans SET scan_status='failed', scan_error=?, "
+        "duration_seconds=MAX(0, ROUND((julianday('now','localtime') - "
+        "julianday(COALESCE(started_at, created_at))) * 86400, 2)) "
         "WHERE scan_id=? AND scan_status IN ('pending','running')",
         (err_msg, scan_id)).rowcount
     _db.commit()
@@ -950,7 +1019,7 @@ def _async_scan_fail(scan_id, user_id, credits_cost, err):
         for _ra in range(3):
             try:
                 grant_credits(user_id, credits_cost, ref_type="scan_refund",
-                              ref_id="scan_failed", remark="Scan engine failed refund")
+                              ref_id=str(scan_id), remark="Scan engine failed refund")
                 break
             except Exception:
                 if _ra == 2:
@@ -992,7 +1061,9 @@ def _async_scan_success(scan_id, user_id, files_dict, total_lines, results, vip)
     # 状态守卫（2026-12-26）：被判死/取消后晚到的成功结果不能再翻回 completed
     changed = _db.execute(
         "UPDATE scans SET results=?, score=?, grade=?, issue_count=?, "
-        "scan_status='completed', scan_progress=?, scan_progress_text=? "
+        "scan_status='completed', scan_progress=?, scan_progress_text=?, "
+        "duration_seconds=MAX(0, ROUND((julianday('now','localtime') - "
+        "julianday(COALESCE(started_at, created_at))) * 86400, 2)) "
         "WHERE scan_id=? AND scan_status IN ('pending','running')",
         (json.dumps(results, ensure_ascii=False), score, grade,
          results["total_issues"], 100, "扫描完成", scan_id)).rowcount
@@ -1100,7 +1171,7 @@ def scan_status(scan_id):
 
     db = get_db()
     row = db.execute(
-        "SELECT scan_status, scan_progress, scan_progress_text, scan_error, score, grade, issue_count, scan_progress_events, files_meta FROM scans WHERE scan_id = ?",
+        "SELECT scan_status, scan_progress, scan_progress_text, scan_error, score, grade, issue_count, scan_progress_events, files_meta, created_at, started_at, duration_seconds FROM scans WHERE scan_id = ?",
         (scan_id,)
     ).fetchone()
 
@@ -1126,6 +1197,12 @@ def scan_status(scan_id):
         "progress": progress,
         "progress_text": progress_text,
         "progress_source": "engine",
+        # 与 API 状态接口同口径：submitted_at 是原始提交时间，
+        # elapsed_seconds 是真实总耗时（排队 + 执行）
+        "submitted_at": row[9],
+        "started_at": row[10],
+        "elapsed_seconds": int(total_elapsed_seconds(
+            row[9], row[10], row[11], status)),
     }
     try:
         _snap = json.loads(row[7]) if row[7] else {}
@@ -1165,13 +1242,15 @@ def _do_async_scan(files_dict, brain_ids, language, vip, user_id, credits_cost, 
     file_count = len(files_dict)
 
     db = get_db()
-    db.execute("INSERT INTO scans (scan_id, user_id, title, file_count, files_meta, results, score, grade, issue_count, language, credits_spent, total_lines, scan_mode, source, scan_status, scan_progress, scan_progress_text, team_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    db.execute("INSERT INTO scans (scan_id, user_id, title, file_count, files_meta, results, score, grade, issue_count, language, credits_spent, total_lines, scan_mode, source, scan_status, scan_progress, scan_progress_text, team_id, created_at, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                (scan_id, user_id, title, file_count,
                 json.dumps(list(files_dict.keys()), ensure_ascii=False),
                 "[]", 0, "", 0, language,
                 credits_cost if user_id else 0,
                 total_lines, scan_mode, source,
-                "pending", 5, "正在准备扫描", team_id))
+                "pending", 5, "正在准备扫描", team_id,
+                datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
     db.commit()
 
     ok = job_manager.submit(

@@ -115,25 +115,50 @@ def _now_str():
 # Daily usage（不变）
 # ============================================================
 
+def _daily_usage_ip():
+    """每日额度记账用的客户端 IP。
+
+    两个历史坑（2026-12-26 修）：
+    1) 原来直接 `request.remote_addr`。反代下它是 127.0.0.1，所有人共用一个
+       匿名额度桶；nginx 直接监听 443 后真实 IP 在 X-Real-IP。这里复用
+       login_guard.client_ip()（唯一取信口径），拿不到时用固定串。
+    2) 拿不到 IP 时原值是 NULL。SQLite 的 UNIQUE(date,user_id,ip) 里 NULL
+       互不相等，匿名行永远冲突不上，count 从来不会累加——额度等于没限。
+       所以这里**永不返回 NULL**。
+    """
+    try:
+        from .login_guard import client_ip as _trusted_client_ip
+        ip = _trusted_client_ip()
+    except Exception:
+        ip = (request.remote_addr or '')
+    return (ip or 'unknown')[:64]
+
+
 def get_daily_usage():
-    """获取今日使用次数"""
+    """获取今日使用次数。
+
+    用 SUM 而不是取单行：历史上同一 (date,user) 可能因不同 IP 留下多行，
+    只读一行会低估用量、把已超限的用户放进来。
+    """
     db = get_db()
     today = datetime.now().strftime('%Y-%m-%d')
     user_id = session.get('user_id')
-    ip = request.remote_addr
+    ip = _daily_usage_ip()
 
     if user_id:
         row = db.execute(
-            'SELECT count FROM daily_usage WHERE date = ? AND user_id = ?',
+            'SELECT COALESCE(SUM(count), 0) FROM daily_usage '
+            'WHERE date = ? AND user_id = ?',
             (today, user_id)
         ).fetchone()
     else:
         row = db.execute(
-            'SELECT count FROM daily_usage WHERE date = ? AND ip = ? AND user_id IS NULL',
+            'SELECT COALESCE(SUM(count), 0) FROM daily_usage '
+            'WHERE date = ? AND user_id IS NULL AND COALESCE(ip, \'\') = ?',
             (today, ip)
         ).fetchone()
 
-    return row['count'] if row else 0
+    return int(row[0] or 0) if row else 0
 
 
 def check_daily_limit():
@@ -148,26 +173,32 @@ def check_daily_limit():
 
 
 def increment_daily_usage():
-    """增加今日使用次数"""
+    """增加今日使用次数（按逻辑唯一键幂等累加）。
+
+    不再依赖 `ON CONFLICT(date,user_id,ip)`：匿名行 user_id 为 NULL 时
+    唯一约束不生效，写入会不断产生新行而不是累加。
+    """
     db = get_db()
     today = datetime.now().strftime('%Y-%m-%d')
     user_id = session.get('user_id')
-    ip = request.remote_addr
+    ip = _daily_usage_ip()
 
     if user_id:
-        db.execute('''
-            INSERT INTO daily_usage (date, user_id, ip, count)
-            VALUES (?, ?, ?, 1)
-            ON CONFLICT(date, user_id, ip)
-            DO UPDATE SET count = count + 1
-        ''', (today, user_id, ip))
+        key_sql, key_params = 'date = ? AND user_id = ?', (user_id,)
     else:
-        db.execute('''
-            INSERT INTO daily_usage (date, user_id, ip, count)
-            VALUES (?, NULL, ?, 1)
-            ON CONFLICT(date, user_id, ip)
-            DO UPDATE SET count = count + 1
-        ''', (today, ip))
+        key_sql, key_params = ('date = ? AND user_id IS NULL AND COALESCE(ip, \'\') = ?',
+                               (ip,))
+    # 先尝试累加已存在的那一行（取最早的 id，避免历史重复行被一起加）
+    cur = db.execute(
+        'UPDATE daily_usage SET count = count + 1 WHERE id = ('
+        '  SELECT MIN(id) FROM daily_usage WHERE ' + key_sql + ')',
+        (today,) + key_params
+    )
+    if cur.rowcount == 0:
+        db.execute(
+            'INSERT INTO daily_usage (date, user_id, ip, count) VALUES (?, ?, ?, 1)',
+            (today, user_id, ip)
+        )
     db.commit()
 
 

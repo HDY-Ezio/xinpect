@@ -251,3 +251,38 @@ def completed_payloads(conn, scan_id):
         if isinstance(data, dict):
             out.append(data)
     return out
+
+
+def clear_payloads(conn, scan_id):
+    """终态后清空片级重负载（2026-12-26 保留策略）。
+
+    终态（completed/failed/cancelled）意味着合并结果已经写进 scans.results，
+    片输入代码和片结果 JSON 不再有续跑价值，留着只会让库无限膨胀——
+    一次 4 万行扫描的 input_json + result_json 可达几十 MB。
+    只清 payload，保留 status/lines/attempts/finished_at 供审计与排障。
+    """
+    cur = conn.execute(
+        "UPDATE scan_chunks SET input_json=NULL, result_json=NULL WHERE scan_id=?",
+        (scan_id,))
+    conn.commit()
+    return cur.rowcount
+
+
+def purge_orphans(conn, apply=False):
+    """兜底清理孤儿片行：scan_id 在 scans 里已不存在（历史清库/删号残留）。
+
+    apply=False 只统计（dry-run）。返回待删/已删行数。
+    """
+    orphan_sql = ("SELECT COUNT(*) FROM scan_chunks WHERE scan_id NOT IN "
+                  "(SELECT scan_id FROM scans WHERE scan_id IS NOT NULL)")
+    try:
+        n = int(conn.execute(orphan_sql).fetchone()[0] or 0)
+    except Exception:
+        return 0
+    if not n or not apply:
+        return n
+    conn.execute(
+        "DELETE FROM scan_chunks WHERE scan_id NOT IN "
+        "(SELECT scan_id FROM scans WHERE scan_id IS NOT NULL)")
+    conn.commit()
+    return n

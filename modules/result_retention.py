@@ -153,6 +153,27 @@ def survey(db_path, now=None):
     }
 
 
+def _purge_chunk_orphans(website_db_path, dry_run=False):
+    """兜底清 scan_chunks 孤儿行（片级保留策略，2026-12-26）。
+
+    正常路径在扫描终态时会把 input_json/result_json 清空；这里处理的是
+    「scans 行已经不存在、片行还留着」的残渣（历史清库/删号/异常退出）。
+    """
+    if not website_db_path or not os.path.exists(website_db_path):
+        return 0
+    conn = _connect(website_db_path)
+    try:
+        if not _table_exists(conn, 'scan_chunks'):
+            return 0
+        try:
+            from . import scan_chunks as _chunks
+            return int(_chunks.purge_orphans(conn, apply=not dry_run) or 0)
+        except Exception:
+            return 0
+    finally:
+        conn.close()
+
+
 def purge(db_path=None, website_db_path=None, now=None, dry_run=False,
           batch_size=BATCH_SIZE, sleep_seconds=BATCH_SLEEP_SECONDS,
           force=False):
@@ -201,6 +222,8 @@ def purge(db_path=None, website_db_path=None, now=None, dry_run=False,
                 'deleted_code_rows': s['expired_code_rows'],
                 'elapsed_seconds': round(time.time() - started, 2),
             })
+            report['chunk_orphans'] = _purge_chunk_orphans(
+                website_db_path, dry_run=True)
             report['size_after'] = report['size_before']
             return report
 
@@ -241,6 +264,10 @@ def purge(db_path=None, website_db_path=None, now=None, dry_run=False,
                 report['orphan_code_rows'] = int(orphans)
     finally:
         conn.close()
+
+    # 网站库的片级残渣：与结果库同一轮清理，避免两套保留策略各自为政
+    report['deleted_chunk_orphans'] = _purge_chunk_orphans(
+        website_db_path, dry_run=False)
 
     report['size_after'] = os.path.getsize(db_path)
     report['elapsed_seconds'] = round(time.time() - started, 2)

@@ -23,6 +23,7 @@ from .constants import (
     SCAN_MAX_FILES, SCAN_MAX_BYTES, SCAN_MAX_LINES,
 )
 from .db import get_db, init_db, is_admin_user
+from .helpers import total_elapsed_seconds
 from .scanner import call_scanner, ScanEngineError, compute_chunk_budget
 from . import scan_chunks as _scan_chunks
 from .scoring import (
@@ -330,6 +331,9 @@ def _save_api_scan_history(db, scan_ctx, score, grade):
             if len(file_names) > 1 else file_names[0]
         )
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        # scan_id 由调用方给定（退款 ref_id 与历史记录共用一个 id），缺省才生成
+        scan_id = scan_ctx.get('scan_id') or _uuid.uuid4().hex
+        scan_ctx['scan_id'] = scan_id
         db.execute(
             "INSERT INTO scans "
             "(scan_id, user_id, title, file_count, files_meta, results, "
@@ -338,7 +342,7 @@ def _save_api_scan_history(db, scan_ctx, score, grade):
             "content_hash, duration_seconds, is_replay) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                _uuid.uuid4().hex, user_id, title, len(code_files),
+                scan_id, user_id, title, len(code_files),
                 json.dumps(file_names, ensure_ascii=False),
                 json.dumps(scan_ctx['result'], ensure_ascii=False),
                 score, grade,
@@ -353,6 +357,7 @@ def _save_api_scan_history(db, scan_ctx, score, grade):
         db.commit()
     except Exception as e:
         logger.exception(f"Failed to save API scan history: {e}")
+    return scan_ctx.get('scan_id')
 
 
 # ============================================================
@@ -623,6 +628,24 @@ def _slot_limit():
     return max(1, min(n, 8))
 
 
+def active_scan_count(db=None):
+    """当前全局在途扫描数（pending|running）。
+
+    统一槽位计数的唯一入口：API 排队调度、免登录试扫都读它，
+    否则两条入口各数一套，合起来就会超过引擎并发。
+    """
+    try:
+        if db is None:
+            from .db import get_db
+            db = get_db()
+        row = db.execute(
+            "SELECT COUNT(*) FROM scans WHERE scan_status IN (%s)"
+            % IN_FLIGHT_SQL).fetchone()
+        return int(row[0] or 0) if row else 0
+    except Exception:
+        return 0
+
+
 def _queue_order_sql(alias='s'):
     """排队优先级：小任务优先（快速通道），大任务排队超 10 分钟升级防饿死。
 
@@ -852,9 +875,7 @@ def _dispatch_queued_scans():
     db = get_db()
     limit = _slot_limit()
     for _ in range(limit + 2):
-        running = db.execute(
-            "SELECT COUNT(*) FROM scans WHERE scan_status IN (%s)"
-            % IN_FLIGHT_SQL).fetchone()[0]
+        running = active_scan_count(db)
         if running >= limit:
             break
         row = db.execute(
@@ -1154,7 +1175,40 @@ def _finalize_scan_success(scan_id, results_json, score, grade, issue_count,
         params.append(int(epoch))
     cur = db.execute(sql, tuple(params))
     db.commit()
+    if cur.rowcount == 1:
+        # 终态保留策略：合并结果已进 scans.results，片级重负载可以清掉了
+        try:
+            _scan_chunks.clear_payloads(db, scan_id)
+        except Exception:
+            pass
     return cur.rowcount == 1
+
+
+def _refund_once(db, user_id, scan_id, amount, remark):
+    """扫描积分退款（ref_id 统一 scan_id，幂等）。
+
+    产品口径（2026-12-26）：
+    - 新流水的 ref_id 一律是 scan_id，能直接挂回具体扫描任务；
+    - 2026-12-26 之前的历史流水写的是 key_id，**不回填、不改写**，
+      对账时按 `ref_id IN (scan_id, key_id)` 两段都匹配即可；
+    - 这里按 (user_id, ref_id=scan_id) 查重，重复调用不会二次退款。
+    """
+    if not user_id or not amount or amount <= 0:
+        return False
+    try:
+        dup = db.execute(
+            "SELECT 1 FROM credit_transactions WHERE user_id=? AND type='grant' "
+            "AND ref_type IN ('refund','scan_refund') AND ref_id=? LIMIT 1",
+            (user_id, str(scan_id))).fetchone()
+        if dup:
+            logger.info('[积分] 退款已记账，跳过 user_id=%s scan_id=%s',
+                        user_id, scan_id)
+            return True
+    except Exception as e:
+        # 查重失败不阻断退款（fail-open：宁可重复也不漏退）
+        logger.warning('[积分] 退款查重失败 user_id=%s: %s', user_id, e)
+    return bool(grant_credits(user_id, amount, ref_type='refund',
+                              ref_id=str(scan_id), remark=remark))
 
 
 def _fail_scan_once(scan_id, error, epoch=None, refund=True,
@@ -1192,19 +1246,21 @@ def _fail_scan_once(scan_id, error, epoch=None, refund=True,
         if cur.rowcount == 1:
             try:
                 _scan_chunks.abandon_chunks(db, scan_id)
+                _scan_chunks.clear_payloads(db, scan_id)
             except Exception:
                 pass
         return cur.rowcount == 1
     # 失败是终态：作废未完成片，杜绝旧执行者的迟到写入
     try:
         _scan_chunks.abandon_chunks(db, scan_id)
+        _scan_chunks.clear_payloads(db, scan_id)
     except Exception:
         pass
     row = db.execute("SELECT user_id, credits_spent FROM scans WHERE scan_id=?",
                      (scan_id,)).fetchone()
     if row and (row['credits_spent'] or 0) > 0:
-        grant_credits(row['user_id'], row['credits_spent'], ref_type='refund',
-                      ref_id=str(scan_id), remark='API扫描失败退款')
+        _refund_once(db, row['user_id'], scan_id, row['credits_spent'],
+                     'API扫描失败退款')
         db.commit()
     return True
 
@@ -1226,6 +1282,10 @@ def _mark_scan_cancelled(db, scan_id, message, statuses=('pending', 'running')):
     if cur.rowcount != 1:
         return False
     _scan_chunks.abandon_chunks(db, scan_id)
+    try:
+        _scan_chunks.clear_payloads(db, scan_id)
+    except Exception:
+        pass
     return True
 
 
@@ -1782,12 +1842,9 @@ def _status_queued(resp, db, row, scan_id):
     resp['fast_lane'] = (row['total_lines'] or 0) <= 2000
     # 预计等待：SQL 聚合（在途 pending|running + 排队 queued 一起算）
     resp['estimated_wait_seconds'] = _queued_wait_seconds(db)
-    try:
-        _qt0 = datetime.strptime((row['created_at'] or '')[:19], '%Y-%m-%d %H:%M:%S')
-        resp['elapsed_seconds'] = int(max(
-            0.0, (datetime.now() - _qt0).total_seconds()))
-    except Exception:
-        pass
+    # 耗时口径：elapsed 从提交时间算起（排队也算客户在等）
+    resp['elapsed_seconds'] = int(total_elapsed_seconds(
+        row['created_at'], row['started_at'], row['duration_seconds'], 'queued'))
     resp['message'] = (
         '排队中（不扣积分）。%s轮到自动开始；可随时免费取消'
         % ('小任务优先通道，' if (row['total_lines'] or 0) <= 2000 else ''))
@@ -1798,11 +1855,9 @@ def _status_pending(resp, row):
     """执行中状态：补充已用时、预计剩余。"""
     resp['credits_used'] = row['credits_spent'] or 0
     _est = _estimate_scan_seconds(row['total_lines'], row['tb'])
-    try:
-        _t0 = datetime.strptime((row['created_at'] or '')[:19], '%Y-%m-%d %H:%M:%S')
-        _elapsed = max(0.0, (datetime.now() - _t0).total_seconds())
-    except Exception:
-        _elapsed = 0.0
+    # elapsed 是真实总耗时（排队 + 已执行），不是只算引擎时间
+    _elapsed = total_elapsed_seconds(
+        row['created_at'], row['started_at'], row['duration_seconds'], 'pending')
     resp['elapsed_seconds'] = int(_elapsed)
     resp['estimated_total_seconds'] = int(_est)
     resp['estimated_remaining_seconds'] = max(0, int(_est - _elapsed))
@@ -1833,6 +1888,10 @@ def _status_completed(resp, row):
         resp.update(full)
         resp['status'] = 'completed'
         resp['credits_used'] = row['credits_spent'] or 0
+        # 终态 elapsed：排队 + 执行（固定值，不随刷新变大）
+        resp['elapsed_seconds'] = int(total_elapsed_seconds(
+            row['created_at'], row['started_at'], row['duration_seconds'], 'completed'))
+        resp['duration_seconds'] = round(float(row['duration_seconds'] or 0), 2)
     except Exception as e:
         resp['result_error'] = '结果重建失败: %s' % e
         resp['score'] = row['score']
@@ -1851,7 +1910,8 @@ def api_scan_status(scan_id):
     row = db.execute(
         "SELECT user_id, scan_status, scan_progress, scan_progress_text, scan_error, "
         "score, grade, issue_count, results, credits_spent, created_at, total_lines, "
-        "file_count, files_meta, language, rowid AS rid, COALESCE(total_bytes, 0) AS tb "
+        "file_count, files_meta, language, rowid AS rid, COALESCE(total_bytes, 0) AS tb, "
+        "started_at, duration_seconds "
         "FROM scans WHERE scan_id=?",
         (scan_id,)).fetchone()
     if not row or row['user_id'] != user_info['user_id']:
@@ -1860,7 +1920,9 @@ def api_scan_status(scan_id):
     resp = {'scan_id': scan_id, 'status': st,
             'progress': row['scan_progress'] or 0,
             'progress_text': row['scan_progress_text'] or '',
-            'submitted_at': row['created_at']}
+            # 提交时间永远取 created_at；started_at 是真正开始执行的时间
+            'submitted_at': row['created_at'],
+            'started_at': row['started_at']}
     if row['scan_error']:
         resp['error'] = row['scan_error']
     if st == 'queued':
@@ -1871,6 +1933,8 @@ def api_scan_status(scan_id):
         _status_completed(resp, row)
     elif st in ('failed', 'cancelled'):
         resp['credits_used'] = row['credits_spent'] or 0
+        resp['elapsed_seconds'] = int(total_elapsed_seconds(
+            row['created_at'], row['started_at'], row['duration_seconds'], st))
     return jsonify(resp)
 
 
@@ -2121,8 +2185,8 @@ def _start_async_scan(user_id, key_id, code_files, language, user_thresholds,
                         (str(e)[:500], scan_id))
                     _db.commit()
                     if credits_used > 0:
-                        grant_credits(user_id, credits_used, ref_type='refund',
-                                      ref_id=str(key_id), remark='API扫描失败退款')
+                        _refund_once(_db, user_id, scan_id, credits_used,
+                                     'API扫描失败退款')
                         _db.commit()
             except Exception as e2:
                 logger.exception('_bg_scan 收尾失败: %s (原异常: %s)', e2, e)
@@ -2156,22 +2220,23 @@ def _run_sync_scan(user_id, key_id, code_files, language, user_thresholds,
                    total_lines, content_hash, credits_used):
     """同步扫描：<100KB 阻塞执行。成功返回 (issues, result)；失败返回 (None, response, 503)。"""
     db = get_db()
+    # 退款 ref_id 统一用 scan_id（2026-12-26 产品口径）。
+    # 同步失败原来没有 scan_id，只能拿 key_id 当参考——同一个 key 的多次失败
+    # 因此无法区分，对账时也挂不回具体任务。这里先生成 id，退款与失败留痕共用。
+    import uuid as _uuid_sync
+    _fid = 'api_scan_%d_%s_%d' % (int(time.time() * 1000),
+                                  _uuid_sync.uuid4().hex[:8], user_id or 0)
     try:
         _sync_issues, result = _execute_scan_in_chunks(
             None, code_files, language, user_thresholds, user_id, total_lines)
         return _sync_issues, result
     except ScanEngineError as e:
         if credits_used > 0:
-            grant_credits(
-                user_id, credits_used,
-                ref_type='refund', ref_id=str(key_id),
-                remark='API扫描失败退款',
-            )
+            _refund_once(db, user_id, _fid, credits_used, 'API扫描失败退款',
+                         legacy_key_id=key_id)
         # 5.1 修复（2026-10-23）：同步失败也留痕——扣过费的扫描必须有账可查，
         # 不能只退款了事（历史上 43% 失败率无任何扫描记录，客户无从对账）
         try:
-            import uuid as _uuid2
-            _fid = _uuid2.uuid4().hex
             _fnames = list(code_files.keys())
             db.execute(
                 "INSERT INTO scans (scan_id, user_id, title, file_count, "
@@ -2266,12 +2331,17 @@ def api_scan():
     issues = result.get('issues', [])
 
     # 6. 构建响应 + 保存历史
+    import uuid as _uuid_sync2
     scan_ctx = {
         'issues': issues, 'result': result, 'code_files': code_files,
         'total_lines': total_lines, 'scan_cost': credits_used,
         'user_id': user_id, 'language': language,
         'content_hash': content_hash,
         'duration_seconds': time.time() - _t_start,
+        # 退款 ref_id 与历史记录共用同一个 scan_id（2026-12-26 口径）
+        'scan_id': 'api_scan_%d_%s_%d' % (int(time.time() * 1000),
+                                          _uuid_sync2.uuid4().hex[:8],
+                                          user_id or 0),
     }
     try:
         response, score = _build_scan_response(scan_ctx)
@@ -2281,7 +2351,8 @@ def api_scan():
         import traceback
         app.logger.error('API scan result error: %s\n%s', e, traceback.format_exc())
         if credits_used > 0:
-            grant_credits(user_id, credits_used, ref_type='refund', ref_id=str(key_id), remark='API scan result error refund')
+            _refund_once(db, user_id, scan_ctx['scan_id'], credits_used,
+                         'API scan result error refund')
             db.commit()
         return jsonify({'error': 'Scan result error, credits refunded'}), 500
 

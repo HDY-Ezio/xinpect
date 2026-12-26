@@ -71,7 +71,7 @@ if [ "$BRAINS" = "10" ]; then lp "绿版 10 个扫描大脑全部加载（7 大�
 else lf "扫描大脑加载" "brains=$BRAINS (期望10)"; fi
 
 # 网站API
-for ep_info in "队列状态:/api/queue/overview:8621" "健康检查:/health:8621"; do
+for ep_info in "健康检查:/health:8621"; do
     name="${ep_info%%:*}"; rest="${ep_info#*:}"; ep="${rest%%:*}"; port="${rest##*:}"
     CODE=$(curl -sf -o /dev/null -w "%{http_code}" "http://localhost:${port}${ep}" -m 5 2>/dev/null)
     if [ "$CODE" = "200" ]; then lp "$name ($ep)"; else lf "$name ($ep)" "HTTP $CODE"; fi

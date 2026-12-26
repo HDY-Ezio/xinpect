@@ -758,66 +758,12 @@
 
 
     function doStartScan() {
-        console.log('[Upload] doStartScan - 检查队列');
-        scanBtn.disabled = true;
-        var front = scanBtn.querySelector('.btn3d-front'); if (front) front.textContent = '检测中...';
-
-        // 排队系统：检查队列负载
-        fetch('/api/queue/overview')
-            .then(function(r) { return r.ok ? r.json() : null; })
-            .then(function(q) {
-                if (q && q.success && q.available_slots === 0 && q.queued > 2) {
-                    console.log('[Queue] 队列已满，走排队流程');
-                    submitToQueue();
-                } else {
-                    console.log('[Queue] 队列有空位或空闲，直接扫描');
-                    submitScanNormally();
-                }
-            })
-            .catch(function(e) {
-                console.warn('[Queue] 检查失败，降级直接扫描:', e);
-                submitScanNormally();
-            });
-    }
-
-    function submitToQueue() {
-        var projectName = '';
-        if (state.mode === 'file' && state.files.length > 0) {
-            projectName = state.files[0].name;
-            if (state.files.length > 1) projectName += ' 等' + state.files.length + '个文件';
-        } else {
-            var fnInput = document.getElementById('file-name-input');
-            projectName = (fnInput ? fnInput.value : '') || '粘贴代码';
-        }
-
-        var queueForm = new FormData();
-        queueForm.append('project_name', projectName);
-        queueForm.append('scan_mode', currentScanMode || 'smart');
-        var langSel = document.getElementById('lang-select');
-        queueForm.append('language', langSel ? langSel.value : 'auto');
-
-        if (state.mode === 'file') {
-            state.files.forEach(function(f) { queueForm.append('files', f, f.name); });
-        } else {
-            queueForm.append('code', state.codeText);
-        }
-
-        fetch('/api/queue/submit', {
-            method: 'POST',
-            headers: { 'X-CSRF-Token': getCsrfToken() },
-            body: queueForm
-        }).then(function(r) { return r.json(); })
-        .then(function(data) {
-            if (data.success && data.task_id) {
-                window.location.href = '/queue/status?task_id=' + data.task_id;
-            } else {
-                console.warn('[Queue] 排队失败，降级直接扫描:', data.error);
-                submitScanNormally();
-            }
-        }).catch(function(e) {
-            console.warn('[Queue] 请求失败，降级直接扫描:', e);
-            submitScanNormally();
-        });
+        console.log('[Upload] doStartScan');
+        // 2026-12-26：排队系统已下线（生产从未启用、无 Redis）。
+        // 以前这里先探 /api/queue/overview 再决定是否「排队」，接口一删就成了
+        // 每次扫描前多一次必然失败的请求。现在直接走主扫描链路，
+        // 忙碌时由后端按槽位返回 429/排队状态，前端不再自建第二套队列。
+        submitScanNormally();
     }
 
     function submitScanNormally() {
@@ -891,6 +837,12 @@
             // 原判断恒 false 导致弹窗永不触发。改为以 credits_needed 字段为确定性标志。
             if (d.credits_needed !== undefined || d.code === 'INSUFFICIENT_CREDITS') {
                 showInsufficientModal(d.credits_needed || 0, d.credits_balance || 0);
+            } else if (d.code === 'daily_limit_reached') {
+                // 每日免费额度用完：明确告知并给升级入口（后端 429）
+                flash(d.error || '今日免费检测次数已用完', 'error');
+                setTimeout(function() {
+                    window.location.href = d.upgrade_url || '/pricing';
+                }, 1500);
             } else {
                 flash(error.message || '检测失败，请重试', 'error');
             }

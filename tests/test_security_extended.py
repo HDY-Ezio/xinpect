@@ -203,12 +203,6 @@ class TestInfoLeakage:
 class TestMissingEndpoints:
     """补齐原先未覆盖的API端点"""
 
-    def test_queue_overview(self):
-        """队列状态API可达"""
-        import requests
-        resp = requests.get(f"{WEBSITE_URL}/api/queue/overview", timeout=10)
-        assert resp.status_code == 200
-
     def test_api_admin_monitoring_requires_admin(self):
         """admin监控接口需要admin权限"""
         import requests

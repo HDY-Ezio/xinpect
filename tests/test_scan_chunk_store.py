@@ -181,7 +181,10 @@ def test_long_scan_persists_chunks_and_keeps_lease():
 
     assert len(chunks) == 3, '8 个 600 行文件应切 3 片，实际 %d' % len(chunks)
     assert all(c['status'] == 'completed' for c in chunks), '有片没有落库'
-    assert all(c['result_json'] for c in chunks), '片结果为空'
+    # 2026-12-26 保留策略：终态后片级 payload（input/result）必须清空，
+    # 合并结果只保留在 scans.results；状态与行数仍可审计。
+    assert all(c['result_json'] is None and c['input_json'] is None for c in chunks), \
+        '终态后片级重负载未清空'
     assert len(calls) == 3, '引擎调用次数应等于片数，实际 %d' % len(calls)
     assert any('第 1/3 片' in t for t in texts), '多片进度没显示片号：%s' % texts[:2]
     assert row['scan_status'] == 'completed'
