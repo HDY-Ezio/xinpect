@@ -9,6 +9,8 @@ status/
 backups/
 *.db.gz
 *.sqlite3
+xinpect.db-shm
+xinpect.db-wal
 *.dump
 *.md5
 
