@@ -147,8 +147,50 @@ def _do_http(method, url, **kwargs):
 
 
 
+def total_elapsed_seconds(created_at, started_at=None, duration_seconds=None,
+                          status=None):
+    """扫描真实总耗时（秒）= 排队 + 执行。
+
+    口径唯一（2026-12-26 产品口径）：
+    - submitted_at 就是 created_at，永远是客户提交的时间，不被认领覆盖；
+    - 排队/执行中：now - created_at（自然包含排队时间）；
+    - 终态：排队时长(started_at - created_at) + 执行时长(duration_seconds)，
+      这样完成后数值固定，不会越刷新越大；缺 started_at 的旧数据退回
+      duration_seconds，再缺就按 now-created_at 兜底。
+    """
+    def _parse(v):
+        if not v:
+            return None
+        try:
+            return datetime.strptime(str(v)[:19], '%Y-%m-%d %H:%M:%S')
+        except (ValueError, TypeError):
+            return None
+
+    created = _parse(created_at)
+    started = _parse(started_at)
+    duration = None
+    try:
+        if duration_seconds is not None:
+            duration = max(0.0, float(duration_seconds))
+    except (TypeError, ValueError):
+        duration = None
+
+    terminal = status in ('completed', 'failed', 'cancelled')
+    if terminal and duration is not None:
+        queue = (started - created).total_seconds() if (started and created) else 0.0
+        return max(0.0, queue) + duration
+    if not created:
+        return duration or 0.0
+    return max(0.0, (datetime.now() - created).total_seconds())
+
+
 def send_alert_email(subject, body):
-    """发送告警邮件给管理员"""
+    """发送告警邮件给管理员。
+
+    收件人只来自 ALERT_EMAIL（2026-12-26：去掉源码里的默认收件人）。
+    以前缺配置就退到写死的个人邮箱，等于把告警发给一个没人维护的地址，
+    也把内部邮箱写进了源码。现在缺任何一项配置都明确记 error 并返回 False。
+    """
     import os
     import smtplib
     from email.mime.text import MIMEText
@@ -156,12 +198,15 @@ def send_alert_email(subject, body):
     # 安全修复(2026-10-20)：删除源码里的邮箱授权码。
     # 凭证只允许来自进程环境（systemd 已注入 SMTP_USER/SMTP_PASSWORD），
     # 缺配置就明确报错，不再用硬编码兜底——源码一旦外流即等于凭证外流。
-    ADMIN_EMAIL = os.environ.get("ALERT_EMAIL", "hdyabcd@163.com")
+    ADMIN_EMAIL = (os.environ.get("ALERT_EMAIL") or "").strip()
     SMTP_SERVER = os.environ.get("SMTP_HOST", "smtp.163.com")
     SMTP_PORT = int(os.environ.get("SMTP_PORT", "465"))
     SMTP_USER = os.environ.get("SMTP_USER", "")
     SMTP_PASS = os.environ.get("SMTP_PASSWORD", "")
 
+    if not ADMIN_EMAIL:
+        logger.error("告警邮件未发送：ALERT_EMAIL 未配置")
+        return False
     if not SMTP_USER or not SMTP_PASS:
         logger.error("告警邮件未发送：SMTP_USER / SMTP_PASSWORD 未配置")
         return False

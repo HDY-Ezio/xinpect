@@ -36,7 +36,7 @@ DEFAULT_LEDGER = "/var/log/xinpect/site_baseline.log"
 INCLUDE = (
     "app.py", "design.md",
     "templates", "static", "content", "scripts", "modules", "tests",
-    "config", "queue_system", "ops", "codeact", "docker-deploy", "monitoring",
+    "config", "ops", "codeact", "docker-deploy", "monitoring",
 )
 # 根级其余交付文件按语义类别收，不逐个点名文件名：
 # 点名会漏 —— 根级新增一个 .py 不会有人记得回来补 INCLUDE。

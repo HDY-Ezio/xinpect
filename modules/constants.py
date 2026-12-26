@@ -130,6 +130,13 @@ MAX_CODE_LENGTH = 50000  # 单文件最大字符数（WXML 小程序模板专用
 SCAN_MAX_FILES = 500        # 单次最多文件数
 SCAN_MAX_BYTES = 10 * 1024 * 1024  # 单次总代码量 10MB
 SCAN_MAX_LINES = 200000     # 单次有效行数上限
+# 压缩包条目上限（防 zip bomb：几 KB 的包塞几十万个小文件）。
+# 可配置；累计解压字节另受 SCAN_MAX_BYTES 约束。
+try:
+    SCAN_ARCHIVE_MAX_ENTRIES = int(
+        os.environ.get('SCAN_ARCHIVE_MAX_ENTRIES', '') or 10000)
+except (TypeError, ValueError):
+    SCAN_ARCHIVE_MAX_ENTRIES = 10000
 RESET_CODE_EXPIRY_MINUTES = 15
 SCAN_TIMEOUT_SECONDS = 300
 REPORT_TIMEOUT_SECONDS = 30
@@ -158,6 +165,7 @@ HTTP_PAYMENT_REQUIRED = 402
 HTTP_FORBIDDEN = 403
 HTTP_NOT_FOUND = 404
 HTTP_ENTITY_TOO_LARGE = 413
+HTTP_TOO_MANY_REQUESTS = 429
 HTTP_INTERNAL_ERROR = 500
 HTTP_SERVICE_UNAVAILABLE = 503
 
@@ -310,8 +318,17 @@ MENFANG_BASE_URL = os.environ.get('MENFANG_BASE_URL', 'http://127.0.0.1:8612')
 
 # 每日检测次数限制（v5.4.3 取消免费版次数限制，让用户无门槛使用）
 # 免费版无次数、无文件数限制，纯规则引擎零边际成本，用得越多越有利于转化
-DAILY_LIMIT_FREE = 999999       # 未登录用户（不限制）
-DAILY_LIMIT_REGISTERED = 999999  # 注册免费用户（不限制）
+# 2026-12-26：额度现在会真正强制执行（超限 429）。默认值保持「不限制」，
+# 需要限额时用环境变量配置，不必改代码重新发布。
+def _daily_limit_env(name, default):
+    try:
+        return int(os.environ.get(name, '') or default)
+    except (TypeError, ValueError):
+        return default
+
+
+DAILY_LIMIT_FREE = _daily_limit_env('XINPECT_DAILY_LIMIT_FREE', 999999)
+DAILY_LIMIT_REGISTERED = _daily_limit_env('XINPECT_DAILY_LIMIT_REGISTERED', 999999)
 
 # ============================================================
 # 积分制配置（v1.5）

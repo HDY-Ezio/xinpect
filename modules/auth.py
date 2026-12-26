@@ -536,11 +536,12 @@ def api_force_logout():
 def _dashboard_overview_data(user, vip, db):
     """构建概览页数据"""
     today = datetime.now().strftime('%Y-%m-%d')
+    # 与 scoring.get_daily_usage 同口径：SUM 而不是单行（历史重复行不能漏算）
     usage_row = db.execute(
-        'SELECT count FROM daily_usage WHERE date = ? AND user_id = ?',
+        'SELECT COALESCE(SUM(count), 0) FROM daily_usage WHERE date = ? AND user_id = ?',
         (today, user.get('id'))
     ).fetchone()
-    today_scans = usage_row['count'] if usage_row else 0
+    today_scans = int(usage_row[0] or 0) if usage_row else 0
 
     total_scans_row = db.execute(
         'SELECT COUNT(*) as cnt,'
@@ -958,25 +959,32 @@ def _invoice_empty_hint(total_orders, paid_count, unpaid_count, available_count)
 
 
 def _dashboard_api_keys_data(user, vip, db):
-    """API密钥管理页数据"""
+    """API密钥管理页数据。
+
+    2026-12-26 产品口径：完整密钥只在「创建的这一次」返回给浏览器，
+    仪表盘此后只显示遮罩。原来这里把明文塞进模板（页面上还渲染两处），
+    等于把长期凭证挂在屏幕上，截图/录屏/共享浏览器都会泄露。
+    """
     keys_rows = db.execute(
         'SELECT id, name, api_key, is_active, created_at, last_used, usage_count '
         'FROM api_keys WHERE user_id = ? ORDER BY created_at DESC',
         (user.get('id'),)
     ).fetchall()
     keys_list = []
-    user_api_key = None
+    masked_key = None
     for kr in keys_rows:
         kd = dict(kr)
         fk = kd['api_key']
-        if user_api_key is None and kd.get('is_active'):
-            user_api_key = fk
+        if masked_key is None and kd.get('is_active'):
+            masked_key = fk[:8] + '***' if len(fk) > 8 else '***'
         kd['masked_key'] = fk[:8] + '***' if len(fk) > 8 else '***'
         del kd['api_key']
         keys_list.append(kd)
     return {
         'keys': keys_list,
-        'user_api_key': user_api_key,
+        # 只给遮罩值；模板不得再渲染明文
+        'masked_key': masked_key,
+        'has_key': bool(keys_list),
         'credit_balance': get_user_credits(user.get('id')) if vip else 0,
     }
 

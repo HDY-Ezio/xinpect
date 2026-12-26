@@ -37,6 +37,7 @@ Snyk 的 freemium 打法：只要有代码，5 分钟看到价值。
 
 from flask import Blueprint, render_template, request, jsonify
 import sqlite3
+import threading
 
 from .constants import DB_PATH
 from .limits import TRY_GLOBAL_DAILY_LIMIT
@@ -117,6 +118,32 @@ TRY_EXT_MAP.update({alias: TRY_EXT_MAP[canon] for alias, canon in _LANG_ALIASES.
 # 所以天花板必须也建在全局这一层。超了就是今天不提供了，而不是被一个人吃光。
 # 数值本身在 modules/limits.py，报表读的是同一个常量。
 _GLOBAL_DAILY_LIMIT = TRY_GLOBAL_DAILY_LIMIT
+
+# 免登录试扫同样占用扫描引擎槽位（2026-12-26 用户拍板）：
+# 以前试扫绕过排队直接 call_scanner，网站任务在跑时又塞进来一条，
+# 引擎并发被打满，两边一起等超时。现在与 API/网页扫描共用一套槽位计数：
+# 在途扫描数（pending|running，查 scans 表）+ 正在跑的试扫数 >= 槽位上限
+# 就直接 429，不排队——试扫是零门槛入口，让匿名请求排队没有意义。
+_TRY_ACTIVE = 0
+_TRY_ACTIVE_LOCK = threading.Lock()
+
+
+def _acquire_try_slot():
+    """原子占一个槽位；满了返回 False（不等待、不排队）。"""
+    global _TRY_ACTIVE
+    from modules.api import _slot_limit, active_scan_count
+    with _TRY_ACTIVE_LOCK:
+        if active_scan_count() + _TRY_ACTIVE >= _slot_limit():
+            return False
+        _TRY_ACTIVE += 1
+        return True
+
+
+def _release_try_slot():
+    global _TRY_ACTIVE
+    with _TRY_ACTIVE_LOCK:
+        if _TRY_ACTIVE > 0:
+            _TRY_ACTIVE -= 1
 
 
 def _used_today(vid):
@@ -464,6 +491,15 @@ def try_scan():
         }), 400
     files_dict = {f'sample.{ext}': code}
 
+    # 统一槽位：满了直接 429，不排队（试扫不值得让匿名用户等）
+    if not _acquire_try_slot():
+        _track('try.fail', reason='busy', lang=language)
+        return jsonify({
+            'error': '当前检测任务较多，请稍后再试',
+            'busy': True,
+            'retry_after': 5,
+        }), 429
+
     # 复用现有扫描器调用
     try:
         from modules.scanner import call_scanner
@@ -481,6 +517,8 @@ def try_scan():
         logger.warning(f'免费试扫失败 (vid={vid}): {e}')
         _track('try.fail', reason='engine', lang=language)
         return jsonify({'error': '扫描引擎暂时不可用，请稍后再试'}), 503
+    finally:
+        _release_try_slot()
 
     summary = _summarize(result)
 

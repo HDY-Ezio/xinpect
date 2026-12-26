@@ -6,6 +6,9 @@ Main entry: app init, blueprint registration, page routes, error handlers
 """
 import os
 import sys
+import threading
+import time
+from collections import defaultdict
 from datetime import datetime
 
 from flask import render_template, request, jsonify, session, flash, redirect, url_for, send_from_directory
@@ -109,12 +112,7 @@ from modules import team_governance  # noqa: F401  团队版企业级能力（P1
 from modules.seo import seo_bp
 from modules.free_try import try_bp
 from modules.compensation import compensation_bp
-# ── 排队系统 ──
-import sys as _sys
-_sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'queue_system'))
-from queue_api import queue_bp
 from modules.admin_panel import admin_bp
-from queue_worker import start_worker_thread
 
 app.register_blueprint(auth_bp)
 app.register_blueprint(payment_bp)
@@ -134,7 +132,6 @@ app.register_blueprint(team_bp)
 app.register_blueprint(seo_bp)
 app.register_blueprint(try_bp)
 app.register_blueprint(compensation_bp)
-app.register_blueprint(queue_bp)
 app.register_blueprint(admin_bp)
 from modules.device_bind import device_bp
 app.register_blueprint(device_bp)
@@ -1229,10 +1226,49 @@ def download_deploy_package():
 # 前端错误监控 - 接收前端上报的错误
 # ============================================================
 
+# 前端错误上报频控（2026-12-26 产品口径）：
+# 原来没有任何限流，一个坏页面的 setTimeout 重试就能把 error_logs 打爆，
+# 还会触发邮件轰炸。按 IP + 访客 id 双键限流，默认 10 次/分钟（可配置）。
+REPORT_ERROR_WINDOW_SECONDS = 60
+REPORT_ERROR_MAX_PER_WINDOW = int(
+    os.environ.get('REPORT_ERROR_MAX_PER_WINDOW', '10') or 10)
+_report_error_hits = defaultdict(list)
+_report_error_lock = threading.Lock()
+
+
+def _report_error_allowed(ip, vid):
+    """IP+vid 滑动窗口限流。返回 (allowed, retry_after)。"""
+    key = (ip or 'unknown', vid or 'anonymous')
+    now = time.time()
+    with _report_error_lock:
+        hits = [t for t in _report_error_hits[key]
+                if now - t < REPORT_ERROR_WINDOW_SECONDS]
+        if len(hits) >= REPORT_ERROR_MAX_PER_WINDOW:
+            _report_error_hits[key] = hits
+            retry = max(1, int(REPORT_ERROR_WINDOW_SECONDS - (now - hits[0])))
+            return False, retry
+        hits.append(now)
+        _report_error_hits[key] = hits
+    return True, 0
+
+
 @app.route('/api/report-error', methods=['POST'])
 def api_report_frontend_error():
     """接收前端错误报告"""
     try:
+        # 先限流再解析：被刷时连 JSON 都不该解析
+        try:
+            from modules.login_guard import client_ip
+            from modules.visitor_analytics import current_vid
+            _ip, _vid = client_ip(), current_vid()
+        except Exception:
+            _ip, _vid = (request.remote_addr or ''), ''
+        _allowed, _retry = _report_error_allowed(_ip, _vid)
+        if not _allowed:
+            resp = jsonify({'ok': False, 'error': '上报过于频繁，请稍后再试'})
+            resp.headers['Retry-After'] = str(_retry)
+            return resp, 429
+
         data = request.get_json(force=True, silent=True) or {}
         
         error_msg = str(data.get('message', ''))[:500]
@@ -1269,15 +1305,18 @@ def api_report_frontend_error():
                 '[前端错误聚合] 同类错误5分钟内出现3次: type=%s url=%s msg=%s',
                 error_type, page_url, error_msg[:100]
             )
-            # 实时告警：立即发送邮件
+            # 实时告警：后台线程发邮件（SMTP 可能要几十秒，不能阻塞上报请求）
             try:
                 from modules.helpers import send_alert_email
-                send_alert_email(
-                    subject=f"前端JS错误: {error_type}",
-                    body=f"页面: {page_url}\n错误: {error_msg[:200]}\n5分钟内出现{count}次"
-                )
+                threading.Thread(
+                    target=send_alert_email,
+                    args=(f"前端JS错误: {error_type}",
+                          f"页面: {page_url}\n错误: {error_msg[:200]}\n5分钟内出现{count}次"),
+                    daemon=True,
+                    name='report-error-mail',
+                ).start()
             except Exception as alert_err:
-                app.logger.exception(f"告警邮件发送失败: {alert_err}")
+                app.logger.exception(f"告警邮件调度失败: {alert_err}")
         
         return jsonify({'ok': True, 'reported': True})
         
@@ -1451,9 +1490,6 @@ if __name__ == "__main__":
     # 还会顺手把生产在途任务当成「重启遗留」判死退款（2026-11-14 复现实证）。
     from modules.api import start_queue_dispatcher
     start_queue_dispatcher()
-
-    # 同一件事的第二套：Redis 队列 Worker 也只在这里启动（原来挂在模块级）。
-    start_worker_thread()
 
     # 付款后补单：定期把「门房已付款、网站还挂着 pending」的订单补开通。
     # 开通本来是前端轮询触发的，客户关掉页面就没人触发——钱收了货没发。
