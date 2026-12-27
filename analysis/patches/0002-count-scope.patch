@@ -1,0 +1,78 @@
+--- a/modules/api.py
++++ b/modules/api.py
+@@ -332,6 +332,12 @@
+     #   grouping      去重聚合视图（grouped / raw 两种看法）
+     #   incremental   基线增量（未请求基线时为 None）
+     _aggregate = findings.aggregate(issues)
++    # 口径标注（2026-12-28）：grouping 的 total/unique 是「引擎原始条目」的口径，
++    # 与报告页的「可见条目」（剔除复核未采纳后）不是同一个分母。带上 scope 与
++    # 各层计数，客户端就不必猜 3482 / 1461 / 1443 谁对谁。
++    from .report_verdict import is_review_excluded as _is_review_excluded
++    _visible_total = sum(1 for i in issues
++                         if isinstance(i, dict) and not _is_review_excluded(i))
+     _raw_items = _format_api_issues(issues)
+     _grouped = [
+         {
+@@ -375,8 +381,15 @@
+         'fix_roadmap': build_fix_roadmap(issues),
+         'risk_profile': compute_risk_profile(issues, total_lines, len(code_files)),
+         'grouping': {
++            # scope=raw：total/unique 都按引擎原始条目算（含复核未采纳）。
++            # visible_total 是剔除复核未采纳后的条数（报告页「可见」口径），
++            # 两者不是一个分母，客户端必须按 scope 取数，不能混算。
++            'scope': 'raw',
+             'total': _aggregate['total'],
++            'visible_total': _visible_total,
++            'excluded_total': max(0, _aggregate['total'] - _visible_total),
+             'unique': _aggregate['unique'],
++            'dedupe_key': 'fingerprint(file,line,rule,normalized_title,normalized_description)',
+             'duplicates': _aggregate['duplicates'],
+             'mode_default': 'raw',
+             'grouped': _grouped,
+--- a/modules/scan.py
++++ b/modules/scan.py
+@@ -1590,6 +1590,9 @@
+         ai_exclude_threshold=report_verdict.AI_EXCLUDE_MIN_CONFIDENCE,
+         file_count=scan['file_count'],
+         total_issues=scan['issue_count'],
++        # 口径分层（2026-12-28）：raw（引擎原始）→ 复核未采纳 → 可见 → 指纹去重。
++        # 三个数不是同一个分母，模板必须把每一步写清楚，避免「3482/1461/1443 打架」。
++        raw_issue_count=len(all_issues),
+         created_at=created_at_str,
+         dimensions=dimensions,
+         tier_scores=tier_scores,
+--- a/modules/scoring.py
++++ b/modules/scoring.py
+@@ -1419,6 +1419,7 @@
+     报告页和 API 都要能拿到这个字段。
+     """
+     items = [i for i in (issues or []) if isinstance(i, dict)]
++    _input_total = len(items)
+     # 与 calculate_score 同一套过滤：复核未采纳 + 风格类都不进风险画像
+     items = [i for i in items if not _is_review_excluded(i)]
+     items = [i for i in items
+@@ -1453,6 +1454,12 @@
+ 
+     return {
+         'version': 1,
++        # 口径标注：counts 合计 = input_issues - filtered_out。
++        # input_issues 是调用方给的集合（报告页=可见条目），filtered_out 是被
++        # 「复核未采纳 + 风格类」挡掉的条数——不写出来，counts 和问题总数就会
++        # 出现「1461 对不上 3482」这类看起来像 bug 的差值。
++        'input_issues': _input_total,
++        'filtered_out': _input_total - len(items),
+         'weighted': weighted,
+         'kloc': round(kloc, 3),
+         'total_lines': lines,
+--- a/templates/report.html
++++ b/templates/report.html
+@@ -484,7 +484,8 @@
+                 <div class="issues-title">
+                     Top {{ top_findings|length }} 必修
+                     <span style="color:var(--text-muted);font-weight:400;font-size:13px;margin-left:8px;">
+-                        去重后 {{ finding_unique }} 条 / 原始 {{ finding_total }} 条{% if finding_duplicates %}（{{ finding_duplicates }} 条重复已合并）{% endif %}
++                        可见 {{ finding_total }} 条（引擎原始 {{ raw_issue_count }} 条，复核未采纳 {{ excluded_count }} 条）
++                        · 按指纹去重后 {{ finding_unique }} 条{% if finding_duplicates %}（{{ finding_duplicates }} 条完全重复已合并）{% endif %}
+                     </span>
+                 </div>
+             </div>

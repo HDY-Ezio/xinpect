@@ -1,0 +1,56 @@
+--- a/modules/api.py
++++ b/modules/api.py
+@@ -826,6 +826,12 @@
+ # 心跳线程在「当前片已超出该片引擎预算 + 宽限」后主动停止续租：
+ # 线程活着不等于扫描还在推进，卡死的任务必须让租约自然过期、由调度器接管或判死。
+ _TICKER_BUDGET_GRACE = 90
++# 租约 TTL 只覆盖「下一次心跳」，不等于整片引擎预算。
++# 2026-12-28：原来 TTL = chunk_budget + 90（2000 行/片约 1500 秒），进程一旦
++# 重启，未完成片要等租约自然到期（约 26 分钟）才会被续跑——这段时间机器完全
++# 空转（load≈0、无引擎调用）。心跳每 5 秒续一次，TTL 取 300 秒已有 60 倍余量；
++# 「片是否已经跑超预算」仍由下面的 _budget + _TICKER_BUDGET_GRACE 判定，不受影响。
++_LEASE_TTL_SECONDS = 300
+ 
+ 
+ def _start_progress_ticker(scan_id, total_lines=0, total_bytes=0,
+@@ -877,7 +883,7 @@
+                     if 'lease_expires_at' in cols:
+                         _sql = ("UPDATE scans SET lease_expires_at=? "
+                                 "WHERE scan_id=? AND scan_status IN ('pending','running')")
+-                        _params = [_now_str(max(60, int(_budget) + _TICKER_BUDGET_GRACE)),
++                        _params = [_now_str(_LEASE_TTL_SECONDS),
+                                    scan_id]
+                         if owner is not None and 'lease_owner' in cols:
+                             _sql += " AND lease_owner=?"
+--- a/modules/scan_chunks.py
++++ b/modules/scan_chunks.py
+@@ -139,17 +139,25 @@
+ 
+ 
+ def claim_scan(conn, scan_id, owner, ttl_seconds):
+-    """认领整单：pending 才可认领，epoch+1 作为本轮执行的 fencing 令牌。
++    """认领整单：pending 且（租约空闲/已过期/本来就是自己）才可认领。
+ 
+-    返回新 epoch；已被取消/判死/他人认领返回 None。
++    epoch+1 作为本轮执行的 fencing 令牌。返回新 epoch；已被取消/判死/
++    他人持有未过期租约返回 None。
++
++    2026-12-28：原条件只有 scan_status='pending'。API 扫描整单一直停在
++    pending，于是任何进程（第二个调度器、重启后的新进程）都能无条件抢单
++    并 bump epoch，把正在跑的执行者瞬间 fence 掉——同一批片会被重复送进
++    引擎（机器不忙、耗时却成倍）。现在必须先拿到「租约已失效」这一事实。
+     """
++    now = now_str()
+     expires = now_str(max(30, int(ttl_seconds)))
+     cur = conn.execute(
+         "UPDATE scans SET scan_epoch=COALESCE(scan_epoch,0)+1, "
+         "lease_owner=?, lease_expires_at=?, "
+         "started_at=COALESCE(started_at, ?) "
+-        "WHERE scan_id=? AND scan_status='pending'",
+-        (owner, expires, now_str(), scan_id))
++        "WHERE scan_id=? AND scan_status='pending' "
++        "AND (lease_expires_at IS NULL OR lease_expires_at < ? OR lease_owner=?)",
++        (owner, expires, now, scan_id, now, owner))
+     conn.commit()
+     if cur.rowcount != 1:
+         return None
