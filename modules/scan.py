@@ -1572,6 +1572,27 @@ def report_page(scan_id):
         file_count=scan['file_count'] or 0,
     )
 
+    # 增量扫描（2026-12-28）：提交时指定过基线的扫描，baseline_ref 已解析成 scan_id 落库。
+    # 这里只把 findings.build_incremental 的结果交给模板，不改默认扫描行为：
+    #   * 没有 baseline_ref（绝大多数扫描）/ 老库没有这一列 → None，模板整块隐藏；
+    #   * 对比口径与 /api/v1/scan/status 一致，用原始 issues 对齐，不重新算分；
+    #   * 基线找不到或库结构异常只降级为不显示，报告页本身不能因此 500。
+    incremental = None
+    _baseline_ref = None
+    try:
+        if 'baseline_ref' in scan.keys():
+            _baseline_ref = scan['baseline_ref']
+    except Exception:
+        _baseline_ref = None
+    if _baseline_ref:
+        try:
+            incremental = findings.build_incremental(
+                db, scan['user_id'], all_issues, _baseline_ref, None)
+        except Exception as e:
+            logger.warning('报告页增量扫描构建失败 scan=%s baseline=%s: %s',
+                           scan_id, _baseline_ref, e)
+            incremental = None
+
     return render_template(
         'report.html',
         scan_id=scan_id,
@@ -1621,6 +1642,8 @@ def report_page(scan_id):
         finding_feedback=_feedback,
         finding_feedback_team=_fp_scope_team,
         risk_profile=_risk_profile,
+        # 增量扫描：未请求基线时为 None，模板不渲染该块（默认行为不变）
+        incremental=incremental,
         # 报告页不弹「推荐有礼」：那是交付现场，不是拉新现场
         suppress_promo=True,
     )

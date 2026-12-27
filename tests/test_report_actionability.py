@@ -56,18 +56,21 @@ def _issue(rule, file, line, title, sev, **kw):
     return d
 
 
-def _insert_scan(scan_id, issues, total_lines=1200, file_count=3):
+def _insert_scan(scan_id, issues, total_lines=1200, file_count=3,
+                 user_id=None, baseline_ref=None):
     init_db()
     conn = sqlite3.connect(_site_db())
     try:
         conn.execute("DELETE FROM scans WHERE scan_id=?", (scan_id,))
         conn.execute(
             "INSERT INTO scans (scan_id, user_id, title, file_count, total_lines, "
-            "results, score, grade, issue_count, language, scan_status, created_at) "
-            "VALUES (?, NULL, '可行动性测试', ?, ?, ?, 60, 'C', ?, 'python', "
-            "'completed', datetime('now','localtime'))",
-            (scan_id, file_count, total_lines,
-             json.dumps({'issues': issues}, ensure_ascii=False), len(issues)))
+            "results, score, grade, issue_count, language, scan_status, created_at, "
+            "baseline_ref) "
+            "VALUES (?, ?, '可行动性测试', ?, ?, ?, 60, 'C', ?, 'python', "
+            "'completed', datetime('now','localtime'), ?)",
+            (scan_id, user_id, file_count, total_lines,
+             json.dumps({'issues': issues}, ensure_ascii=False), len(issues),
+             baseline_ref))
         conn.commit()
     finally:
         conn.close()
@@ -147,6 +150,8 @@ def test_report_renders_top_cards_with_evidence():
     assert 'db.execute(' in html, 'VIP 报告里代码片段被漏掉'
     # 原始条目里要能看到指纹与修复建议字段
     assert '指纹' in html and '修复建议' in html
+    # 没请求基线的普通扫描：增量块必须隐藏（默认行为不变）
+    assert 'data-incremental-section' not in html
 
 
 def test_top_card_locks_paid_content_for_free_users():
@@ -289,6 +294,34 @@ def test_incremental_renders_only_when_field_present():
     with app.test_request_context('/report/x'):
         html2 = render_template('report.html', **_base_ctx())
     assert 'data-incremental-section' not in html2, '没有 incremental 时不该出现增量区'
+
+
+def test_report_page_passes_incremental_from_baseline_ref():
+    """report_page 要把 findings.build_incremental 的结果交给模板。
+
+    生产口径：提交时指定基线，baseline_ref 已解析成基线 scan_id 落库；
+    报告页按同一口径重建 new / fixed / existing，只多传一个模板变量。
+    """
+    base_issues = [
+        _issue('E1-CMD-001', 'a.py', 10, '命令注入', 'critical'),
+        _issue('E1-LOG-001', 'b.py', 5, '日志泄露', 'medium'),
+    ]
+    cur_issues = [
+        _issue('E1-LOG-001', 'b.py', 5, '日志泄露', 'medium'),
+        _issue('E1-NAM-001', 'c.py', 30, '命名不规范', 'low'),
+    ]
+    _insert_scan('act_base', base_issues, user_id=1)
+    _insert_scan('act_cur', cur_issues, user_id=1, baseline_ref='act_base')
+
+    html = _get('act_cur', logged_in=True)
+    assert 'data-incremental-section' in html, '有基线时增量块没渲染'
+    assert 'data-inc-new="1"' in html, '新增计数不对'
+    assert 'data-inc-fixed="1"' in html, '已修复计数不对'
+    assert 'data-inc-existing="1"' in html, '仍存在计数不对'
+    assert 'data-inc-status="new"' in html
+    assert 'data-inc-status="fixed"' in html
+    assert 'data-inc-status="existing"' in html
+    assert '命名不规范' in html and '命令注入' in html
 
 
 # ============================================================
