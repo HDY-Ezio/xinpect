@@ -38,6 +38,7 @@ from .constants import (
     SCAN_MAX_BYTES, SCAN_ARCHIVE_MAX_ENTRIES,
 )
 from .db import get_db, is_admin_user
+from . import findings
 from .helpers import (
     login_required, get_current_user, is_vip_user, _safe_http_post, _safe_http_get,
     total_elapsed_seconds,
@@ -49,6 +50,7 @@ from .scoring import (
     calculate_score, calculate_dimension_score, calculate_building_block_scores,
     score_to_grade, score_color, severity_label, GRADE_TEXT,
     get_daily_usage, check_daily_limit, increment_daily_usage,
+    compute_risk_profile,
 )
 from .fix_roadmap import build_fix_roadmap, build_fix_progress
 from . import report_verdict
@@ -1552,6 +1554,24 @@ def report_page(scan_id):
     scan_mode = scan['scan_mode'] if 'scan_mode' in scan.keys() else ''
     is_fix_eligible = bool(vip and scan_mode == 'deep')
 
+    # ===== 结果可信度（2026-12-27）=====
+    # 指纹、聚合、Top10、三分类反馈都在这里一次性算好交给模板：
+    #   * 指纹只为「同一条问题」提供稳定身份，不改变可见条目的内容；
+    #   * 分组只是「换个看法」，原始条目仍然逐条保留（可展开）；
+    #   * 反馈按团队隔离读取，未登录/个人身份走 team_id=0。
+    _fp_scope_team = _resolve_active_team(session.get('user_id')) or 0
+    _agg = findings.aggregate(visible_issues)
+    for _iss in visible_issues:
+        _fp = findings.fingerprint(_iss)
+        if _fp:
+            _iss['_fingerprint'] = _fp
+    _feedback = findings.list_feedback(db, scan_id, _fp_scope_team)
+    _risk_profile = compute_risk_profile(
+        visible_issues,
+        total_lines=(scan['total_lines'] if 'total_lines' in scan.keys() else 0) or 0,
+        file_count=scan['file_count'] or 0,
+    )
+
     return render_template(
         'report.html',
         scan_id=scan_id,
@@ -1592,6 +1612,15 @@ def report_page(scan_id):
         fix_roadmap=fix_roadmap,
         fix_progress=fix_progress,
         share_token=scan['share_token'],
+        # 结果可信度：Top10 必修 + 分组视图 + 反馈状态 + 风险画像
+        top_findings=_agg['top'],
+        finding_groups=_agg['groups_by_root_cause'],
+        finding_total=_agg['total'],
+        finding_unique=_agg['unique'],
+        finding_duplicates=_agg['duplicates'],
+        finding_feedback=_feedback,
+        finding_feedback_team=_fp_scope_team,
+        risk_profile=_risk_profile,
         # 报告页不弹「推荐有礼」：那是交付现场，不是拉新现场
         suppress_promo=True,
     )
@@ -1676,6 +1705,78 @@ def remove_false_positive(scan_id, fp_id):
     db.commit()
     
     return jsonify({'status': 'ok', 'message': '已取消'})
+
+
+# ============================================================
+# 发现项三分类反馈（confirmed / false_positive / fixed）
+# ============================================================
+
+@app.route('/api/findings/feedback', methods=['POST'])
+def save_finding_feedback():
+    """写入/更新一条发现项反馈（幂等，按团队隔离）。
+
+    与老的 /api/scan/<id>/false-positive 并存：老接口只认
+    (rule_id, file, line)，同一条问题在不同扫描里对不上；新接口用稳定
+    指纹，能跨扫描追踪「确认过 / 判为误报 / 已修」。
+    """
+    uid = session.get('user_id')
+    if not uid:
+        return jsonify({'error': '请先登录'}), HTTP_UNAUTHORIZED
+
+    data = request.get_json(silent=True) or {}
+    scan_id = str(data.get('scan_id') or '').strip()[:128]
+    fp = str(data.get('fingerprint') or '').strip()[:64]
+    status = str(data.get('status') or '').strip()
+    reason = str(data.get('reason') or '').strip()[:500]
+
+    if not scan_id or not fp:
+        return jsonify({'error': '缺少 scan_id 或 fingerprint'}), HTTP_BAD_REQUEST
+    if status not in findings.FEEDBACK_STATUSES:
+        return jsonify({
+            'error': 'status 只允许 %s' % '/'.join(findings.FEEDBACK_STATUSES),
+        }), HTTP_BAD_REQUEST
+
+    db = get_db()
+    scan = db.execute('SELECT * FROM scans WHERE scan_id = ?', (scan_id,)).fetchone()
+    if not scan or not _scan_visible_to_session(scan):
+        return jsonify({'error': '扫描记录不存在'}), HTTP_NOT_FOUND
+
+    team_id = _resolve_active_team(uid) or 0
+    ok, action = findings.store_feedback(
+        db, scan_id, fp, status, reason=reason,
+        team_id=team_id, user_id=uid,
+        issue={'rule_id': data.get('rule_id') or '',
+               'file': data.get('file') or '',
+               'line': data.get('line') or 0})
+    if not ok:
+        return jsonify({'error': '反馈写入失败', 'reason': action}), HTTP_BAD_REQUEST
+    return jsonify({
+        'status': 'ok', 'action': action,
+        'scan_id': scan_id, 'fingerprint': fp,
+        'feedback_status': status, 'team_id': team_id,
+    })
+
+
+@app.route('/api/findings/feedback', methods=['GET'])
+def list_finding_feedback():
+    """读取某次扫描在当前团队作用域下的反馈。"""
+    uid = session.get('user_id')
+    if not uid:
+        return jsonify({'error': '请先登录'}), HTTP_UNAUTHORIZED
+    scan_id = str(request.args.get('scan_id') or '').strip()[:128]
+    if not scan_id:
+        return jsonify({'error': '缺少 scan_id'}), HTTP_BAD_REQUEST
+    db = get_db()
+    scan = db.execute('SELECT * FROM scans WHERE scan_id = ?', (scan_id,)).fetchone()
+    if not scan or not _scan_visible_to_session(scan):
+        return jsonify({'error': '扫描记录不存在'}), HTTP_NOT_FOUND
+    team_id = _resolve_active_team(uid) or 0
+    return jsonify({
+        'status': 'ok',
+        'scan_id': scan_id,
+        'team_id': team_id,
+        'feedback': findings.list_feedback(db, scan_id, team_id),
+    })
 
 
 # ============================================================

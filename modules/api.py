@@ -7,9 +7,12 @@ Supports:
 - Credits warning levels in response
 """
 import gc
+import hashlib
 import json
+import os
 import re as _re
 import secrets
+import threading
 import time
 from datetime import datetime
 from collections import defaultdict
@@ -20,17 +23,19 @@ from .constants import (
     ALL_BRAIN_IDS, FREE_BRAIN_IDS, brain_label,
     HTTP_OK, HTTP_BAD_REQUEST, HTTP_UNAUTHORIZED, HTTP_FORBIDDEN,
     HTTP_NOT_FOUND, HTTP_INTERNAL_ERROR, HTTP_PAYMENT_REQUIRED,
+    HTTP_ENTITY_TOO_LARGE,
     SCAN_MAX_FILES, SCAN_MAX_BYTES, SCAN_MAX_LINES,
 )
 from .db import get_db, init_db, is_admin_user
 from .helpers import total_elapsed_seconds
 from .scanner import call_scanner, ScanEngineError, compute_chunk_budget
 from . import scan_chunks as _scan_chunks
+from . import findings
 from .scoring import (
     calculate_score, calculate_building_block_scores, calculate_tier_scores,
     score_to_grade, grade_of, severity_label,
     get_user_credits, consume_credits, calculate_scan_cost, grant_credits,
-    get_credit_pools,
+    get_credit_pools, compute_risk_profile,
 )
 from .fix_roadmap import build_fix_roadmap, PRIORITY_MAP
 
@@ -42,26 +47,60 @@ api_bp = Blueprint('api', __name__)
 # tests/test_upgrade_url_is_reachable.py 钉住这条。
 UPGRADE_URL = '/dashboard/recharge'
 
+# 上传来源白名单：只允许已知客户端打标，未知一律按 cli 记账，
+# 避免任意字符串写进 scans.source 之后按来源统计全乱。
+UPLOAD_SOURCE_WHITELIST = ('cli', 'ci', 'plugin', 'webhook')
+
 # ============================================================
-# Rate Limiter (simple in-memory, reset on restart)
+# Rate Limiter（进程内滑动窗口，重启归零）
 # ============================================================
+# 2026-12-27：这里原来只有定义、没有任何调用点——限流是死代码，API Key
+# 被拿到就能无限刷。现在两条通道（/api/v1/scan、/api/v1/results/upload）
+# 都在入口调用它，超限返回 429 + Retry-After。
+# 计数键用 key 的 sha256 前 16 位（不在内存里留明文密钥）；
+# 拿不到 key 时按 IP 兜底。窗口/阈值可用环境变量调，默认 10 次/分钟。
 _rate_limit_store = defaultdict(list)
-RATE_LIMIT_WINDOW = 60   # 60 seconds
-RATE_LIMIT_MAX = 10       # 10 requests per window
+_rate_limit_lock = threading.Lock()
+RATE_LIMIT_WINDOW = int(os.environ.get('API_RATE_LIMIT_WINDOW', '60') or 60)
+RATE_LIMIT_MAX = int(os.environ.get('API_RATE_LIMIT_MAX', '10') or 10)
 
 
-def _check_rate_limit(api_key_hash):
-    """Check if the API key has exceeded rate limit. Returns (allowed, remaining)."""
+def _rate_limit_subject(api_key=None):
+    """限流键：优先 key 指纹，其次客户端 IP。"""
+    if api_key:
+        return 'k:' + hashlib.sha256(api_key.encode('utf-8')).hexdigest()[:16]
+    try:
+        from .login_guard import client_ip
+        return 'ip:' + (client_ip() or 'unknown')
+    except Exception:
+        return 'ip:' + (request.remote_addr or 'unknown')
+
+
+def _check_rate_limit(subject):
+    """滑动窗口。返回 (allowed, remaining, retry_after)。"""
     now = time.time()
-    _rate_limit_store[api_key_hash] = [
-        t for t in _rate_limit_store[api_key_hash]
-        if now - t < RATE_LIMIT_WINDOW
-    ]
-    if len(_rate_limit_store[api_key_hash]) >= RATE_LIMIT_MAX:
-        return False, 0
-    _rate_limit_store[api_key_hash].append(now)
-    remaining = RATE_LIMIT_MAX - len(_rate_limit_store[api_key_hash])
-    return True, remaining
+    with _rate_limit_lock:
+        hits = [t for t in _rate_limit_store[subject]
+                if now - t < RATE_LIMIT_WINDOW]
+        if len(hits) >= RATE_LIMIT_MAX:
+            _rate_limit_store[subject] = hits
+            retry = max(1, int(RATE_LIMIT_WINDOW - (now - hits[0])) + 1)
+            return False, 0, retry
+        hits.append(now)
+        _rate_limit_store[subject] = hits
+        return True, max(0, RATE_LIMIT_MAX - len(hits)), 0
+
+
+def _rate_limited_response(retry_after):
+    resp = jsonify({
+        'error': '请求过于频繁，请稍后再试',
+        'code': 'rate_limited',
+        'retry_after': retry_after,
+        'limit_per_window': RATE_LIMIT_MAX,
+        'window_seconds': RATE_LIMIT_WINDOW,
+    })
+    resp.headers['Retry-After'] = str(retry_after)
+    return resp, 429
 
 
 # ============================================================
@@ -288,13 +327,40 @@ def _build_scan_response(scan_ctx):
     if credits_remaining < 50:
         credits_warning = "积分余额不足50，建议充值积分包"
 
+    # 结果可信度三件套（2026-12-27）：全部是新增字段，旧字段一个不动。
+    #   risk_profile  规模归一化的风险画像（与 score/grade 并存）
+    #   grouping      去重聚合视图（grouped / raw 两种看法）
+    #   incremental   基线增量（未请求基线时为 None）
+    _aggregate = findings.aggregate(issues)
+    _raw_items = _format_api_issues(issues)
+    _grouped = [
+        {
+            'group_key': g['key'],
+            'rule_id': g['rule_id'],
+            'title': g['title'],
+            'severity': g['severity'],
+            'count': g['count'],
+            'file_count': g['file_count'],
+            'files': g['files'][:10],
+            'fingerprints': g['fingerprints'][:50],
+        }
+        for g in _aggregate['groups_by_root_cause']
+    ]
+    _top = []
+    for item in _aggregate['top']:
+        _brief = _format_api_issues([item])
+        if _brief:
+            _brief[0]['fingerprint'] = item.get('_fingerprint') or ''
+            _brief[0]['occurrences'] = int(item.get('occurrences', 1) or 1)
+            _top.append(_brief[0])
+
     return {
         'score': score,
         'grade': grade,
         'total_issues': len(issues),
         'severity_counts': _count_severity(issues),
         'building_block_scores': bb_scores,
-        'issues': _format_api_issues(issues),
+        'issues': _raw_items,
         'file_count': len(code_files),
         'language': language,
         'scan_mode': 'full',
@@ -307,6 +373,16 @@ def _build_scan_response(scan_ctx):
         'credits_warning': credits_warning,
         'credits_detail': _build_credits_detail(user_id),
         'fix_roadmap': build_fix_roadmap(issues),
+        'risk_profile': compute_risk_profile(issues, total_lines, len(code_files)),
+        'grouping': {
+            'total': _aggregate['total'],
+            'unique': _aggregate['unique'],
+            'duplicates': _aggregate['duplicates'],
+            'mode_default': 'raw',
+            'grouped': _grouped,
+            'top': _top,
+        },
+        'incremental': scan_ctx.get('incremental'),
         'tier_scores': calculate_tier_scores(
             issues, available_brain_ids=ALL_BRAIN_IDS, is_vip=True,
             engines=result.get('engines') or None,
@@ -588,7 +664,7 @@ def _discard_queue_payload(scan_id):
 
 
 def _enqueue_scan(db, user_id, code_files, language, total_lines, content_hash,
-                  total_bytes=0):
+                  total_bytes=0, baseline_ref=None):
     """入队（不扣费）。代码体落盘（payload 文件），库里只留元数据。"""
     import uuid as _uuid
     scan_id = 'api_scan_q_%d_%s' % (int(time.time() * 1000), _uuid.uuid4().hex[:8])
@@ -600,11 +676,12 @@ def _enqueue_scan(db, user_id, code_files, language, total_lines, content_hash,
         "INSERT INTO scans (scan_id, user_id, title, file_count, files_meta, results, "
         "score, grade, issue_count, language, created_at, credits_spent, total_lines, "
         "scan_mode, source, scan_status, scan_progress, scan_progress_text, "
-        "content_hash, total_bytes) "
+        "content_hash, total_bytes, baseline_ref) "
         "VALUES (?, ?, ?, ?, ?, '[]', 0, '', 0, ?, ?, 0, ?, 'full', 'api', 'queued', "
-        "0, '排队中', ?, ?)",
+        "0, '排队中', ?, ?, ?)",
         (scan_id, user_id, title, len(names), json.dumps(names, ensure_ascii=False),
-         language, now, total_lines, content_hash, int(total_bytes or 0)))
+         language, now, total_lines, content_hash, int(total_bytes or 0),
+         baseline_ref))
     db.commit()
     _save_queue_payload(scan_id, code_files, language)
     return scan_id
@@ -1892,6 +1969,15 @@ def _status_completed(resp, row):
         resp['elapsed_seconds'] = int(total_elapsed_seconds(
             row['created_at'], row['started_at'], row['duration_seconds'], 'completed'))
         resp['duration_seconds'] = round(float(row['duration_seconds'] or 0), 2)
+        # 异步任务请求过基线时，在这里补增量（baseline_ref 由提交时解析后落库）
+        try:
+            _bref = row['baseline_ref']
+        except (IndexError, KeyError):
+            _bref = None
+        if _bref:
+            _db = get_db()
+            resp['incremental'] = findings.build_incremental(
+                _db, row['user_id'], issues, _bref, None)
     except Exception as e:
         resp['result_error'] = '结果重建失败: %s' % e
         resp['score'] = row['score']
@@ -1911,7 +1997,7 @@ def api_scan_status(scan_id):
         "SELECT user_id, scan_status, scan_progress, scan_progress_text, scan_error, "
         "score, grade, issue_count, results, credits_spent, created_at, total_lines, "
         "file_count, files_meta, language, rowid AS rid, COALESCE(total_bytes, 0) AS tb, "
-        "started_at, duration_seconds "
+        "started_at, duration_seconds, baseline_ref "
         "FROM scans WHERE scan_id=?",
         (scan_id,)).fetchone()
     if not row or row['user_id'] != user_info['user_id']:
@@ -2065,7 +2151,7 @@ def _check_scan_limits(code_files, total_lines):
 
 
 def _enqueue_if_busy(user_id, code_files, language, total_lines, content_hash,
-                     _total_bytes, scan_cost, _chunked):
+                     _total_bytes, scan_cost, _chunked, baseline_ref=None):
     """排队闸门：同账号串行 + 服务器槽位限制。需排队返回 (response, HTTP_OK)，否则 None。"""
     _qdb = get_db()
     # 在途口径统一：pending | running 都是「正在执行」，排队另计
@@ -2079,7 +2165,7 @@ def _enqueue_if_busy(user_id, code_files, language, total_lines, content_hash,
     if not (_my_active or _running >= _slots):
         return None
     _qid = _enqueue_scan(_qdb, user_id, code_files, language, total_lines,
-                     content_hash, _total_bytes)
+                     content_hash, _total_bytes, baseline_ref=baseline_ref)
     _qm = _qdb.execute(
         "SELECT created_at, rowid AS rid FROM scans WHERE scan_id=?", (_qid,)).fetchone()
     _pos = _queue_position(_qdb, _qm['created_at'], total_lines, _qm['rid'])
@@ -2107,17 +2193,19 @@ def _enqueue_if_busy(user_id, code_files, language, total_lines, content_hash,
 
 
 def _start_async_scan(user_id, key_id, code_files, language, user_thresholds,
-                      total_lines, content_hash, credits_used, _chunked):
+                      total_lines, content_hash, credits_used, _chunked,
+                      baseline_ref=None):
     """异步扫描：>100KB 立即返回 scan_id，后台线程执行。返回 (response, HTTP_OK)。"""
     db = get_db()
     total_code_size = sum(len(v) for v in code_files.values() if isinstance(v, str))
     scan_id = f"api_scan_{int(time.time() * 1000)}_{user_id}"
     db.execute(
-        "INSERT INTO scans (scan_id, user_id, title, file_count, files_meta, results, score, grade, issue_count, language, created_at, credits_spent, total_lines, scan_mode, source, scan_status, content_hash, total_bytes) VALUES (?, ?, ?, ?, ?, '[]', 0, '', 0, ?, ?, ?, ?, 'full', 'api', 'pending', ?, ?)",
+        "INSERT INTO scans (scan_id, user_id, title, file_count, files_meta, results, score, grade, issue_count, language, created_at, credits_spent, total_lines, scan_mode, source, scan_status, content_hash, total_bytes, baseline_ref) VALUES (?, ?, ?, ?, ?, '[]', 0, '', 0, ?, ?, ?, ?, 'full', 'api', 'pending', ?, ?, ?)",
         (scan_id, user_id, f"API扫描({len(code_files)}个文件)", len(code_files),
          json.dumps(list(code_files.keys()), ensure_ascii=False),
          language, datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-         credits_used, total_lines, content_hash, int(total_code_size or 0))
+         credits_used, total_lines, content_hash, int(total_code_size or 0),
+         baseline_ref)
     )
     db.commit()
 
@@ -2275,6 +2363,22 @@ def api_scan():
     user_id = user_info['user_id']
     key_id = user_info['id']
 
+    # 限流（此前 _check_rate_limit 是死代码，拿到 key 就能无限刷）
+    _key_raw = request.headers.get('X-API-Key', '')
+    _allowed, _remain, _retry = _check_rate_limit(_rate_limit_subject(_key_raw))
+    if not _allowed:
+        return _rate_limited_response(_retry)
+
+    # 增量扫描参数（默认关闭：不传就是原来的行为，客户无感）
+    _body = request.get_json(silent=True) or {}
+    _baseline_scan_id = str(_body.get('baseline_scan_id') or '').strip()[:128]
+    _baseline_git_sha = str(_body.get('baseline_git_sha') or '').strip()[:64]
+    _baseline_ref = None
+    if _baseline_scan_id or _baseline_git_sha:
+        _baseline_ref = findings.find_baseline_scan(
+            get_db(), user_id, _baseline_scan_id or None, _baseline_git_sha or None
+        ) or (_baseline_scan_id or _baseline_git_sha)
+
     content_hash = _scan_fingerprint(code_files, language)
     _replay = _replay_scan_or_none(user_id, code_files, language, content_hash)
     if _replay is not None:
@@ -2299,7 +2403,8 @@ def api_scan():
 
     # 排队闸门（排队不扣积分，出队真正开始跑才扣）
     _q_resp = _enqueue_if_busy(user_id, code_files, language, total_lines,
-                               content_hash, _total_bytes, scan_cost, _chunked)
+                               content_hash, _total_bytes, scan_cost, _chunked,
+                               baseline_ref=_baseline_ref)
     if _q_resp is not None:
         return _q_resp
 
@@ -2318,7 +2423,8 @@ def api_scan():
     if total_code_size >= ASYNC_THRESHOLD:
         return _start_async_scan(user_id, key_id, code_files, language,
                                  user_thresholds, total_lines, content_hash,
-                                 credits_used, _chunked)
+                                 credits_used, _chunked,
+                                 baseline_ref=_baseline_ref)
 
     # 同步模式（<100KB，客户契约：POST 阻塞直到返回完整报告）
     _sync_result = _run_sync_scan(user_id, key_id, code_files, language,
@@ -2342,6 +2448,10 @@ def api_scan():
         'scan_id': 'api_scan_%d_%s_%d' % (int(time.time() * 1000),
                                           _uuid_sync2.uuid4().hex[:8],
                                           user_id or 0),
+        # 未请求基线时为 None：响应里 incremental 字段就是 null，与旧版一致
+        'incremental': findings.build_incremental(
+            db, user_id, issues, _baseline_scan_id or None,
+            _baseline_git_sha or None) if _baseline_ref else None,
     }
     try:
         response, score = _build_scan_response(scan_ctx)
@@ -2614,9 +2724,24 @@ def api_upload_results():
         "uploaded_at": "2026-..."
     }
     认证: X-API-Key header
+
+    2026-12-27 加固：
+    1) 入口限流（与 /api/v1/scan 同一套滑动窗口，429 + Retry-After）。
+    2) 大小 + schema 校验：请求体、results 类型、issues 条目类型与数量上限。
+       原来直接把客户端 JSON 落库，一个超大 body 或 issues 里混入字符串就能
+       把看板写进脏数据（报告页再读出来就是 500）。
+    3) 来源标记：source 只接受白名单（cli/ci/plugin/webhook），落库留痕。
+    4) 评分服务端复算：**不采信客户端 score/grade**，一律用 issues 重新算。
+       这样「客户端报 100 分、实际 40 条高危」不会写进看板。
+       （HMAC 签名方案见 docs：需要客户端与站点共享 upload secret，
+        本期先用「服务端复算」这一条，签名留作下一步。）
     """
-    # 1. 验证 API Key
+    # 1. 限流 + 验证 API Key
     api_key = request.headers.get('X-API-Key', '')
+    _allowed, _remain, _retry = _check_rate_limit(_rate_limit_subject(api_key))
+    if not _allowed:
+        return _rate_limited_response(_retry)
+
     user_info = validate_api_key(api_key)
     if not user_info:
         return jsonify({'error': '无效的 API Key'}), HTTP_UNAUTHORIZED
@@ -2624,28 +2749,65 @@ def api_upload_results():
     user_id = user_info['user_id']
     db = get_db()
 
-    # 2. 解析请求体
+    # 2. 大小 + 解析请求体
+    max_bytes = int(os.environ.get('XINPECT_UPLOAD_MAX_BYTES', '5242880') or 5242880)
+    if (request.content_length or 0) > max_bytes:
+        return jsonify({
+            'error': '上传内容过大',
+            'code': 'payload_too_large',
+            'max_bytes': max_bytes,
+        }), HTTP_ENTITY_TOO_LARGE
     data = request.get_json(silent=True)
     if not data:
         return jsonify({'error': '请求体必须是 JSON'}), HTTP_BAD_REQUEST
+    if not isinstance(data, dict):
+        return jsonify({'error': '请求体必须是 JSON 对象'}), HTTP_BAD_REQUEST
 
     results = data.get('results')
     if not results:
         return jsonify({'error': '缺少 results 字段'}), HTTP_BAD_REQUEST
+    if not isinstance(results, dict):
+        return jsonify({'error': 'results 必须是对象'}), HTTP_BAD_REQUEST
 
-    # 3. 从结果中提取关键信息
+    # 3. schema 校验
     issues = results.get('issues', [])
-    issue_count = len(issues) if isinstance(issues, list) else 0
+    if not isinstance(issues, list):
+        return jsonify({'error': 'results.issues 必须是数组'}), HTTP_BAD_REQUEST
+    max_issues = int(os.environ.get('XINPECT_UPLOAD_MAX_ISSUES', '20000') or 20000)
+    if len(issues) > max_issues:
+        return jsonify({
+            'error': 'issues 条目过多',
+            'code': 'too_many_issues',
+            'max_issues': max_issues,
+        }), HTTP_ENTITY_TOO_LARGE
+    clean_issues = []
+    for idx, issue in enumerate(issues):
+        if not isinstance(issue, dict):
+            return jsonify({
+                'error': 'results.issues[%d] 必须是对象' % idx,
+            }), HTTP_BAD_REQUEST
+        clean_issues.append(issue)
+    results = dict(results)
+    results['issues'] = clean_issues
+    issue_count = len(clean_issues)
     # 规模要先取出来：等级要按它封顶，原来先算等级后取文件数，
     # 等于把「片段快检」和「完整项目」当成同一件事。
     file_count, file_names = _extract_file_info(results)
     total_lines = results.get('total_lines', 0)
-    score, grade = _derive_score_grade(results, issues,
-                                       file_count=file_count, total_lines=total_lines)
+    # 服务端复算：忽略客户端 score/grade（只留痕，不采信）
+    client_score = results.get('score')
+    client_grade = results.get('grade')
+    score = calculate_score(clean_issues, ALL_BRAIN_IDS)
+    grade = grade_of(score, None, is_vip=True,
+                     file_count=file_count, total_lines=total_lines)
 
     language = data.get('language', results.get('language', ''))
     project_tag = data.get('project_tag', '')
     title = _make_upload_title(file_names)
+    raw_source = str(data.get('source') or 'cli').strip().lower()
+    source = raw_source if raw_source in UPLOAD_SOURCE_WHITELIST else 'cli'
+    if raw_source not in UPLOAD_SOURCE_WHITELIST:
+        logger.info('[上传] 未知来源 %r 已归一为 cli（user_id=%s）', raw_source, user_id)
 
     # 4. 存入 scans 表
     import uuid as _uuid
@@ -2653,6 +2815,16 @@ def api_upload_results():
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     try:
+        # 来源标记 + 服务端复算结论一起留痕：客户端报的分只写进 results.upload_meta，
+        # 不进 scans.score/grade（看板只认服务端复算值）
+        results['upload_meta'] = {
+            'source': source,
+            'client_score': client_score,
+            'client_grade': client_grade,
+            'server_score': score,
+            'server_grade': grade,
+            'received_at': now,
+        }
         db.execute(
             "INSERT INTO scans "
             "(scan_id, user_id, title, file_count, files_meta, results, "
@@ -2665,7 +2837,7 @@ def api_upload_results():
                 json.dumps(results, ensure_ascii=False),
                 score, grade, issue_count,
                 language, now,
-                total_lines, 'full', 'cli',
+                total_lines, 'full', source,
                 project_tag,
             )
         )
@@ -2699,6 +2871,10 @@ def api_upload_results():
         'score': score,
         'grade': grade,
         'issue_count': issue_count,
+        'source': source,
+        # 客户端自报的分数不采信；不一致时明确告知（便于客户端自检版本）
+        'client_score_ignored': (client_score is not None
+                                 and client_score != score),
         'message': msg,
     }), HTTP_OK
 
@@ -2833,17 +3009,19 @@ def benchmark_latest():
     except Exception:
         pass
     d["available"] = True
-    precision = d.get("precision_score", 0)
-    if precision > 0.90:
-        d["messaging"] = "每条告警都站得住脚 — 误报率低于10%"
-        d["messaging_short"] = "误报率<10%"
-    elif precision > 0.85:
-        d["messaging"] = "业界领先的低误报率，每条告警都值得跟进"
-        d["messaging_short"] = "业界领先低误报"
-    elif precision > 0.80:
-        d["messaging"] = "持续优化的检测精度，告警可信赖"
-        d["messaging_short"] = "高精度检测"
+    # 2026-12-27：这里原来按 precision 分档写死「误报率低于10%」「误报率<10%」。
+    # 那是拿一次内部运行的数字去套一句对外承诺——阈值一改文案就跟数据脱节，
+    # 而且「低于10%」是营销口径，不是可复算结论。现在：
+    #   1) 有对外口径（xinpect-bench 实测发布后）→ 用环境变量配置；
+    #   2) 没配置 → 给中性占位，只说明数据来源，不承诺任何百分比。
+    _msg = (os.environ.get('XINPECT_BENCH_MESSAGING') or '').strip()
+    _msg_short = (os.environ.get('XINPECT_BENCH_MESSAGING_SHORT') or '').strip()
+    if _msg:
+        d["messaging"] = _msg
+        d["messaging_short"] = _msg_short or _msg[:20]
+        d["messaging_source"] = 'config'
     else:
-        d["messaging"] = "持续迭代中的检测引擎"
-        d["messaging_short"] = "持续优化中"
+        d["messaging"] = "检测精度数据来自内部基准运行；对外引用以 xinpect-bench 实测报告为准"
+        d["messaging_short"] = "精度数据待实测发布"
+        d["messaging_source"] = 'placeholder'
     return jsonify(d), HTTP_OK

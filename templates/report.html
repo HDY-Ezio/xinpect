@@ -4,6 +4,10 @@
 
 {% block extra_css %}
 <style>
+/* 发现项三分类反馈按钮（极简，沿用现有配色） */
+.ff-btn { background:transparent; border:1px solid var(--border-color); border-radius:4px;
+          font-size:12px; padding:1px 6px; cursor:pointer; color:var(--text-secondary); opacity:.55; }
+.ff-btn:hover { opacity:1; border-color:var(--primary-color); color:var(--primary-color); }
 /* 一键修复 */
 .one-click-fix-block { margin-top:12px; padding:14px 16px; border-radius:10px; background:linear-gradient(135deg,var(--color-v-eef4ff) 0%,var(--color-v-eaf6ff) 100%); border:1px solid var(--color-v-b7d4f7); }
 .one-click-fix-block.locked { background:var(--color-v-f8f9fa); border-color:var(--color-v-e0e0e0); }
@@ -472,6 +476,84 @@ function expandFix(btn) {
             </div>
             {% endfor %}
         </div>
+
+        <!-- 结果可信度：Top 必修 + 分组 + 原始条目（2026-12-27） -->
+        {% if top_findings %}
+        <div class="issues-section" id="top-findings-section">
+            <div class="issues-header">
+                <div class="issues-title">
+                    Top {{ top_findings|length }} 必修
+                    <span style="color:var(--text-muted);font-weight:400;font-size:13px;margin-left:8px;">
+                        去重后 {{ finding_unique }} 条 / 原始 {{ finding_total }} 条{% if finding_duplicates %}（{{ finding_duplicates }} 条重复已合并）{% endif %}
+                    </span>
+                </div>
+            </div>
+            {% for issue in top_findings %}
+            <div class="issue-item" data-fp="{{ issue._fingerprint or '' }}" style="display:block;">
+                <div class="issue-header">
+                    <span class="issue-severity {{ issue.severity }}">{{ issue.severity_label or issue.severity }}</span>
+                    <span class="issue-title">{{ issue.title }}</span>
+                    <span class="issue-location">{{ issue.file }}{% if is_vip %}:{{ issue.line }}{% endif %}</span>
+                    {% if issue.occurrences and issue.occurrences > 1 %}
+                    <span style="font-size:12px;color:var(--text-muted);">×{{ issue.occurrences }}</span>
+                    {% endif %}
+                </div>
+                <div class="issue-body" style="display:block;">
+                    <div class="issue-desc">{{ issue.description }}</div>
+                    {% if issue.code_snippet and is_vip %}
+                    <pre class="issue-code">{{ issue.code_snippet }}</pre>
+                    {% endif %}
+                    <div style="font-size:12px;color:var(--text-muted);margin-top:6px;">
+                        规则 {{ issue.rule_id }}{% if issue.brain_id %} · 维度 {{ issue.brain_id }}{% endif %}
+                        {% if finding_feedback.get(issue._fingerprint) %}
+                        · 已标记：{{ finding_feedback[issue._fingerprint].status }}
+                        {% endif %}
+                        {% if issue._fingerprint %}
+                        <span class="finding-feedback" data-fp="{{ issue._fingerprint }}" style="margin-left:8px;">
+                            <button class="ff-btn" data-ff="confirmed" title="确认是问题">✓ 确认</button>
+                            <button class="ff-btn" data-ff="false_positive" title="标记误报">⊘ 误报</button>
+                            <button class="ff-btn" data-ff="fixed" title="已修复">✔ 已修</button>
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if finding_groups %}
+        <div class="issues-section" id="finding-groups-section">
+            <div class="issues-header">
+                <div class="issues-title">按根因分组 <span style="color:var(--text-muted);font-weight:400;font-size:13px;">（同一规则 + 同一标题视为同一问题，展开看原始条目）</span></div>
+            </div>
+            {% for g in finding_groups[:30] %}
+            <details class="issue-item" style="display:block;padding:10px 14px;">
+                <summary style="cursor:pointer;">
+                    <span class="issue-severity {{ g.severity }}">{{ g.severity }}</span>
+                    <span class="issue-title">{{ g.title }}</span>
+                    <span style="color:var(--text-muted);font-size:13px;">×{{ g.count }} · {{ g.file_count }} 个文件</span>
+                </summary>
+                <div style="margin-top:10px;">
+                    <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">规则 {{ g.rule_id }}</div>
+                    {% for s in g.sample %}
+                    <div style="font-size:13px;padding:4px 0;border-top:1px solid var(--border-color);">
+                        {{ s.file }}{% if is_vip %}:{{ s.line }}{% endif %}
+                        <span style="color:var(--text-muted);">— {{ s.description }}</span>
+                        {% if s.fingerprint %}
+                        <span class="finding-feedback" data-fp="{{ s.fingerprint }}" style="margin-left:8px;white-space:nowrap;">
+                            <button class="ff-btn" data-ff="confirmed" title="确认是问题">✓ 确认</button>
+                            <button class="ff-btn" data-ff="false_positive" title="标记误报">⊘ 误报</button>
+                            <button class="ff-btn" data-ff="fixed" title="已修复">✔ 已修</button>
+                        </span>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </details>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endif %}
 
         <!-- 问题列表 -->
         <div class="issues-section">
@@ -2335,6 +2417,44 @@ document.addEventListener('click', function(ev) {
         markFalsePositive(btn, d.ruleId || '', d.file || '', line, d.title || '');
     }
 });
+
+// 发现项三分类反馈（2026-12-27）：事件委托，不把指纹拼进 inline onclick。
+// 反馈只影响「这条问题在本团队里的状态」，不改报告本身，也不隐藏条目。
+(function() {
+    var scope = document.getElementById('top-findings-section') ||
+                document.getElementById('finding-groups-section');
+    var holder = document.getElementById('finding-groups-section') ||
+                 document.getElementById('top-findings-section');
+    if (!holder) return;
+    function post(btn, fp, status) {
+        fetch('/api/findings/feedback', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            credentials: 'same-origin',
+            body: JSON.stringify({scan_id: scanId, fingerprint: fp, status: status})
+        }).then(function(r) { return r.json(); })
+          .then(function(d) {
+              if (d.status === 'ok' || d.feedback_status) {
+                  var box = btn.parentNode;
+                  Array.prototype.forEach.call(box.querySelectorAll('.ff-btn'), function(b) {
+                      b.style.fontWeight = (b === btn) ? '700' : '400';
+                      b.style.opacity = (b === btn) ? '1' : '0.55';
+                  });
+              } else {
+                  alert(d.error || '反馈失败');
+              }
+          })
+          .catch(function() { alert('网络错误'); });
+    }
+    document.addEventListener('click', function(ev) {
+        var btn = ev.target.closest ? ev.target.closest('.ff-btn') : null;
+        if (!btn) return;
+        var box = btn.closest('.finding-feedback');
+        if (!box) return;
+        ev.preventDefault();
+        post(btn, box.getAttribute('data-fp'), btn.getAttribute('data-ff'));
+    });
+})();
 </script>
 
 <!-- 免责声明 -->

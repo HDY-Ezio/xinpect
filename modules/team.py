@@ -5,6 +5,7 @@
 """
 import os
 import json
+import re
 import secrets
 import sqlite3
 from datetime import datetime, timedelta
@@ -35,6 +36,14 @@ TEAM_QUOTA_DEFAULT = 100        # 团队每日默认配额
 TEAM_ROLE_OWNER = 'owner'
 TEAM_ROLE_ADMIN = 'admin'
 TEAM_ROLE_MEMBER = 'member'
+
+# 邮箱校验的实用子集：本地部分允许常见字符，域名要求至少一个点。
+# 不用「完整 RFC 正则」——那是不可维护的黑洞；也绝不放过引号/尖括号。
+_EMAIL_RE = re.compile(
+    r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+"
+    r"@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+)
 
 
 def _governance():
@@ -585,6 +594,12 @@ def api_invite_member(team_id):
 
     if not invitee_email:
         return jsonify({'code': -1, 'msg': '请输入邀请邮箱'}), HTTP_BAD_REQUEST
+
+    # 邮箱格式校验（2026-12-27）：原来只校验非空，`abc` 甚至
+    # `x'<script>` 都会被写进 team_invitations 并作为邮件收件人。
+    # 这里按 RFC 5322 的实用子集校验，长度上限 254（标准上限）。
+    if len(invitee_email) > 254 or not _EMAIL_RE.match(invitee_email):
+        return jsonify({'code': -1, 'msg': '邮箱格式不正确'}), HTTP_BAD_REQUEST
 
     # 检查是否已是成员
     existing = db.execute("""
