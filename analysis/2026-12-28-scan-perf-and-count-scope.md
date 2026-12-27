@@ -1,83 +1,63 @@
-# 445 文件整包耗时 3h02m 与 risk_profile 计数口径：只读分析 + 补丁草案
+# 445 文件整包 3h02m 与 risk_profile 计数口径：根因收敛 + 补丁草案
 
 - 分析对象：`production` 分支 `9ab52b9`（= `be2d395` 叠在 `4fb510a` 上；`9ab52b9` 只重签指纹基线，无代码变化）
-- 对照版本：`4fb510a`（该分支的父提交）、`02f58a6`（`prod-02f58a6`，更早的生产点）
-- 结论性质：只读代码 + 本地可复现实验；**未部署、未改 data/、未连生产库**
-- 本目录产物：`patches/0001-lease-ttl-and-claim-guard.patch`、`patches/0002-count-scope.patch`、`prod-evidence.sql`、`recheck_counts.py`
+- 生产实测：`api_scan_1798388311289_6`，445 文件 / 79 片 / `duration 10882s` / `avg 137s` / `max 548s` / `min 2s`
+- 结论性质：只读代码 + 生产数据对账 + 本地可复现实测；**未部署、未改 data/、未连生产库**
+- 产物：`patches/0001-lease-ttl-and-claim-guard.patch`、`patches/0002-count-scope.patch`、`patches/0003-chunk-telemetry-and-timeout.patch`、`prod-evidence.sql`、`recheck_counts.py`
 
 ---
 
-## 0. 结论先行
+## 0. 结论
 
-### 问题 1：每片 49s → 138s，新版本没有“每片新增重活”
+### 0.1 性能：本站代码已排除，钱花在“引擎单次请求的墙钟”里
 
-1. **新版（`4fb510a → 9ab52b9`）对分片执行路径零改动。** 逐函数比对函数体 md5，以下全部一致：
-   `_execute_persisted_chunks`、`_plan_scan_chunks`、`_execute_scan_in_chunks`、`_absorb_chunk_issues`、`_merge_issue_payloads`、`call_scanner`。
-2. 任务里点名的四个嫌疑，实测都解释不了 90s/片：
-   - `scan_chunks` 写入：79~89 片整单总计 **< 1 秒**（本地 WAL 实测，见 §2.2）。
-   - `findings.aggregate`：**不在分片循环里**，只在交付/报告页执行；3482 条实测 **39ms**。
-   - `progress bridge`：只在**网页异步扫描**启动（`modules/scan.py:1127`）；本单 `api_scan_1798388311289_6` 走 API 队列路径，**根本没启动 bridge**。
-   - `compute_chunk_budget`：只决定**租约 TTL / 心跳停止判据**（`modules/api.py:1408`、`825-903`），不参与 HTTP 超时；HTTP 超时仍是 `compute_dynamic_timeout`（`modules/scanner.py:503-506`），与旧版逐字一致。
-3. 在“机器 load 0.12、引擎并不忙”这个前提下，代码里只剩两个能造成“空等/重复算”的机制（需生产数据二选一或叠加）：
-   - **A. 重启后租约空等**：心跳把租约 TTL 续成 `chunk_budget + 90 ≈ 1545s`（`modules/api.py:880`）；进程一重启，`_resume_orphaned_scans` 必须等到 `lease_expires_at < now` 才续跑（`modules/api.py:1793-1795`）。**每次重启最多空等约 26 分钟**。3h02m 与 64m 相差 2h02m ≈ 4~5 次重启的空等，且与“load 0.12”完全吻合。
-   - **B. 双执行者抢单**：`claim_scan` 只判 `scan_status='pending'`（`modules/scan_chunks.py:151`）。API 扫描整单一直停在 `pending`，于是**任何进程都能无条件抢单并 bump epoch**，把正在跑的执行者瞬间 fence 掉；引擎并发=1 时，同一批片被重复送进引擎，表现为总时长成倍。
-4. 最小修复：`patches/0001-lease-ttl-and-claim-guard.patch`
-   - 租约 TTL 与片预算解耦（300s；心跳仍每 5s 续，60 倍余量），重启后最多 5 分钟续跑，而不是 26 分钟；
-   - `claim_scan` 增加“租约空闲 / 已过期 / 本来就是自己”条件，禁止无条件抢单。
-5. **仍需生产侧取证才能定性**：每片真实墙钟分布、`attempts`、引擎自报 `elapsed`、重启时间点。字段与命令见 §3。
+1. **79 片之间没有空等**：片间空隙合计 62s = **78 个间隔 × `_CHUNK_YIELD_SECONDS(0.8s)`**（`modules/api.py:1175, 1446-1448`），与代码逐字吻合。此前“重启后等租约约 26 分钟”的假设被这条数据**排除**。
+2. **本站每片的库开销可忽略**：`scan_chunks` 写入 + 游标 + 进度 + 落结果，本地 89 片实测整单 **< 1s**（§2.2）；`progress bridge` 对 API 扫描**不启动**（`modules/scan.py:1127` 只在网页异步扫描里）；`findings.aggregate` **不在分片循环里**（`modules/api.py:334`、`modules/scan.py:1563`，3482 条实测 ~33ms）。
+3. **只有 1 次超时**：chunk5 = 401s 读超时 + 46.5s 重算 ≈ 447s，占 10882s 的 4.1%，**不是主因**。
+4. **主因量级**：79 片墙钟合计 ≈ 10820s（总 10882 − 空隙 62），引擎自报的三个阶段只有 10 engines 3.584s + Brain15 8.5s + AI 21.9s ≈ **34s/片**（按“每片平均”解读；若是单片样本，结论方向不变，只是缺口数值要按 `elapsed` 重算）；**约 100s/片 落在引擎 HTTP 请求内部、但不在这三个计时器里**。79 × 100 ≈ 7900s ≈ 2h11m，正好对应 3h02m − 64m 的 2h02m 差额。
+5. **下一步唯一决定性证据**：每片的 `r['scan_time']`（引擎 `total_elapsed`）。代码已经在 `modules/scanner.py:528` 打印 `扫描完成: ... elapsed=..s`；把这 79 行与该片 `wall` 对齐，即可判定是“引擎整体慢”还是“引擎自报少算了某个阶段”。补丁 0003 让下一次直接产出 `wall/engine/gap` 三元组。
 
-### 问题 2：3482 / 1443 / 1461 是三个不同分母，不是算错
+### 0.2 口径：3482 / 1461 / 1436 / 1443 是四个不同集合，都没算错
 
-| 数字 | 来自哪个字段 / 哪一步 | 集合口径 |
+| 数字 | 精确来源 | 集合 |
 |---|---|---|
-| **3482** | `results.issues` 条数（= `scans.issue_count`） | 引擎**原始**条目；分片合并时已按 `(file, line, rule_id)` 去重一次（`modules/api.py:1152-1158`） |
-| **2021** | 3482 − 1461 | `report_verdict` 判为 `excluded`：`ai_source='ai_false_positive'` 且 `ai_confidence>=80`（`modules/report_verdict.py:128-135, 211-215`） |
-| **1461** | `must_count + should_count`（= 报告页 `visible_issues_count`） | **复核后可见**集合；不含复核未采纳 |
-| **1443** | `finding_unique` | 对 1461 条按**稳定指纹**去重（`modules/findings.py:54-76, 104-120, 179-192`），合并 18 条完全重复 |
+| **3482** | `results.issues`（= `scans.issue_count`）；API `fix_roadmap` 与 `tier_scores` 也按它合计 | 引擎**原始** |
+| **2021** | 3482 − 1461 | `report_verdict` 判为 `excluded`（`ai_false_positive` 且 `confidence≥80`） |
+| **1461** | API `risk_profile.counts` 合计＝报告页 `must_count + should_count` | **复核后可见** |
+| **1436** | 报告页 `finding_unique` | 1461 条按**稳定指纹**去重（25 条完全重复） |
+| **1443** | `unique(file, rule)` | **只能在 3482 上算**；与 1461 只是数值接近，没有包含关系 |
 
-- 1461 **不是**从 3482 直接去重来的，1443 **也不是** `unique(file, rule)`：代码里的去重键是指纹
-  `sha1(normalize(file) | line | normalize(rule) | normalize(title) | normalize(description))[:16]`。
-- 真正的问题在**文案与作用域**，不在算法：
-  1. 报告页把 1461 标成“原始”（`templates/report.html:487`），而页面别处的“原始”指 3482（`total_issues`）——这是误读来源。
-  2. 报告页 `finding_total/unique` 作用域是“必须修+建议改”，API `grouping.total/unique` 作用域是“全部 issues”（`modules/api.py:334`）——同名指标两个 scope。
-  3. `risk_profile.counts` 在可见集合上**又剔除了一次风格类**（`modules/scoring.py:1421-1425`），合计可能 ≠ `finding_total`，但没有字段说明差在哪。
-- 统一口径 + 修复：`patches/0002-count-scope.patch`（展示顺序固定为 `原始 → 复核未采纳 → 可见 → 指纹去重`，API 带 `scope/visible_total/excluded_total/dedupe_key`，risk_profile 带 `input_issues/filtered_out`）。
+- 数量闭合：`high 1774 − 515 = 1259`、`medium 1707 − 1506 = 201`、`low 1 − 0 = 1`，`515 + 1506 = 2021`。即 2021 条复核未采纳里，515 条 high、1506 条 medium。
+- 为什么 1443 不可能是在 1461 上算的：指纹 = `file + line + rule + 规范化 title/description`，比 `(file, rule)` 更细，**指纹去重数 ≥ (file, rule) 去重数**；页面指纹去重是 1436，所以在 1461 上不可能出现 1443。→ 1443 的集合必然更大（3482）。
+- 真正要修的是**标签与作用域**（API 同名指标两个 scope、报告页把 1461 写成“原始”），不是算法。补丁 0002。
 
 ---
 
-## 1. 版本基线核对
+## 1. 生产实测对账
 
-```
-origin/production = 9ab52b99c14bc946d8b9ba28125eaeb761d7948e
-父提交          = be2d395（feat(trust+security) 结果可信度 1-6 + 安全 7-13）
-再上一提交      = 4fb510a（chore: 忽略 SQLite WAL/SHM 侧文件）
-更早生产点      = 02f58a6（prod-02f58a6）
-```
+| 指标 | 实测 | 代码/算术对账 |
+|---|---|---|
+| 片数 | 79 | 由 `_plan_scan_chunks(target=2000行, max=30文件)` 决定（`api.py:1009-1060`） |
+| 总耗时 | 10882s | `duration_seconds` 是出队到收尾，不含排队（`api.py:1597`） |
+| 片墙钟 | avg 137s / max 548s / min 2s | 79 × 137 ≈ 10823s |
+| 片间空隙 | 62s（合计） | 78 × 0.8s = 62.4s ← `_CHUNK_YIELD_SECONDS`，**精确吻合** |
+| `scans.chunk_budget_seconds` | 1535s | `compute_chunk_budget` = 4×per_attempt+7，`api.py:1408` |
+| `scan_chunks.budget_seconds` | 全 0 | **代码只建列不写值**（见 §4 缺陷 1） |
+| 超时 | 1 次（chunk5 401s）+ 46.5s 重算 | `SCANNER_MAX_RETRIES=3`，仅 1 次触发；占 4.1% |
+| 引擎阶段 | 10 engines 3.584s + Brain15 8.5s + AI 21.9s ≈ 34s | 与墙钟 137s 差 ~100s/片 |
+| `fix_roadmap` | P1 239 文件/1774 条、P2 329/1707、P3 1 | 1774+1707+1 = **3482**（原始）；239/329 是文件数 |
+| `tier_scores` | security 250 / spec 3124 / quality 108 | 250+3124+108 = **3482**（按维度，原始） |
+| `total_lines`（反推） | 19891 / 148.63 = **133.83 kloc ≈ 133,830 行** | 与 445 文件、79 片（≈2000 行/片）自洽 |
 
-- `9ab52b9` 相对 `be2d395` 只有 `scripts/site_files_baseline.json` 指纹重签，**无运行时代码变化**。因此“新版”实际就是 `be2d395`。
-- `git diff 4fb510a 9ab52b9` 只改：`api.py`（限流/上传加固/增量基线/响应聚合）、`findings.py`（新增）、`redaction.py`（新增）、`scoring.py`（risk_profile）、`scan.py`（报告页聚合 + 反馈接口）、`db.py`（2 个迁移/1 个索引）、`result_retention.py`（error_logs 保留）、`app.py`（脱敏/去重路由）。
-- 关键函数函数体 md5 一致（`4fb510a` vs `9ab52b9`）：
-
-```
-_execute_persisted_chunks   95444b89cb0de61d7783b6f00525eac4
-_plan_scan_chunks           e45a384cee7884d57293262721ec96dc
-_execute_scan_in_chunks     2d36e41f63fb7f77359ae5533b6ad37c
-_absorb_chunk_issues        1ae76707259c47c547dbd3aa9c56ff07
-_merge_issue_payloads       27d35ab26f86f250f3b2c4586c8f21a1
-call_scanner                b04b376d5367a3ad9ab3c95cff9d4013
-```
-
-- `scan_chunks` 持久化 / 租约 / `compute_chunk_budget` **不是本批新增**：`modules/scan_chunks.py` 首次出现在 `fe352a8`，`compute_chunk_budget` 首次出现在 `5726017`。若“上轮 64m”跑的是 `02f58a6`（该版本没有 `scan_chunks.py`、没有 `compute_chunk_budget`），那它们才算“新”，但实测成本仍然 < 1s（§2.2）。
+> `weighted 19891` 也精确闭合：`1259×15 + 201×5 + 1×1 = 19891`，说明 `risk_profile` 用的就是 `high=15/medium=5/low=1` 这套权重（`scoring.py:1390-1392`）。`per_kloc 148.63`、`risk_grade E`、`risk_index≈100`。
 
 ---
 
-## 2. 问题 1：逐项核查“每片新增的重活”
+## 2. 逐项排除“每片新增的重活”
 
-### 2.1 分片执行循环（生产代码，`modules/api.py:1369-1453`）
+### 2.1 分片循环里真实发生的 6 件事（`modules/api.py:1369-1453`）
 
-每片真实动作只有 6 个：
-
-| 步骤 | 代码 | 是否写库 | 单次量级 |
+| 步骤 | 代码 | 写库 | 单次量级 |
 |---|---|---|---|
 | 读片输入 | `json.loads(row['input_json'])`（1404） | 否 | 数十 KB |
 | 算片预算 | `compute_chunk_budget(files)`（1408） | 否 | 纯计算 |
@@ -87,250 +67,236 @@ call_scanner                b04b376d5367a3ad9ab3c95cff9d4013
 | 落片结果 | `finish_chunk`（1440）→ 1 UPDATE(json.dumps) + commit | 是 | ~4ms |
 | 让路 | `sleep(0.8)` + `gc.collect()`（1446-1448） | 否 | 0.8s |
 
-片间让路 0.8s 是**旧版就有**的（`4fb510a` 同函数同 md5），79 片合计 63s，不是新增。
-
 ### 2.2 本地实测（445 文件 / 15.5 万行 → 89 片，WAL + synchronous=FULL）
 
-用生产代码原函数跑临时库（`analysis/patches` 同源；不碰 data/）：
-
 ```
-code files=445 lines=154860 bytes=3.4MB
 chunks=89
-per_attempt(min/max)=362/364s   chunk_budget(min/max)=1455/1463s
-store_plan rows=89 bytes_in_db(input_json)=3.6MB dt=0.099s
+store_plan dt=0.099s (input_json 3.6MB)
 claim=0.193s  cursor=0.031s  progress=0.031s  finish=0.361s   ← 89 片合计
-completed_payloads=89 load=0.024s merge=0.001s
-clear_payloads rows=89 dt=0.223s
-concurrent small writers: ok=14 locked=0 (5s window)
+completed_payloads load=0.024s  merge=0.001s  clear_payloads=0.223s
+整单片级 DB 总开销 ≈ 0.96s
 ```
 
-**整单片级 DB 总开销 ≈ 0.96s。** 生产盘 fsync 再慢 20 倍也只是几十秒，无法解释 2 小时差。
-（生产 79 片、`total_lines` 未知；条数不同不改变结论的量级。）
+生产盘 fsync 再慢 20 倍也只有几十秒，**无法解释 2 小时**。
 
-### 2.3 四个嫌疑的结论
+### 2.3 四个嫌疑 + DB 写锁的结论
 
-| 嫌疑 | 是否在分片路径 | 证据 | 结论 |
+| 嫌疑 | 在分片路径？ | 证据 | 结论 |
 |---|---|---|---|
-| `scan_chunks` 写入 | 是 | `store_plan` 0.10s + 每片 4 次 commit 共 0.36~0.62s + `clear_payloads` 0.22s（§2.2） | **不是根因**；保留为可观测项 |
-| `findings/aggregate` | **否** | `modules/api.py:334`（交付响应）、`modules/scan.py:1563`（报告页）；3482 条实测 39ms | **不在扫描期间执行**，排除 |
-| `progress bridge` | **否（本单）** | `modules/scan.py:1127` 只在网页 `_async_scan_task` 启动；API 扫描无调用点；且 `_POLL_SECONDS=0.4`、Sig 不变不写库（`modules/scan_progress_bridge.py:22,33-62`） | 与本单无关；仅网页扫描可能制造写锁抖动 |
-| `scanner compute_chunk_budget` | 否 | 只用于租约 TTL（`api.py:1408`）和心跳停止判据（`api.py:866`）；HTTP timeout 用 `compute_dynamic_timeout`（`scanner.py:503-506`） | **不改变单次引擎耗时** |
-| DB 写锁 | 是（潜在） | `get_db()` 未显式设 `busy_timeout`（`modules/db.py:8-16`），Python 默认 5s；每片 4 次写；`_update_scan_progress`/`_set_chunk_cursor` 失败只告警（`api.py:1087,1109`） | **最多 +10s/片**（两次可吞异常 × 5s），不足以解释 90s；若出现 `database is locked` 会在日志留痕 |
+| `scan_chunks` 写入 | 是 | 整单 <1s（§2.2） | 不是根因 |
+| `findings/aggregate` | **否** | `api.py:334`（交付响应）、`scan.py:1563`（报告页）；3482 条 ~33ms | 排除 |
+| `progress bridge` | **否（本单）** | 仅网页 `_async_scan_task` 启动（`scan.py:1127`）；轮询 0.4s、Sig 不变不写（`scan_progress_bridge.py:22,33-62`） | 与本单无关 |
+| `compute_chunk_budget` | 否 | 只用于租约 TTL（`api.py:1408`）与心跳停止判据（`api.py:866`）；HTTP 超时用 `compute_dynamic_timeout`（`scanner.py:503-506`） | 不改变单次引擎耗时 |
+| DB 写锁 | 潜在 | `get_db()` 未显式 `busy_timeout`（`db.py:8-16`），Python 默认 5s；每片 4 次写；进度/游标失败只告警（`api.py:1087,1109`） | 上限约 +10s/片（2 次可吞异常 × 5s），且片间空隙只有 62s，**未发生** |
 
-### 2.4 剩下能解释“机器闲、耗时长”的两个机制
+### 2.4 两个旧假设的处置
 
-#### A. 重启后的租约空等（最高嫌疑）
-
-- 心跳线程每 5s 续租，但 TTL 写成 `max(60, chunk_budget + 90)`（`modules/api.py:880`）。2000 行/片的 `chunk_budget ≈ 1455s`，即 **TTL ≈ 25.8 分钟**。
-- 进程重启后，`_resume_orphaned_scans` 的筛选条件是 `lease_expires_at < now`（`modules/api.py:1793-1795`）；新进程什么都不能做，**只能干等租约自然过期**。
-- `_reap_stale_scans` 又明确跳过 `chunk_total>0` 的单（`api.py:1692-1693`），不会提前判死。
-- 数量级：2h02m ÷ 25.8min ≈ **4.7 次重启**。测试/部署期间 `systemd Restart=always`（`xinpect-website.service`）重启几次完全可能。
-- 与观测完全吻合：load 0.12（无引擎调用）、没有任何片失败、最终 79/79 完成。
-
-#### B. 双执行者抢单（会重复烧引擎）
-
-- `claim_scan` 的 WHERE 只有 `scan_id=? AND scan_status='pending'`（`modules/scan_chunks.py:151`）。
-- API 扫描从出队到收尾一直是 `pending`（`_claim_queued_scan` 写 pending、`_finalize_scan_success` 才改 completed），所以：
-  - 第二个调度器 / 重启后的新进程 / 手工触发，都能直接 `claim_scan` 成功；
-  - 每次抢单 `scan_epoch+1`，旧执行者下一片检查 `ep != epoch` 立即 `_ScanFenced`（`api.py:1399-1402`）；
-  - 旧线程已经发出的引擎调用仍会跑完（结果被丢弃），新线程从第一个未完成片重跑——**同一片可能进引擎 2 次**。
-- 引擎 `SCAN_MAX_CONCURRENT=1` 时，重复调用串行排队，总时长近似翻倍；再叠加一次重启空等，就是 3 倍量级。
-- 判别只需一个字段：`scan_chunks.attempts`。**任一片 >1 就说明发生过重认领**。
-
-### 2.5 生产取证清单（由主会话向生产侧要）
-
-**A. `scans` 行（只读一条 SQL）**
-
-```
-scan_id, scan_status, created_at, started_at, duration_seconds,
-chunk_total, chunk_index, chunk_started_at, chunk_budget_seconds,
-last_heartbeat_at, lease_expires_at, lease_owner, scan_epoch,
-issue_count, total_lines, total_bytes, length(results), scan_error
-```
-
-**B. `scan_chunks` 每片时序（终态后 payload 已清，但时序/次数保留）**
-
-```
-chunk_idx, status, lines, attempts, owner, epoch,
-started_at, finished_at,
-round((julianday(finished_at)-julianday(started_at))*86400,1) AS wall_s,
-budget_seconds, length(input_json), length(result_json)
-```
-
-判读：
-- `wall_s` 分布若“多数 ~49s、少数巨大空档” → 支持 A（重启空等）；
-- `attempts > 1` → 支持 B（重复执行）；
-- `wall_s` 普遍 ~138s 且 `attempts=1` → 引擎侧整体变慢，转引擎取证（非本站代码）。
-
-**C. journal（按 scan_id 过滤，取 3h 窗口）**
-
-```
-journalctl -u xinpect-website --since "<start>" --until "<end>" \
-  | grep -E "api_scan_1798388311289_6|调用扫描引擎|扫描完成:|扫描超时设置|瞬时错误|续跑|接管|progress ticker|database is locked"
-```
-
-要重点看：
-- `调用扫描引擎: files=..., code_size=...` 的**行数**（>79 即重复调用）；
-- `扫描完成: issues=..., elapsed=..s` 是**引擎自报耗时**，与 `wall_s` 相减即本站开销；
-- `scan ... 检测到重启遗留，从断点续跑（epoch=..）` 的次数；
-- `扫描引擎瞬时错误(第N次)` 的重试次数；
-- `database is locked` / `progress ticker ... 写心跳失败`。
-
-**D. 服务重启时间点**
-
-```
-journalctl -u xinpect-website --since "<start>" --until "<end>" \
-  | grep -E "Started|Stopped|Main process exited|Scheduled restart"
-systemctl show xinpect-website -p NRestarts
-```
-
-**E. 版本/开关/引擎**
-
-```
-git -C /opt/xinpect-website rev-parse HEAD          # 确认真的是 9ab52b9
-grep -E "SCAN_CHUNK_MODE|SCAN_CONCURRENT_SLOTS" /etc/xinpect/website.env
-curl -s -H "X-API-Key: $KEY" <scanner>/health       # 引擎 version / brain_ids
-```
-
-**F. 上一轮 64m 的对照**
-
-同一个 `scan_id` 或至少：上一轮 scan_id、当时 `git rev-parse HEAD`、`SCAN_CHUNK_MODE`、引擎 version、`duration_seconds`。
-
-### 2.6 最小修复（0001）
-
-见 `patches/0001-lease-ttl-and-claim-guard.patch`：
-
-1. `modules/api.py`：新增 `_LEASE_TTL_SECONDS = 300`，心跳续租用它；`_budget + _TICKER_BUDGET_GRACE` 只保留为“停止续租”的判据。
-   - 效果：重启后最多 ~5 分钟续跑；长片（548s）仍由 5s 心跳持续续租，不会被误回收。
-2. `modules/scan_chunks.py`：`claim_scan` 增加 `AND (lease_expires_at IS NULL OR lease_expires_at < ? OR lease_owner=?)`。
-   - 效果：有活执行者时抢单返回 None，杜绝双跑；重启/过期接管保持原语义。
-3. 回滚：纯逻辑、无 schema 变更；需要整体回退时仍可用 `SCAN_CHUNK_MODE=off` 回到 `_execute_scan_in_chunks`。
-
-> 说明：这两条是把“能解释 3h 的机制”堵住，并让下次可判别；在拿到 §2.5 的 A/B 证据前，不应宣称 3h 根因已 100% 坐实。
+| 假设 | 判据 | 结论 |
+|---|---|---|
+| A. 重启后等租约（TTL≈1535s，最多空等 26 分钟） | 片间空隙合计只有 62s = 78×0.8s | **排除**（若有重启空等，空隙会以分钟计） |
+| B. 双执行者抢单（`claim_scan` 只判 `pending`，`scan_chunks.py:151`） | 需 `scan_chunks.attempts`；且抢单会 bump epoch，当前执行者会 `_ScanFenced`（`api.py:1399-1402`） | 数据未给 `attempts`；**仍是一个真实缺陷**，保留补丁 0001（硬化），但不作为本次 3h 的主因 |
 
 ---
 
-## 3. 问题 2：计数口径的精确来源与关系
+## 3. 根因定位：引擎单请求墙钟
 
-### 3.1 生产代码里的完整链路（报告页）
-
-```
-results.issues                        3482   ← 引擎原始；分片合并已按 (file,line,rule) 去重
-  └─ _format_visible_issues(vip)      3482   ← VIP 全量（modules/scan.py:308-316）
-      └─ report_verdict.build         分三层（modules/report_verdict.py:211-215）
-          ├─ must      1097*
-          ├─ should     364*
-          └─ excluded  2021   ← ai_false_positive 且 confidence>=80
-      visible = must+should = 1461            ← 报告首屏「必须修/建议改」、visible_issues_count
-          └─ findings.dedupe(指纹) → unique 1443，duplicates 18
-          └─ compute_risk_profile(visible) → counts 合计 ≤ 1461（再剔除风格类）
-```
-
-\* 1097/364 是用合成数据复算的示例分布，生产实际值以 `must_count/should_count` 为准；1461 是给定事实。
-
-对应代码：
-- 分层：`modules/scan.py:1500-1514`；`severity_counts` 取 `visible_issues`（`scan.py:1522`）
-- 指纹：`modules/findings.py:54-76`；去重：`104-120`；聚合：`179-192`
-- 报告页注入：`modules/scan.py:1563-1573`、`1575-1626`
-- 文案：`templates/report.html:487`
-
-### 3.2 为什么 1443 不是 unique(file, rule)
-
-- 合并阶段去重键是 `(file, line, rule_id)`（`api.py:1152-1158`），**不是** `(file, rule)`；同一规则在同一文件的不同行本来就是多条。
-- 报告页“去重后”用的是**指纹**，包含 line 与规范化后的 title/description（行号/数字会被压成 `#`）。
-- 所以 `unique(file, rule)` 是第三个指标（问题族/规则命中面），要做就单独命名、单独展示，不能叫“去重后”。
-
-本地合成复算（`3482 = 2021 excluded + 1461 visible`，其中 18 条完全重复）：
+### 3.1 算术
 
 ```
-report_verdict counts = {'must':1097,'should':364,'excluded':2021}
-must+should = 1461 ; must+should+excluded = 3482
-findings.aggregate(visible): total=1461 unique=1443 duplicates=18
-risk_profile.counts sum = 1461
+总墙钟 10882s
+− 片间让路 62s                 （78 × 0.8s，代码常量）
+− chunk5 异常 447s             （401s 读超时 + 46.5s 重算，仅 1 次）
+= 10373s / 78 片 ≈ 133s/片     正常片墙钟
+引擎自报阶段 ≈ 34s/片          （10 engines 3.584 + Brain15 8.5 + AI 21.9）
+→ 差 ≈ 99s/片，79 片 ≈ 7800s ≈ 2h10m
 ```
 
-### 3.3 真正的不一致（值得修）
+上一轮 64m = 3840s，差 7042s；按 79 片摊是 **89s/片**。也就是说：**回归几乎全部来自“每片墙钟比引擎自报多出来的那一段”**，而不是某几个异常片（min 2s、只有 1 次超时也说明不是全局卡死）。
 
-1. **文案错位**：`report.html:487` 的“原始 {{ finding_total }}”其实不是原始，是复核后可见数；真正的原始是 `total_issues`（3482）。
-2. **同名不同分母**：API `grouping.total/unique` 基于全部 issues（`api.py:334`），报告页 `finding_total/unique` 基于 must+should；两者都叫“去重/原始”。
-3. **risk_profile 二次过滤无说明**：`compute_risk_profile` 在可见集合上又剔除风格类（`scoring.py:1421-1425`），`counts` 合计可能小于 `finding_total`，但没有 `filtered_out` 字段。
+### 3.2 这一段可能在哪
 
-### 3.4 统一口径（0002）
+排除了本站 DB/进度/合并之后，只剩三类，且都在 HTTP 请求内部：
 
-展示口径固定为一条链，每段带标签：
+1. **引擎每请求固定开销**（规则包/进程池/模型加载）。历史实测 2026-11-14 是 ~27s/片；若现在涨到 ~100s，量级正好。阶段计时器不会包含它。
+2. **AI 阶段的排队/重试/外部模型时延**。`AI 21.9s` 只统计了引擎自认为的 AI 计算，不含等待；load 0.12（机器闲）与该解释一致。
+3. **引擎自报 `total_elapsed` 与阶段计时器口径不同**（阶段只覆盖部分引擎），需要 `r['scan_time']` 才能分辨。
+
+### 3.3 唯一决定性证据（请生产侧给）
+
+`modules/scanner.py:528` 每片都会打印：
 
 ```
-引擎原始 3482  − 复核未采纳 2021  = 可见 1461  − 指纹完全重复 18  = 去重后 1443
-（若还要 unique(file,rule)，单独一行「问题族 N」，不参与上面这条链）
+扫描完成: issues=<n>, elapsed=<r['scan_time']>, version=<engine version>
 ```
 
-补丁内容：
-- `templates/report.html`：文案改为“可见 X（引擎原始 Y，复核未采纳 Z）· 按指纹去重后 U（V 条完全重复已合并）”。
-- `modules/scan.py`：向模板传 `raw_issue_count=len(all_issues)`。
-- `modules/api.py`：`grouping` 增加 `scope:'raw'`、`visible_total`、`excluded_total`、`dedupe_key`。
-- `modules/scoring.py`：`risk_profile` 增加 `input_issues`、`filtered_out`。
+需要这 79 行。判读：
 
-### 3.5 生产复算（只读）
+- `elapsed ≈ 137s` → 引擎自己就慢，转引擎仓库/引擎日志（初始化、AI 供应商重试）；
+- `elapsed ≈ 34s` → 差额在本站 HTTP 传输/序列化/`_flatten_brain_results`，补丁 0003 的 `wall/engine/gap` 会把范围缩到单片。
 
-用 `recheck_counts.py` 对**生产库副本**跑（脚本以 `mode=ro&immutable=1` 打开，不写）：
+如果确认是引擎侧（`elapsed≈137s`），按这份清单继续要：
+
+1. 每请求固定开销：规则包/模型/进程池是否按请求重新加载（历史 2026-11-14 实测约 27s/片，可作为基线对比）。
+2. AI 供应商时延与重试：`AI 21.9s` 只覆盖引擎自认为的计算，不含排队/退避；chunk5 的 401s→46.5s 说明存在“同一份输入、第一次巨慢、重试很快”的瞬时停顿，这类停顿若摊到多数片就是 ~100s/片。
+3. 引擎并发与资源：`SCAN_MAX_CONCURRENT`、`CPUQuota`、`/health` 的 `brain_ids`/`version` 两轮对比。
+
+如果确认是本站侧（`elapsed≈34s`），按 0003 的 `gap` 逐片看：
+
+- `gap` 集中在少数片 → HTTP 读超时/重试/大响应（用 `result_bytes`、`results_bytes` 对照）。
+- `gap` 普遍存在 → `_flatten_brain_results`/`resp.json()`/`finish_chunk` 的 json 序列化，或 GIL 被同进程的交付/报告请求抢占（单进程 `app.run(threaded=True)`）。
+
+同时要：两轮的引擎 `/health`（`version`、`brain_ids`）、`SCAN_MAX_CONCURRENT`、`CPUQuota`、两轮 `git rev-parse HEAD`。若引擎 brain 数从 7 涨到 10/15，单请求工作量本身就会变。
+
+---
+
+## 4. 缺陷与最小修复
+
+### 4.1 本次数据暴露的三个真实缺陷
+
+1. **`scan_chunks.budget_seconds` 是死列**：DDL 有（`scan_chunks.py:45`）、`chunk_rows` 读（`:122`），但 `store_plan`/`claim_chunk` 从不写。生产 79 片全 0，排障时看不出每片被允许多久。→ 0003 在 `claim_chunk` 落库。
+2. **连接超时吃满读预算**：`timeout=dynamic_timeout` 是单一标量（`scanner.py:506`），引擎进程没起来时也会等 300~900s。→ 0003 改成 `(10, dynamic_timeout)`。
+3. **诊断信息缺失**：只有引擎自报 `elapsed`，没有“本站墙钟 − 引擎耗时”的差。→ 0003 每片打印 `wall/engine/gap`，`gap≥30s` 升 WARN。
+
+### 4.2 补丁
+
+| 补丁 | 文件 | 作用 | 是否本次根因 |
+|---|---|---|---|
+| **0003** `chunk-telemetry-and-timeout` | `api.py`、`scan_chunks.py`、`scanner.py` | 每片 `wall/engine/gap` 日志；`budget_seconds` 落库；连接超时 10s | **是**（定位 + 止损） |
+| **0001** `lease-ttl-and-claim-guard` | `api.py`、`scan_chunks.py` | 租约 TTL 1535s→300s（重启恢复从 ≤26min 降到 ≤5min）；`claim_scan` 禁止无条件抢单 | 否（硬化，防止未来出现“空等/双跑”） |
+| **0002** `count-scope` | `report.html`、`scan.py`、`api.py`、`scoring.py` | 口径标签统一；API 带 `scope/visible_total/excluded_total/dedupe_key`；risk_profile 带 `input_issues/filtered_out` | 口径问题 |
+
+### 4.3 分片大小的 A/B（建议先测，不直接改）
+
+设每片固定开销 F≈100s、线性工作 k≈34s/2000 行：
+
+```
+现在 L=2000, 79 片: 79 × (100 + 34) ≈ 10,586s
+L=4000, 约 40 片:    40 × (100 + 68) ≈ 6,720s   （省 ~1h）
+L=5000, 约 32 片:    32 × (100 + 85) ≈ 5,920s   （省 ~1h20m）
+```
+
+约束：单文件窗口必须 <5000 行（引擎截断线）、每片 ≤30 文件、HTTP 读超时仍按 `compute_dynamic_timeout`。**如果 `r['scan_time']` 证明差额是“每片固定开销”**，把 `_CHUNK_TARGET_LINES` 从 2000 提到 4000 是本站能做的最大杠杆；若是按问题数线性增长（AI 逐条分析），提大无效。先看 §3.3 的数据再动，避免为了省固定开销把单片推到读超时。
+
+> 现有守卫 `tests/test_scan_chunk_yield.py::test_chunk_size_not_too_small` 只要求 ≥1500 行，4000 不会触发红灯；但 2026-11-14 的“2000 最优”结论是在 27s 固定开销下测的，前提已经变了。
+
+---
+
+## 5. 计数口径：3482 / 2021 / 1461 / 1436 / 1443
+
+### 5.1 生产代码链路
+
+```
+results.issues                          3482   ← 原始（分片合并已按 file+line+rule 去重一次，api.py:1152-1158）
+ ├─ API: fix_roadmap / tier_scores / severity_counts   → 都按 3482
+ ├─ _format_visible_issues(vip)         3482   ← VIP 全量（scan.py:308-316）
+ └─ report_verdict.build                分三层（report_verdict.py:211-215）
+     ├─ must + should   = 1461          ← 可见；AI 复核未采纳已被剔除
+     └─ excluded         = 2021         ← ai_false_positive 且 conf≥80（:128-135）
+         └─ findings.dedupe(指纹)        ← 1436（25 条完全重复）
+     └─ compute_risk_profile(可见)       ← counts 合计 1461（再剔除风格类，本次为 0）
+```
+
+### 5.2 严重度对账（用生产数字闭合）
+
+| 视图 | critical | high | medium | low | 合计 | 来源 |
+|---|---|---|---|---|---|---|
+| 原始 | 0 | 1774 | 1707 | 1 | **3482** | API `fix_roadmap` P1/P2/P3 与 `_count_severity` |
+| 复核未采纳 | 0 | 515 | 1506 | 0 | **2021** | 3482 − 1461 |
+| 可见 / risk_profile | 0 | **1259** | **201** | **1** | **1461** | `risk_profile.counts` |
+| 指纹去重 | — | — | — | — | **1436** | 报告页 `finding_unique` |
+| unique(file,rule) | — | — | — | — | **1443** | 外部 SQL，**必须在 3482 上算** |
+
+- `1774−515=1259`、`1707−1506=201`、`1−0=1`：三列完全闭合。
+- `weighted = 1259×15 + 201×5 + 1×1 = 19891`，与生产 `weighted 19891` 一致 → 确认 1461 就是 risk_profile 的输入集合。
+- `tier_scores security 250 / spec 3124 / quality 108 = 3482`：这是**按维度**的原始分区，与 severity 是两套正交切法，不能与 1461 相加或相减。
+
+### 5.3 为什么 1443 和 1461 看起来像一对，其实不是
+
+- 指纹 = `file + line + rule + 规范化 title + 规范化 description`（`findings.py:54-76`），**比 `(file, rule)` 更细**，所以任意集合上：`指纹去重数 ≥ (file, rule) 去重数`。
+- 页面对 1461 做指纹去重得 **1436**；若 1443 是同一集合的 `(file, rule)` 去重，就会出现 `1436 < 1443`，与上面的不等式矛盾。
+- 因此 1443 只能来自更大的集合（3482）。它和 1461 接近纯属巧合，**不能拿来互相校验**。
+
+### 5.4 真正的不一致与 0002 的修法
+
+1. **报告页文案错位**：`templates/report.html:487` 把 1461 写成“原始”，而页面别处的“原始”是 3482（`total_issues`）。
+2. **API 同名指标两个 scope**：`grouping.total/unique` 基于 3482（`api.py:334`），报告页 `finding_total/unique` 基于 1461；都叫“去重后/原始”。
+3. **risk_profile 二次过滤无说明**：`scoring.py:1421-1425` 在可见集合上又剔除风格类；本次恰好为 0，但其他项目会出现 `counts 合计 ≠ finding_total`。
+
+0002 的做法：展示链固定为
+
+```
+引擎原始 3482 − 复核未采纳 2021 = 可见 1461 − 指纹完全重复 25 = 去重后 1436
+```
+
+API `grouping` 增加 `scope:'raw' / visible_total / excluded_total / dedupe_key`；`risk_profile` 增加 `input_issues / filtered_out`；报告页文案改成“可见 X（引擎原始 Y，复核未采纳 Z）· 指纹去重后 U”。`unique(file,rule)` 若要做，单独叫“问题族”，不进入这条链。
+
+### 5.5 一个被“未渲染”掩盖的事实
+
+- 仓库里的 `templates/report.html` **根本没有渲染 `risk_profile` / `incremental`**（全仓 grep 无 `risk_profile` 模板引用）。所以“risk_profile/incremental 未渲染”不是部署漂移，而是**这批只做了后端字段，没做前端展示**。
+- 同理，报告页的 `severity_counts` 传了但模板没用到；页面上的“风险分布”实际是 `must_count / should_count / excluded_count` 三块。
+- 若希望 1461/148.63/风险等级 E 在页面可见，需要单独补一段模板（本次未做，避免扩大改动面）。
+
+---
+
+## 6. 生产复算（只读）
 
 ```
 python3 analysis/recheck_counts.py /path/to/xinpect.db.copy api_scan_1798388311289_6
 ```
 
-输出会直接给出：`raw / excluded / visible / must / should / fingerprint_unique / duplicates / unique(file,rule) / risk_profile.counts 合计 / filtered_out`，并与 3482 / 1461 / 1443 对账。
+脚本以 `mode=ro&immutable=1` 打开副本，输出：`raw / excluded / visible / must / should / fingerprint_unique / duplicates / unique(file,rule)@raw / unique(file,rule)@visible / risk_profile.counts / weighted / per_kloc / filtered_out`，并直接对账 3482/1461/1436/1443。
 
-判别：
-- 若 `risk_profile.counts` 合计 = 1461 → 1461 是“可见且非风格”（报告风险分布）；
-- 若 `visible=1461` 但 `risk_profile` 合计 < 1461 → 差额就是被风格规则剔除的条数（新字段 `filtered_out` 会写明）；
-- 若 `unique(file,rule)` ≠ 1443 → 说明 1443 只能是指纹口径，进一步证明页面文案必须改。
+判读：`unique(file,rule)@raw` 应 ≈1443，`@visible` 应 ≤1436；若 `@visible` 也出现 1443，说明 SQL 的集合或 file 归一化与代码不一致，需要先对齐再谈口径。
 
 ---
 
-## 4. 验证记录
-
-在 `production/9ab52b9` 代码上执行：
+## 7. 验证记录（production/9ab52b9 代码）
 
 ```
-# 基线（未打补丁）
-pytest tests/test_findings_trust.py            → 13 passed
-pytest tests/test_scan_chunk_store.py          → 14 passed
+# 基线
+pytest tests/test_findings_trust.py                 → 13 passed
+pytest tests/test_scan_chunk_store.py               → 14 passed
 
-# 打两份补丁后（干净应用）
-git apply -p1 patches/0001-lease-ttl-and-claim-guard.patch   → ok
-git apply -p1 patches/0002-count-scope.patch                 → ok
+# 三份补丁顺序应用（干净）
+git apply -p1 patches/0001-lease-ttl-and-claim-guard.patch      → ok
+git apply -p1 patches/0002-count-scope.patch                    → ok
+git apply -p1 patches/0003-chunk-telemetry-and-timeout.patch    → ok
 pytest tests/test_scan_chunk_store.py tests/test_findings_trust.py → 27 passed
-pytest tests/test_scan_chunk_yield.py -k "not engine_"        → 5 passed, 2 deselected
-（后 2 条要读 /etc/xinpect/scanner-*.env，测试机没有，属环境缺失，未计入）
+pytest tests/test_scan_chunk_yield.py -k "not engine_"           → 5 passed, 2 deselected
+（后 2 条读 /etc/xinpect/scanner-*.env，测试机无此文件，属环境缺失）
+
+# 行为验证
+claim_scan: live-lease(other)→None ; expired→1 ; same-owner→1
+claim_chunk(budget_seconds=1535) → scan_chunks.budget_seconds=1535, attempts=1
+py_compile api.py scan_chunks.py scanner.py scan.py scoring.py → ok
+
+# 复算脚本冒烟（合成库：3482 原始 / 2021 未采纳 / 1461 可见）
+python3 analysis/recheck_counts.py /tmp/smoke_counts.db api_scan_1798388311289_6
+  → raw 3482 / excluded 2021 / visible 1461 = must+should / 指纹 unique 1443（合成数据）
+  → 脚本能正确识别并打印 DIFF（合成数据的 unique(file,rule) 非生产值）
 ```
 
-认领守卫行为验证（临时内存库）：
-
-```
-live lease (other)   -> None   # 抢不到
-expired lease        -> 1      # 接管成功
-same owner           -> 1      # 本人重入成功
-```
+本地基准与复算脚本：`/tmp/bench_chunk.py`、`/tmp/proof_counts.py`（结论已写入 §2.2、§5.2；脚本不随仓库交付，避免把临时基准混进产品目录）。
 
 ---
 
-## 5. 风险、兼容与回滚
+## 8. 风险、兼容与回滚
 
-| 补丁 | 兼容性 | 风险 | 回滚 |
+| 补丁 | schema | 风险 | 回滚 |
 |---|---|---|---|
-| 0001 租约 TTL 300s | 无 schema 变更；只影响 `scans.lease_expires_at` 取值 | 若心跳线程被 DB 锁卡住 >300s，可能被接管重跑（现有 5s×60 次失败上限=300s，边界一致） | 还原两处常量/条件即可；或 `SCAN_CHUNK_MODE=off` |
-| 0001 `claim_scan` 守卫 | 无 schema 变更；重启/过期接管语义不变 | 多主机时钟漂移时可能多等一个 TTL | 去掉 WHERE 的租约条件 |
-| 0002 口径字段 | 纯新增字段/文案；旧字段未改 | 无 | 还原模板与返回字典 |
+| 0001 | 无 | 心跳被 DB 锁卡住 >300s 时可能被接管重跑（现有限制是 5s×60=300s，边界一致） | 还原常量/WHERE；或 `SCAN_CHUNK_MODE=off` |
+| 0002 | 无（纯新增字段/文案） | 无 | 还原模板与返回字典 |
+| 0003 | 无（`budget_seconds` 列本就存在，只是开始写值） | 日志量 +1 行/片；连接超时 10s 可能让“引擎刚启动”的首片更早失败重试（有 3 次重试兜底） | 还原三处 |
 
-- 两份补丁都**不改表结构、不改 data/、不触发迁移**。
-- 生产应用前建议：先在副本库跑 `recheck_counts.py` 与 `prod-evidence.sql`，拿到 3482/1461/1443 的真实分解，再决定是否需要补第三个补丁（例如把 `unique(file,rule)` 作为独立指标展示）。
+- 三份补丁都**不改表结构、不改 data/、不触发迁移**。
+- `SCAN_CHUNK_MODE=off` 仍是整体回退开关（回到 `_execute_scan_in_chunks`，`api.py:1178-1228`），但它没有片级续跑，不建议在长任务上长期使用。
 
 ---
 
-## 6. 待确认（不猜测）
+## 9. 待确认（拿到就能收口）
 
-1. “上轮 64m”到底跑在哪个 commit、`SCAN_CHUNK_MODE` 是 on 还是 off、引擎 version 是否相同。
-2. 3h 窗口内 `xinpect-website` 重启次数与时间点。
-3. `scan_chunks.attempts` 是否出现 >1。
-4. `wall_s` 与引擎自报 `elapsed` 的差值分布（本文的 A/B 假设哪个成立）。
-5. 该单 `total_lines` / `total_bytes`（用于确认 79 片切法与本地 89 片复现的规模是否同量级）。
+1. 79 行 `扫描完成: ... elapsed=..s`（`scanner.py:528`）——决定“引擎慢”还是“本站少算”。
+2. 两轮引擎 `/health` 的 `version`、`brain_ids`、`SCAN_MAX_CONCURRENT`、`CPUQuota`。
+3. `scan_chunks.attempts` 是否出现 >1（验证假设 B；空隙 62s 已排除 A）。
+4. `unique(file,rule)=1443` 的 SQL 原文与集合（预期在 3482 上）。
+5. 上一轮 64m 的 scan_id / commit / `SCAN_CHUNK_MODE` / 引擎 version。
