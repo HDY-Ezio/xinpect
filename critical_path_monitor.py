@@ -160,7 +160,12 @@ def describe_health(attempts, label='官网'):
         bits.append('在途任务=%s' % data.get('active_scans', 0))
         detail = '（%s，耗时 %ss）' % ('，'.join(bits), last['elapsed'])
     except (ValueError, TypeError):
-        pass
+        # 503/502 时有些中间层返回的是 HTML 或纯文本，JSON 解析不出来。
+        # 这时候必须把 body 前 120 字带上——否则告警只说「HTTP 503」，
+        # 值班的人还得登机器再复现一遍才知道是谁在拒绝。
+        raw = (last.get('body') or '').strip().replace('\n', ' ')
+        if raw:
+            detail = '（响应体前 120 字：%s）' % raw[:120]
     return '%s HTTP %s%s' % (label, last['code'], detail)
 
 
@@ -200,6 +205,28 @@ def should_alert(alert_key, state):
         return (datetime.now() - last_dt).total_seconds() > 600  # 10分钟
     except Exception:
         return True
+
+
+def should_run_daily(state, key, min_interval_hours=20):
+    """按天执行的重检查（PRAGMA integrity_check 这类）。
+
+    2026-12-27：完整性检查原来是每 15 分钟一次全库 PRAGMA。生产库 4GB+ 时
+    一次要几十秒，占满磁盘 IO，正好和扫描器抢资源——监控自己成了故障源。
+    改成每天一次：上次跑完不足 min_interval_hours 就跳过，跑完把时间写回 state。
+    """
+    last = (state.get('last_daily') or {}).get(key)
+    if last:
+        try:
+            if (datetime.now() - datetime.fromisoformat(last)).total_seconds() \
+                    < min_interval_hours * 3600:
+                return False
+        except Exception:
+            pass
+    return True
+
+
+def mark_daily_done(state, key):
+    state.setdefault('last_daily', {})[key] = datetime.now().isoformat()
 
 QA_RESULT_FILE = '/opt/xinpect-website/tests/reports/last_result.json'
 QA_RESULT_MAX_AGE = 8 * 3600
@@ -282,22 +309,39 @@ def main():
     state = load_state()
     alerts = []
     
-    # 1. 扫描链路
+    # 1. 扫描链路（绿版 8620 + 蓝版 8622，两个通道都要盯）
     scanner_status = check_systemd_service('xinpect-scanner-green.service')
     port_8620_ok = check_port(8620)
-    scanner_health = check_http('http://127.0.0.1:8620/health')
+    scanner_attempts = check_http_detailed('http://127.0.0.1:8620/health')
     scan_errors = check_db_query(
         "SELECT COUNT(*) FROM error_logs WHERE method='REPORT' AND error_type LIKE '%scan%' AND timestamp >= datetime('now', '-30 minutes')"
     ) or 0
-    
+
     if scanner_status != 'active':
         alerts.append(f'扫描引擎服务异常: {scanner_status}')
     if not port_8620_ok:
         alerts.append('扫描引擎端口 8620 未监听')
-    if scanner_health not in ['200', '000']:  # 000 表示没有该端点，不算异常
-        alerts.append(f'扫描引擎健康检查失败: HTTP {scanner_health}')
+    # 2026-12-27：原来这里写着 `not in ['200','000']`，把 000 当成「没有该端点」
+    # 直接放过。可 000 恰恰是 curl 超时/连不上的返回值——引擎死了反而不告警。
+    # 现在 000 与其它非 200 一样算故障，且必须带第二次探测的结论。
+    if scanner_attempts[-1]['code'] != '200':
+        alerts.append('扫描引擎健康检查失败: '
+                      + describe_health(scanner_attempts, '扫描引擎'))
     if scan_errors > 0:
         alerts.append(f'扫描相关错误: {scan_errors} 条（5分钟内）')
+
+    # 1b. 蓝版扫描器（8622）。此前完全不覆盖：蓝版挂着时发布门禁/基准跑批
+    # 会静默失败，值班看监控却是全绿。
+    scanner_blue_status = check_systemd_service('xinpect-scanner-blue.service')
+    port_8622_ok = check_port(8622)
+    scanner_blue_attempts = check_http_detailed('http://127.0.0.1:8622/health')
+    if scanner_blue_status != 'active':
+        alerts.append(f'蓝版扫描器服务异常: {scanner_blue_status}')
+    if not port_8622_ok:
+        alerts.append('蓝版扫描器端口 8622 未监听')
+    if scanner_blue_attempts[-1]['code'] != '200':
+        alerts.append('蓝版扫描器健康检查失败: '
+                      + describe_health(scanner_blue_attempts, '蓝版扫描器'))
     
     # 2. 付费链路
     website_status = check_systemd_service('xinpect-website.service')
@@ -366,15 +410,21 @@ def main():
     except Exception as e:
         _log(f"[ERROR] 前端路由检查失败: {e}")
     
-    # 6. 数据库完整性检查
-    try:
-        db = sqlite3.connect(DB_PATH, timeout=5)
-        result = db.execute("PRAGMA integrity_check").fetchone()
-        db.close()
-        if result[0] != 'ok':
-            alerts.append(f'⚠️ 数据库完整性异常: {result[0]}')
-    except Exception as e:
-        alerts.append(f'⚠️ 数据库连接失败: {str(e)[:80]}')
+    # 6. 数据库完整性检查（每日一次）
+    # 每 15 分钟跑一次 PRAGMA integrity_check 会把 4GB 库的磁盘 IO 打满，
+    # 与扫描器互相拖慢；这里按天节流，状态存在 last_daily.integrity_check。
+    if should_run_daily(state, 'integrity_check'):
+        try:
+            db = sqlite3.connect(DB_PATH, timeout=5)
+            result = db.execute("PRAGMA integrity_check").fetchone()
+            db.close()
+            mark_daily_done(state, 'integrity_check')
+            if result[0] != 'ok':
+                alerts.append(f'⚠️ 数据库完整性异常: {result[0]}')
+        except Exception as e:
+            alerts.append(f'⚠️ 数据库连接失败: {str(e)[:80]}')
+    else:
+        _log('[SKIP] 完整性检查今日已做过')
     
     # 7. 备份有效性检查（每天检查一次最新备份是否存在且非空）
     import glob as glob_mod

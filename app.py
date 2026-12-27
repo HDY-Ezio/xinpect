@@ -517,8 +517,10 @@ def handle_exception(e):
             return render_template("404.html"), code
         return jsonify({"error": "服务器内部错误"}), code
     
-    # 记录错误到数据库
+    # 记录错误到数据库（脱敏：password/token/key/tax_number/email 一律打码，
+    # 日志表会随备份扩散，凭证与税号不该在里面出现）
     try:
+        from modules.redaction import redact_json, redact_text
         db = get_db()
         db.execute(
             """INSERT INTO error_logs 
@@ -530,13 +532,13 @@ def handle_exception(e):
                 request.path,
                 request.method,
                 type(e).__name__,
-                str(e),
-                traceback.format_exc(),
-                json.dumps({
+                redact_text(str(e), 2000),
+                redact_text(traceback.format_exc(), 8000),
+                redact_json({
                     "args": dict(request.args),
                     "form": dict(request.form),
                     "json": request.get_json(silent=True),
-                }, ensure_ascii=False),
+                }),
                 code,
                 request.remote_addr,
                 request.headers.get("User-Agent", ""),
@@ -603,6 +605,7 @@ def log_http_errors(response):
                 return response
         from modules.db import get_db
         try:
+            from modules.redaction import redact_json, redact_text
             db = get_db()
             db.execute(
                 """INSERT INTO error_logs 
@@ -614,12 +617,12 @@ def log_http_errors(response):
                     request.path,
                     request.method,
                     "HTTP_ERROR",
-                    f"HTTP {response.status_code}",
-                    json.dumps({
+                    redact_text(f"HTTP {response.status_code}", 500),
+                    redact_json({
                         "args": dict(request.args),
                         "form": dict(request.form),
                         "json": request.get_json(silent=True),
-                    }, ensure_ascii=False),
+                    }),
                     response.status_code,
                     request.remote_addr,
                     request.headers.get("User-Agent", ""),
@@ -1074,6 +1077,12 @@ def api_report_frontend_error():
         user_id = session.get('user_id')
         
         from modules.db import get_db
+        from modules.redaction import redact_text
+        # 前端上报的内容可能带着页面里的表单值/URL query（token、邮箱），
+        # 落库前统一脱敏；用于聚合计数的 error_msg 也用同一份脱敏结果。
+        error_msg = redact_text(error_msg, 500)
+        page_url = redact_text(page_url, 200)
+        stack_trace = redact_text(stack_trace, 2000)
         db = get_db()
         cursor = db.execute(
             'SELECT COUNT(*) FROM error_logs WHERE error_message=? AND endpoint=? '
@@ -1163,51 +1172,20 @@ def api_set_maintenance():
 
 
 # ========== 用户引导系统 API ==========
-@app.route('/api/user/onboarding/status', methods=['GET'])
-@login_required_api
-def get_onboarding_status():
-    """获取用户引导状态"""
-    try:
-        user_id = session.get('user_id')
-        db = get_db()
-        user = db.execute(
-            'SELECT first_login_at, onboarding_completed FROM users WHERE id = ?',
-            (user_id,)
-        ).fetchone()
-        if not user:
-            return jsonify({'error': '用户不存在'}), 404
-        scan_count = db.execute(
-            'SELECT COUNT(*) as count FROM scans WHERE user_id = ?',
-            (user_id,)
-        ).fetchone()['count']
-        return jsonify({
-            'first_login': user['first_login_at'] is None,
-            'onboarding_completed': bool(user['onboarding_completed']),
-            'scan_count': scan_count
-        })
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-@app.route('/api/user/onboarding/complete', methods=['POST'])
-@login_required_api
-def complete_onboarding():
-    """标记用户引导完成"""
-    try:
-        user_id = session.get('user_id')
-        db = get_db()
-        db.execute(
-            'UPDATE users SET onboarding_completed = 1, first_login_at = COALESCE(first_login_at, datetime("now", "localtime")) WHERE id = ?',
-            (user_id,)
-        )
-        db.commit()
-        return jsonify({'success': True})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+# 2026-12-27：这里原有 /api/user/onboarding/status、/api/user/onboarding/complete、
+# /api/referral/info 三份实现，与 modules/auth.py 里的同名路由重复注册
+# （Flask 按注册顺序取第一个，等于 auth.py 那三份永远不生效）。更麻烦的是
+# app.py 这份把 first_login 写反了：
+#     app.py    first_login = (first_login_at is None)   # 没登录过 → True
+#     auth.py   first_login = bool(first_login_at)        # 登录过   → True
+# 同一个字段两套语义，前端按哪个理解都能说得通，排查时没人能确定谁对。
+# 现在只保留 auth.py（它在登录成功时写 first_login_at，语义自洽），
+# 这里只留没被重复实现的 reset。
 
 @app.route('/api/user/onboarding/reset', methods=['POST'])
 @login_required_api
 def reset_onboarding():
-    """重置用户引导状态"""
+    """重置用户引导状态（仅 app.py 有，auth.py 未实现，故保留）"""
     try:
         user_id = session.get('user_id')
         db = get_db()
@@ -1219,26 +1197,6 @@ def reset_onboarding():
 
 
 # ===== License页面路由（本地部署版）=====
-
-@app.route('/api/referral/info', methods=['GET'])
-@login_required_api
-def get_referral_info():
-    """获取当前用户的推荐码"""
-    try:
-        user_id = session.get('user_id')
-        db = get_db()
-        user = db.execute(
-            'SELECT referral_code FROM users WHERE id = ?',
-            (user_id,)
-        ).fetchone()
-        if not user or not user['referral_code']:
-            return jsonify({'success': False, 'referral_code': None})
-        return jsonify({
-            'success': True,
-            'referral_code': user['referral_code']
-        })
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/license')
 def license_page():

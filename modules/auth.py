@@ -1082,6 +1082,10 @@ def api_invoice_request():
     # stack_trace/request_params ...，没有 level/source/message/details 四列。
     # 旧写法每条开票申请都抛 "no such column: level"，整条提交 500 ——
     # 生产上同样会炸，只是因为没人有可开票订单，一直没撞上（2026-11-28 发现）。
+    # 审计留痕（脱敏）：这里是「管理员要知道有新申请」的通知日志，
+    # 不是业务数据本身。税号与邮箱在日志表里一律打码——历史上这两列是明文，
+    # 日志会随备份扩散，税号属于敏感经营信息。
+    from .redaction import MASK as _MASK, mask_email as _mask_email
     db.execute(
         'INSERT INTO error_logs (user_id, endpoint, method, error_type, error_message,'
         ' stack_trace, request_params, response_status, ip_address, user_agent)'
@@ -1089,7 +1093,7 @@ def api_invoice_request():
         (uid, '/api/invoice-request', 'POST', 'invoice_request',
          f'新开票申请: {company_name} / ¥{total_amount:.2f} / 用户ID={uid}',
          '',
-         f'订单: {order_ids_str} | 税号: {tax_number} | 邮箱: {email}',
+         f'订单: {order_ids_str} | 税号: {_MASK} | 邮箱: {_mask_email(email or "")}',
          200,
          request.remote_addr or '',
          (request.headers.get('User-Agent') or '')[:300])

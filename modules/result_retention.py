@@ -309,3 +309,44 @@ def dangling_code_rows(db_path=None):
             '(SELECT scan_id FROM scan_results)').fetchone()[0])
     finally:
         conn.close()
+
+
+# ============================================================
+# error_logs 保留期（2026-12-27）
+# ============================================================
+# 错误日志此前只增不删：前端一个坏页面按秒重试，一天就能写几万行，
+# 表里还带着请求参数（脱敏后仍有体积）。这里给一个独立的保留期，
+# 与扫描结果库的 30 天分开配置，默认 90 天（足够回溯一个季度的事故）。
+ERROR_LOG_RETENTION_DAYS = int(os.environ.get('XINPECT_ERROR_LOG_RETENTION_DAYS', '90') or 90)
+
+
+def purge_error_logs(website_db_path, days=None, dry_run=False, batch_size=BATCH_SIZE):
+    """按保留期清理 error_logs（已解决的才删，未解决的一律保留）。"""
+    days = ERROR_LOG_RETENTION_DAYS if days is None else max(1, int(days))
+    if not website_db_path or not os.path.exists(website_db_path):
+        return {'db': website_db_path, 'deleted': 0, 'skipped': 'no_db'}
+    conn = _connect(website_db_path)
+    try:
+        if not _table_exists(conn, 'error_logs'):
+            return {'db': website_db_path, 'deleted': 0, 'skipped': 'no_table'}
+        cutoff = "datetime('now', '-%d days')" % days
+        cond = "resolved = 1 AND timestamp < %s" % cutoff
+        total = int(conn.execute(
+            'SELECT count(*) FROM error_logs WHERE ' + cond).fetchone()[0])
+        if dry_run or not total:
+            return {'db': website_db_path, 'retention_days': days,
+                    'deleted': 0, 'candidates': total, 'dry_run': bool(dry_run)}
+        deleted = 0
+        while True:
+            cur = conn.execute(
+                'DELETE FROM error_logs WHERE id IN '
+                '(SELECT id FROM error_logs WHERE ' + cond + ' LIMIT ?)',
+                (batch_size,))
+            conn.commit()
+            if not cur.rowcount:
+                break
+            deleted += cur.rowcount
+        return {'db': website_db_path, 'retention_days': days,
+                'deleted': deleted, 'candidates': total}
+    finally:
+        conn.close()

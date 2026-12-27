@@ -97,7 +97,7 @@
                         <option value="admin" {% if m.role == 'admin' %}selected{% endif %}>管理员</option>
                         <option value="member" {% if m.role == 'member' %}selected{% endif %}>子账号</option>
                     </select>
-                    <button class="btn btn-danger btn-sm" onclick="removeMember({{ m.user_id }}, '{{ m.email }}')">移除</button>
+                    <button class="btn btn-danger btn-sm" data-action="remove-member" data-user-id="{{ m.user_id }}" data-email="{{ m.email }}">移除</button>
                     {% else %}
                     <span class="tag {% if m.role == 'admin' %}tag-admin{% else %}tag-member{% endif %}">
                         {% if m.role == 'admin' %}管理员{% else %}子账号{% endif %}
@@ -209,14 +209,23 @@
     }
 
     async function removeMember(userId, email) {
-        if (!confirm('确认移除子账号 ' + email + '？')) return;
-        try {
+        if (!confirm('确认移除子账号 ' + email + '？')) return;        try {
             var resp = await fetch('/api/teams/' + teamId + '/members/' + userId, { method: 'DELETE' });
             var data = await resp.json();
             alert(data.msg);
             if (data.code === 0) location.reload();
         } catch (e) { alert('操作失败'); }
     }
+
+    // 移除成员改为事件委托（2026-12-27）：原来把 {{ m.email }} 拼进 inline onclick，
+    // 邮箱里带单引号就能跳出 JS 字符串执行任意脚本（存储型 XSS）。
+    // 现在邮箱只作为 data-email 属性输出（Jinja 自动转义），点击时再读出来。
+    document.addEventListener('click', function(ev) {
+        var btn = ev.target.closest ? ev.target.closest('[data-action="remove-member"]') : null;
+        if (!btn) return;
+        ev.preventDefault();
+        removeMember(btn.getAttribute('data-user-id'), btn.getAttribute('data-email'));
+    });
 
     async function cancelInvite(invId) {
         try {

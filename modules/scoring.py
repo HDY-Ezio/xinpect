@@ -1332,6 +1332,111 @@ def calculate_score(issues, available_brain_ids=None, include_excluded=False):
     return score
 
 
+# ============================================================
+# 风险画像 risk_profile（2026-12-27）
+# ============================================================
+# 设计说明（为什么要新增而不是改 score/grade）：
+#
+# 1) score/grade 是「绝对扣分」，回答「这份代码扣了多少分」；
+#    它对规模不敏感：50 行的脚本和 50 万行的仓库，同一条高危都扣同样的分。
+#    客户拿它做「这次比上次好多少」的比较时，规模一变就失真。
+# 2) risk_profile 回答另一个问题：「每千行有多少严重性风险」，做规模归一化，
+#    并给出一个分位口径的等级（A~E），用于跨项目/跨版本对比。
+# 3) 两者并存，互不覆盖：旧的 score/grade 一个字节都不改（对外合同不变），
+#    risk_profile 只作为新增字段随结果返回，前端不用也不影响。
+#
+# 计算口径（全部可复算，没有黑箱）：
+#   权重   critical/blocker=40, high=15, medium=5, low=1, info=0
+#          （沿用「一处阻断≈8 处高危≈40 处低危」的既有运维经验）
+#   过滤   与 calculate_score 完全一致：剔除复核未采纳 + 规范/风格类，
+#          保证同一份报告里两个数字不会一个算风格一个不算。
+#   规模   kloc = max(0.1, total_lines / 1000)，0.1 是下限（50 行以下不放大）
+#   密度   risk_per_kloc = 加权分 / kloc
+#   指数   risk_index = 100 * (1 - e^(-密度/12))，饱和到 0~100：
+#          密度 12 分/千行 ≈ 指数 63，密度 36 ≈ 95，避免小样本爆炸。
+#   分位档 由 risk_per_kloc 落带（生产语料经验分位，非绝对真理）：
+#          <1 A（P50 以内）、<3 B（P75）、<8 C（P90）、<20 D（P95）、>=20 E
+RISK_SEVERITY_WEIGHTS = {
+    'critical': 40, 'blocker': 40, 'high': 15, 'medium': 5, 'low': 1, 'info': 0,
+}
+RISK_GRADE_BANDS = (
+    (1.0, 'A'),
+    (3.0, 'B'),
+    (8.0, 'C'),
+    (20.0, 'D'),
+)
+RISK_INDEX_HALF_LIFE = 12.0   # 密度到 12 分/千行时指数约 63
+RISK_MIN_KLOC = 0.1
+
+
+def risk_grade_of(risk_per_kloc):
+    """风险分位档：A 最好、E 最差。"""
+    try:
+        v = float(risk_per_kloc)
+    except (TypeError, ValueError):
+        return '—'
+    for threshold, grade in RISK_GRADE_BANDS:
+        if v < threshold:
+            return grade
+    return 'E'
+
+
+def compute_risk_profile(issues, total_lines=0, file_count=0):
+    """风险画像：按千行严重性加权 + 规模归一化 + 分位档。
+
+    只读 issues，不写库、不改 score。脏数据一律降级为 0，不抛错——
+    报告页和 API 都要能拿到这个字段。
+    """
+    items = [i for i in (issues or []) if isinstance(i, dict)]
+    # 与 calculate_score 同一套过滤：复核未采纳 + 风格类都不进风险画像
+    items = [i for i in items if not _is_review_excluded(i)]
+    items = [i for i in items
+             if not is_style_rule(i.get('rule_id') or i.get('check_id'))]
+
+    weighted = 0
+    counts = {'critical': 0, 'high': 0, 'medium': 0, 'low': 0, 'info': 0}
+    for i in items:
+        bucket = severity_bucket(i.get('severity'))
+        if bucket in ('critical', 'blocker'):
+            counts['critical'] += 1
+            weighted += RISK_SEVERITY_WEIGHTS['critical']
+        elif bucket == 'high':
+            counts['high'] += 1
+            weighted += RISK_SEVERITY_WEIGHTS['high']
+        elif bucket == 'medium':
+            counts['medium'] += 1
+            weighted += RISK_SEVERITY_WEIGHTS['medium']
+        elif bucket == 'low':
+            counts['low'] += 1
+            weighted += RISK_SEVERITY_WEIGHTS['low']
+        else:
+            counts['info'] += 1
+
+    try:
+        lines = max(0, int(total_lines or 0))
+    except (TypeError, ValueError):
+        lines = 0
+    kloc = max(RISK_MIN_KLOC, lines / 1000.0)
+    risk_per_kloc = round(weighted / kloc, 2)
+    risk_index = round(100 * (1 - math.exp(-risk_per_kloc / RISK_INDEX_HALF_LIFE)), 1)
+
+    return {
+        'version': 1,
+        'weighted': weighted,
+        'kloc': round(kloc, 3),
+        'total_lines': lines,
+        'file_count': int(file_count or 0),
+        'risk_per_kloc': risk_per_kloc,
+        'risk_index': risk_index,
+        'risk_grade': risk_grade_of(risk_per_kloc),
+        'counts': counts,
+        'weights': dict(RISK_SEVERITY_WEIGHTS),
+        'bands': [{'lt': t, 'grade': g} for t, g in RISK_GRADE_BANDS]
+                  + [{'lt': None, 'grade': 'E'}],
+        'note': '按千行严重性加权、规模归一化；与 score/grade 并存，不替代',
+    }
+
+
 def calculate_dimension_score(issues):
     """计算单个维度的得分"""
     return calculate_score(issues)

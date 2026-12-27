@@ -36,7 +36,60 @@ Snyk 的 freemium 打法：只要有代码，5 分钟看到价值。
 """
 
 from flask import Blueprint, render_template, request, jsonify
+import re
 import sqlite3
+import threading
+import time
+
+# ============================================================
+# 试扫进度 job_id 归属校验（2026-12-27）
+# ============================================================
+# 原来 /api/try-scan/progress/<job_id> 直接把 job_id 转给扫描器，
+# 谁都能拿着别人的 job_id 轮询到事件（含文件名/阶段），等于匿名窥探。
+# job_id 是前端生成的，服务端没有签名，所以这里登记归属：
+#   * POST /api/try-scan 受理时把 job_id 绑到当前 vid；
+#   * GET 进度时要求当前 vid == 登记人，未登记的一律返回 unknown（不转发）。
+# 单进程内存表足够：worker 与站点同进程，重启后旧 job 本来也已失效。
+_JOB_TTL_SECONDS = 15 * 60
+_JOB_MAX = 2000
+_JOB_OWNERS = {}
+_JOB_LOCK = threading.Lock()
+_JOB_ID_RE = re.compile(r'^[A-Za-z0-9._:-]{1,96}$')
+
+
+def register_progress_job(job_id, vid):
+    """把 job_id 绑到访客。返回实际生效的 job_id（冲突则返回空串）。"""
+    job_id = (job_id or '').strip()
+    if not job_id or not _JOB_ID_RE.match(job_id):
+        return ''
+    now = time.time()
+    with _JOB_LOCK:
+        # 顺手清理过期项，避免长跑后无限增长
+        if len(_JOB_OWNERS) > _JOB_MAX:
+            for k, (owner, ts) in list(_JOB_OWNERS.items()):
+                if now - ts > _JOB_TTL_SECONDS:
+                    _JOB_OWNERS.pop(k, None)
+        owner = _JOB_OWNERS.get(job_id)
+        if owner and owner[0] != vid:
+            # 别人已经用了这个 id：这次不给进度，但不影响扫描本身
+            return ''
+        _JOB_OWNERS[job_id] = (vid, now)
+        return job_id
+
+
+def progress_job_owner(job_id):
+    """返回登记人 vid；未登记或已过期返回 None。"""
+    job_id = (job_id or '').strip()
+    if not job_id:
+        return None
+    with _JOB_LOCK:
+        row = _JOB_OWNERS.get(job_id)
+        if not row:
+            return None
+        if time.time() - row[1] > _JOB_TTL_SECONDS:
+            _JOB_OWNERS.pop(job_id, None)
+            return None
+        return row[0]
 
 from .constants import DB_PATH
 from .limits import TRY_GLOBAL_DAILY_LIMIT
@@ -363,7 +416,17 @@ def try_page():
 @try_bp.route('/api/try-scan/progress/<job_id>')
 def try_scan_progress(job_id):
     """免登录试扫的真实进度：只转发扫描器事件，不估算、不编阶段。"""
+    from modules.visitor_analytics import current_vid
     from modules.scan_progress_bridge import forward
+
+    owner = progress_job_owner(job_id)
+    if owner is None:
+        # 未登记（或含非法字符）：不转发任何事件，返回空态。
+        # 首屏轮询会在 POST 动起来之前先打一次，这里必须给 200 + unknown，
+        # 否则前端会闪一个红色错误；unknown 本身不泄露任何信息。
+        return jsonify({'status': 'unknown'})
+    if owner != current_vid():
+        return jsonify({'error': '无权查看该任务的进度'}), 403
     return jsonify(forward(job_id))
 
 
@@ -394,8 +457,10 @@ def try_scan():
     data = request.get_json(silent=True) or {}
     code = (data.get('code') or '').strip()
     language = (data.get('language') or 'auto').strip()
-    # 前端生成的本次任务号，用来在等待期间查「真的扫到哪一步了」
-    progress_job_id = str(data.get('progress_job_id') or '')[:128]
+    # 前端生成的本次任务号，用来在等待期间查「真的扫到哪一步了」。
+    # 必须登记归属：否则任何人拿别人的 job_id 就能看到事件流。
+    progress_job_id = register_progress_job(
+        str(data.get('progress_job_id') or '')[:128], vid)
 
     if not code:
         _track('try.fail', reason='empty')

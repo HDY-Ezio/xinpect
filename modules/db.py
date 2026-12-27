@@ -330,6 +330,12 @@ def _init_db_inner(conn):
     _create_credit_tables(conn)
     _create_misc_tables(conn)
     _create_monitoring_tables(conn)
+    # 发现项三分类反馈表（幂等）。放在迁移之后：只加表，不动既有结构。
+    try:
+        from . import findings as _findings
+        _findings.ensure_tables(conn)
+    except Exception as _exc:  # 建表失败不能阻断启动，但要留痕
+        logger.warning('finding_feedback 建表失败: %s', _exc)
     _run_versioned_migrations(conn)
     _ensure_legacy_tables(conn)
     _create_all_indexes(conn)
@@ -695,6 +701,9 @@ def _run_versioned_migrations(conn):
         ("045_add_orders_hidden_at",
          "orders 增加 hidden_at 字段（用户删除过期订单：只隐藏不物理删）",
          "ALTER TABLE orders ADD COLUMN hidden_at TEXT DEFAULT NULL"),
+        ("046_add_scans_baseline_ref",
+         "scans 增加 baseline_ref 字段（增量扫描指定的基线 scan_id / git sha，仅留痕）",
+         "ALTER TABLE scans ADD COLUMN baseline_ref TEXT DEFAULT NULL"),
     ]
 
     for mid, desc, sql in migrations:
@@ -787,6 +796,9 @@ def _create_all_indexes(conn):
         'CREATE INDEX IF NOT EXISTS idx_cp_user ON credit_pools(user_id)',
         'CREATE INDEX IF NOT EXISTS idx_cp_user_active ON credit_pools(user_id, is_active)',
         'CREATE INDEX IF NOT EXISTS idx_cp_period ON credit_pools(period_end)',
+        # 增量扫描按 commit 找基线：没索引时是全表扫
+        'CREATE INDEX IF NOT EXISTS idx_scans_user_commit '
+        'ON scans(user_id, ci_commit_sha)',
     ]
     for _idx_sql in _indexes:
         try:
