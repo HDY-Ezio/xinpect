@@ -2,12 +2,25 @@
 
 {% block title %}检测报告 - 煋鉴 Xinpect{% endblock %}
 
+{# 发现项三分类反馈按钮：全部走 data-* + 事件委托，不拼内联 onclick。
+   未登录时按钮禁用，并在分组区顶部统一提示登录。 #}
+{% macro ff_buttons(fp, status_map, is_logged_in) -%}
+{% set st = status_map.get(fp, {}).get('status', '') if status_map else '' %}
+{% set ff_labels = {'confirmed': '已确认', 'false_positive': '误报', 'fixed': '已修复'} %}
+<span class="finding-feedback" data-fp="{{ fp }}" data-current-status="{{ st }}"{% if not is_logged_in %} data-requires-login="1"{% endif %}>
+    <button type="button" class="ff-btn{% if st == 'confirmed' %} is-on{% endif %}" data-ff="confirmed" aria-pressed="{{ 'true' if st == 'confirmed' else 'false' }}"{% if not is_logged_in %} disabled title="登录后可标记"{% else %} title="确认是问题"{% endif %}>✓ 确认</button>
+    <button type="button" class="ff-btn{% if st == 'false_positive' %} is-on{% endif %}" data-ff="false_positive" aria-pressed="{{ 'true' if st == 'false_positive' else 'false' }}"{% if not is_logged_in %} disabled title="登录后可标记"{% else %} title="标记误报"{% endif %}>⊘ 误报</button>
+    <button type="button" class="ff-btn{% if st == 'fixed' %} is-on{% endif %}" data-ff="fixed" aria-pressed="{{ 'true' if st == 'fixed' else 'false' }}"{% if not is_logged_in %} disabled title="登录后可标记"{% else %} title="已修复"{% endif %}>✔ 已修</button>
+    <span class="ff-state" data-ff-state-label>{% if st %}已标记：{{ ff_labels.get(st, st) }}{% endif %}</span>
+</span>
+{%- endmacro %}
+
 {% block extra_css %}
 <style>
 /* 发现项三分类反馈按钮（极简，沿用现有配色） */
 .ff-btn { background:transparent; border:1px solid var(--border-color); border-radius:4px;
           font-size:12px; padding:1px 6px; cursor:pointer; color:var(--text-secondary); opacity:.55; }
-.ff-btn:hover { opacity:1; border-color:var(--primary-color); color:var(--primary-color); }
+.ff-btn:hover { opacity:1; border-color:var(--color-accent-blue); color:var(--color-accent-blue); }
 /* 一键修复 */
 .one-click-fix-block { margin-top:12px; padding:14px 16px; border-radius:10px; background:linear-gradient(135deg,var(--color-v-eef4ff) 0%,var(--color-v-eaf6ff) 100%); border:1px solid var(--color-v-b7d4f7); }
 .one-click-fix-block.locked { background:var(--color-v-f8f9fa); border-color:var(--color-v-e0e0e0); }
@@ -42,6 +55,153 @@
     .fix-half + .fix-half { margin-top:10px; }
 }
 .fix-explanation { color:var(--color-v-6b7a90); font-size:12px; margin-top:8px; }
+
+/* ===== 可行动性：Top 必修 / 分组 / 风险画像 / 增量（2026-12-28） ===== */
+/* 统一说明：只做信息分层与折叠，沿用现有卡片、配色与字号，不新造视觉。 */
+.ta-sub { color:var(--text-muted); font-weight:400; font-size:13px; margin-left:8px; }
+.ta-view-switch,
+.ta-group-switch,
+.ta-inc-filters { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.ta-view-btn,
+.ta-inc-filter {
+    padding:3px 12px; border:1px solid var(--border-color); border-radius:14px;
+    background:var(--color-bg-primary); color:var(--text-secondary);
+    font-size:12px; line-height:1.6; cursor:pointer;
+}
+.ta-view-btn:hover,
+.ta-inc-filter:hover { border-color:var(--color-accent-blue); color:var(--color-accent-blue); }
+.ta-view-btn.active,
+.ta-view-btn[aria-pressed="true"],
+.ta-inc-filter.active,
+.ta-inc-filter[aria-pressed="true"] {
+    background:var(--color-accent-blue); border-color:var(--color-accent-blue);
+    color:var(--color-text-inverse); font-weight:600;
+}
+.ta-login-hint {
+    margin:0 0 12px; padding:8px 12px; border-radius:8px;
+    background:var(--color-v-f8f9fb); border:1px solid var(--border-color);
+    font-size:12px; color:var(--text-muted); line-height:1.7;
+}
+.ta-login-hint a { color:var(--color-accent-blue); font-weight:600; }
+
+/* Top 必修卡片 */
+.ta-top-card .issue-body { display:block; }
+.ta-top-head { flex-wrap:wrap; row-gap:6px; }
+.ta-top-head .issue-title { min-width:0; overflow-wrap:anywhere; }
+.ta-top-head .issue-location { overflow-wrap:anywhere; }
+.ta-occur,
+.ta-rule-chip {
+    flex-shrink:0; padding:2px 8px; border-radius:10px; font-size:11px;
+    background:var(--color-bg-tertiary); color:var(--text-muted); white-space:nowrap;
+}
+.ta-locked-hint {
+    margin-top:6px; padding:8px 12px; border-radius:6px; font-size:12px;
+    color:var(--text-muted); background:var(--color-v-f8f9fb);
+    border:1px dashed var(--border-color);
+}
+.ta-top-foot {
+    display:flex; flex-wrap:wrap; align-items:center; gap:10px;
+    margin-top:10px; font-size:12px; color:var(--text-muted);
+}
+.ta-raw-entry { margin-left:auto; min-width:0; }
+.ta-raw-entry > summary { cursor:pointer; color:var(--color-accent-blue); font-size:12px; white-space:nowrap; }
+.ta-raw-list {
+    display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 10px;
+    margin:8px 0 0; padding:10px 12px; border-radius:6px;
+    background:var(--color-v-f8f9fb); border:1px solid var(--border-color);
+    font-size:12px; line-height:1.7;
+}
+.ta-raw-list dt { color:var(--text-muted); }
+.ta-raw-list dd { margin:0; overflow-wrap:anywhere; }
+
+/* 分组视图 */
+.ta-group-card { display:block; padding:10px 14px; }
+.ta-group-summary {
+    display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+    cursor:pointer; min-width:0;
+}
+.ta-group-title {
+    flex:1 1 220px; min-width:0; font-weight:500; font-size:14px;
+    overflow-wrap:anywhere;
+}
+.ta-group-meta { color:var(--text-muted); font-size:12px; white-space:nowrap; }
+.ta-group-link { margin-left:auto; color:var(--color-accent-blue); font-size:12px; white-space:nowrap; }
+.ta-group-body { margin-top:10px; min-width:0; }
+.ta-group-rule { font-size:12px; color:var(--text-muted); margin-bottom:6px; overflow-wrap:anywhere; }
+.ta-group-files { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.ta-file-chip {
+    padding:2px 8px; border-radius:10px; background:var(--color-bg-tertiary);
+    color:var(--text-secondary); font-size:11px; overflow-wrap:anywhere;
+}
+.ta-group-sample {
+    display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+    padding:6px 0; border-top:1px solid var(--border-color); font-size:13px;
+}
+.ta-group-file {
+    font-family:var(--font-v-sf-mono-137dca); color:var(--text-secondary);
+    overflow-wrap:anywhere;
+}
+.ta-group-desc { flex:1 1 240px; min-width:0; color:var(--text-muted); overflow-wrap:anywhere; }
+.ta-group-more { font-size:12px; color:var(--text-muted); margin-top:8px; line-height:1.7; }
+.ta-empty-group { font-size:13px; color:var(--text-muted); padding:8px 0; }
+
+/* 反馈按钮状态：持久化后高亮，请求中禁用，防重复点击 */
+.finding-feedback { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.ff-btn.is-on,
+.ff-btn[aria-pressed="true"] {
+    border-color:var(--color-accent-blue); color:var(--color-accent-blue);
+    opacity:1; font-weight:700; background:var(--color-v-eef4ff);
+}
+.ff-btn:disabled { cursor:not-allowed; opacity:.45; }
+.ff-state { font-size:11px; color:var(--text-muted); }
+.finding-feedback[data-busy="1"] .ff-btn { pointer-events:none; opacity:.45; }
+
+/* 风险画像 */
+.ta-risk-profile {
+    margin-top:14px; padding:12px 14px; border-radius:10px;
+    background:var(--color-v-f8f9fb); border:1px solid var(--border-color);
+    font-size:12px; color:var(--text-secondary); line-height:1.7;
+}
+.ta-risk-head { font-size:13px; font-weight:700; color:var(--text-primary); margin-bottom:6px; }
+.ta-risk-head .ta-risk-note { font-weight:400; font-size:11px; color:var(--text-muted); margin-left:6px; }
+.ta-risk-metrics { display:flex; flex-wrap:wrap; gap:6px 14px; margin-bottom:6px; }
+.ta-risk-metric b { color:var(--text-primary); font-size:14px; }
+.ta-risk-metric i { font-style:normal; color:var(--text-muted); font-size:11px; }
+.ta-risk-explain { color:var(--text-muted); }
+
+/* 增量扫描 */
+.ta-inc-card {
+    margin:16px 0; padding:16px 20px; border-radius:12px;
+    background:var(--color-v-f8f9fb); border:1px solid var(--border-color);
+}
+.ta-inc-head { font-size:15px; font-weight:700; color:var(--text-primary); margin-bottom:4px; }
+.ta-inc-head .ta-inc-sub { font-size:12px; font-weight:400; color:var(--text-muted); margin-left:6px; }
+.ta-inc-list { margin-top:10px; }
+.ta-inc-item {
+    display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+    padding:6px 0; border-top:1px solid var(--border-color); font-size:13px;
+}
+.ta-inc-title { flex:1 1 220px; min-width:0; overflow-wrap:anywhere; }
+.ta-inc-file {
+    font-family:var(--font-v-sf-mono-137dca); font-size:12px;
+    color:var(--text-muted); overflow-wrap:anywhere;
+}
+.ta-inc-empty { font-size:12px; color:var(--text-muted); padding:8px 0; }
+[hidden] { display:none !important; }
+
+@media (max-width: 720px) {
+    /* 窄屏：所有分组头/指标行都改竖排换行，长文件名与代码自己横向滚动，不把页面撑宽 */
+    .ta-view-switch,
+    .ta-group-switch,
+    .ta-inc-filters { width:100%; }
+    .ta-risk-metrics { flex-direction:column; align-items:flex-start; gap:2px; }
+    .ta-top-foot { align-items:flex-start; }
+    .ta-raw-entry { margin-left:0; width:100%; }
+    .ta-raw-list { grid-template-columns:1fr; }
+    .ta-raw-list dt { margin-top:4px; }
+    .ta-group-meta { white-space:normal; }
+    .ta-group-link { margin-left:0; }
+}
 </style>
 {% endblock %}
 
@@ -290,6 +450,27 @@ function expandFix(btn) {
                     <span>⏱ {{ created_at }}</span>
                     <span>🔖 ID: {{ scan_id[:8] }}</span>
                 </div>
+
+                {# 风险画像：按代码规模归一化，与健康分/等级并存。
+                   旧 score 仍然显示在上面，这里只解释 risk_* 三个数，不替代。 #}
+                {% if risk_profile %}
+                <div class="ta-risk-profile" data-risk-profile
+                     data-risk-grade="{{ risk_profile.risk_grade }}"
+                     data-risk-index="{{ risk_profile.risk_index }}"
+                     data-risk-per-kloc="{{ risk_profile.risk_per_kloc }}">
+                    <div class="ta-risk-head">风险画像<span class="ta-risk-note">按代码规模归一化 · 不替代健康分</span></div>
+                    <div class="ta-risk-metrics">
+                        <span class="ta-risk-metric">风险档 <b>{{ risk_profile.risk_grade }}</b></span>
+                        <span class="ta-risk-metric">风险指数 <b>{{ risk_profile.risk_index }}</b><i>/100</i></span>
+                        <span class="ta-risk-metric">每千行 <b>{{ risk_profile.risk_per_kloc }}</b><i>分</i></span>
+                    </div>
+                    <div class="ta-risk-explain">
+                        风险档按每千行加权严重性分档（&lt;1 A、&lt;3 B、&lt;8 C、&lt;20 D、≥20 E）；
+                        风险指数把密度压到 0–100（12 分/千行≈63）。
+                        健康分 {{ score }}{% if grade %} · 等级 {{ grade }}{% endif %} 仍按原口径统计，两者一起看。
+                    </div>
+                </div>
+                {% endif %}
             </div>
         </div>
 
@@ -424,6 +605,47 @@ function expandFix(btn) {
         </div>
         {% endif %}
 
+        {# 增量扫描：只有调用方显式请求了基线（模板拿到 incremental）才出现。
+           没这个字段就整块不渲染，默认扫描行为与旧版完全一致。 #}
+        {% if incremental %}
+        {% set inc_counts = incremental.get('counts') or {} %}
+        {% set inc_new = inc_counts.get('new', 0) or 0 %}
+        {% set inc_fixed = inc_counts.get('fixed', 0) or 0 %}
+        {% set inc_existing = inc_counts.get('existing', 0) or 0 %}
+        <div class="ta-inc-card" data-incremental-section
+             data-inc-new="{{ inc_new }}" data-inc-fixed="{{ inc_fixed }}" data-inc-existing="{{ inc_existing }}">
+            <div class="ta-inc-head">增量扫描
+                <span class="ta-inc-sub">
+                    {% if incremental.get('baseline_scan_id') %}基线 {{ incremental.get('baseline_scan_id')[:8] }}{% else %}基线未定位{% endif %}
+                    · 与基线相比
+                </span>
+            </div>
+            {% if incremental.get('error') %}
+            <div class="ta-inc-empty">基线扫描未找到（{{ incremental.get('error') }}），以下计数按 0 处理；本次扫描结果本身不受影响。</div>
+            {% endif %}
+            <div class="ta-inc-filters">
+                <button type="button" class="ta-inc-filter active" data-inc-filter="all" aria-pressed="true">全部 {{ inc_new + inc_fixed + inc_existing }}</button>
+                <button type="button" class="ta-inc-filter" data-inc-filter="new" aria-pressed="false">新增 {{ inc_new }}</button>
+                <button type="button" class="ta-inc-filter" data-inc-filter="fixed" aria-pressed="false">已修复 {{ inc_fixed }}</button>
+                <button type="button" class="ta-inc-filter" data-inc-filter="existing" aria-pressed="false">仍存在 {{ inc_existing }}</button>
+            </div>
+            <div class="ta-inc-list">
+                {% for status_key in ['new', 'fixed', 'existing'] %}
+                {% for it in (incremental.get(status_key) or [])[:30] %}
+                <div class="ta-inc-item" data-inc-status="{{ status_key }}">
+                    <span class="issue-severity {{ it.get('severity', 'info') }}">{{ it.get('severity', 'info') }}</span>
+                    <span class="ta-inc-title">{{ it.get('title') or '（无标题）' }}</span>
+                    <span class="ta-inc-file">{{ it.get('file') }}{% if is_vip and it.get('line') %}:{{ it.get('line') }}{% endif %}</span>
+                </div>
+                {% endfor %}
+                {% endfor %}
+                {% if not (incremental.get('new') or incremental.get('fixed') or incremental.get('existing')) %}
+                <div class="ta-inc-empty">基线对比没有新增/修复条目。</div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
         <!-- 7 个规则引擎 + AI + PoC 得分卡片 -->
         {% if excluded_count and excluded_count > 0 %}
         <div style="font-size:12px;color:var(--color-v-868e96);line-height:1.7;margin:0 0 10px;padding:8px 12px;background:var(--color-v-f8f9fb);border-radius:8px;">
@@ -477,44 +699,125 @@ function expandFix(btn) {
             {% endfor %}
         </div>
 
-        <!-- 结果可信度：Top 必修 + 分组 + 原始条目（2026-12-27） -->
+        <!-- 结果可信度：Top 必修 + 分组 + 原始条目（2026-12-28 可行动性改版）
+             数据来源不变：top_findings / finding_groups / finding_feedback 全部由后端算好；
+             这里只做视图切换、折叠与深链接，不重新计算分数，也不改原始条目。 -->
         {% if top_findings %}
+        {% set ta_sev_rank = {'critical': 5, 'blocker': 5, 'high': 4, 'medium': 3, 'low': 2, 'info': 1} %}
+        {% set ta_sev_label = {'critical': '严重', 'blocker': '阻断', 'high': '高危', 'medium': '中危', 'low': '低危', 'info': '提示'} %}
+
+        {# 按规则聚合：直接摊平可见条目，计数与严重度都取每条自己的值，
+           避免「一个根因组里混了中危文件，却给该文件标成高危」。
+           总计数与后端 finding_groups 的 occurrences 口径一致。 #}
+        {% set ta_rule_groups = [] %}
+        {% set ta_rule_index = {} %}
+        {% for it in visible_issues or [] %}
+            {% set rid = it.rule_id or '（无规则）' %}
+            {% if rid not in ta_rule_index %}
+                {% set _ = ta_rule_index.update({rid: ta_rule_groups|length}) %}
+                {% set _ = ta_rule_groups.append({'key': rid, 'rule_id': rid, 'title': it.title,
+                    'severity': it.severity, 'rank': ta_sev_rank.get(it.severity, 0),
+                    'count': 0, 'files': {}}) %}
+            {% endif %}
+            {% set rg = ta_rule_groups[ta_rule_index[rid]] %}
+            {% set fname = it.file or '（未知文件）' %}
+            {% set _ = rg.update({'count': rg.count + (it.occurrences or 1)}) %}
+            {% set _ = rg.files.update({fname: rg.files.get(fname, 0) + (it.occurrences or 1)}) %}
+            {% if ta_sev_rank.get(it.severity, 0) > rg.rank %}
+                {% set _ = rg.update({'severity': it.severity, 'rank': ta_sev_rank.get(it.severity, 0), 'title': it.title}) %}
+            {% endif %}
+        {% endfor %}
+
+        {# 按文件聚合：同样摊平，文件的最高严重度取该文件条目里的最大值。 #}
+        {% set ta_file_groups = [] %}
+        {% set ta_file_index = {} %}
+        {% for it in visible_issues or [] %}
+            {% set fname = it.file or '（未知文件）' %}
+            {% if fname not in ta_file_index %}
+                {% set _ = ta_file_index.update({fname: ta_file_groups|length}) %}
+                {% set _ = ta_file_groups.append({'file': fname, 'severity': it.severity,
+                    'rank': ta_sev_rank.get(it.severity, 0), 'count': 0, 'rules': []}) %}
+            {% endif %}
+            {% set fg = ta_file_groups[ta_file_index[fname]] %}
+            {% set _ = fg.update({'count': fg.count + (it.occurrences or 1)}) %}
+            {% if ta_sev_rank.get(it.severity, 0) > fg.rank %}
+                {% set _ = fg.update({'severity': it.severity, 'rank': ta_sev_rank.get(it.severity, 0)}) %}
+            {% endif %}
+            {% if it.rule_id and it.rule_id not in fg.rules %}
+                {% set _ = fg.rules.append(it.rule_id) %}
+            {% endif %}
+        {% endfor %}
+
+        <div id="ta-grouped-view" data-findings-pane="grouped">
         <div class="issues-section" id="top-findings-section">
             <div class="issues-header">
                 <div class="issues-title">
                     Top {{ top_findings|length }} 必修
-                    <span style="color:var(--text-muted);font-weight:400;font-size:13px;margin-left:8px;">
+                    <span class="ta-sub">
                         去重后 {{ finding_unique }} 条 / 原始 {{ finding_total }} 条{% if finding_duplicates %}（{{ finding_duplicates }} 条重复已合并）{% endif %}
                     </span>
                 </div>
+                <div class="ta-view-switch" data-findings-view-switch>
+                    <button type="button" class="ta-view-btn active" data-findings-view="grouped" aria-pressed="true">聚合视图</button>
+                    <button type="button" class="ta-view-btn" data-findings-view="raw" aria-pressed="false">原始视图</button>
+                </div>
             </div>
+            {% if not session.get('user_id') %}
+            <div class="ta-login-hint">
+                登录后可对每条发现项标记「确认 / 误报 / 已修复」，状态会保存，下次打开报告仍能看到。
+                <a href="{{ url_for('login', next=request.path) }}">去登录 →</a>
+            </div>
+            {% endif %}
             {% for issue in top_findings %}
-            <div class="issue-item" data-fp="{{ issue._fingerprint or '' }}" style="display:block;">
-                <div class="issue-header">
-                    <span class="issue-severity {{ issue.severity }}">{{ issue.severity_label or issue.severity }}</span>
+            {% set _fp = issue._fingerprint or '' %}
+            <div class="issue-item ta-top-card" data-top-finding data-fp="{{ _fp }}" data-severity="{{ issue.severity }}" style="display:block;">
+                <div class="issue-header ta-top-head">
+                    <span class="issue-severity {{ issue.severity }}">{{ issue.severity_label or ta_sev_label.get(issue.severity, issue.severity) }}</span>
                     <span class="issue-title">{{ issue.title }}</span>
-                    <span class="issue-location">{{ issue.file }}{% if is_vip %}:{{ issue.line }}{% endif %}</span>
-                    {% if issue.occurrences and issue.occurrences > 1 %}
-                    <span style="font-size:12px;color:var(--text-muted);">×{{ issue.occurrences }}</span>
-                    {% endif %}
+                    <span class="issue-location">{{ issue.file }}{% if is_vip and issue.line %}:{{ issue.line }}{% endif %}</span>
+                    <span class="ta-occur">复现 ×{{ issue.occurrences or 1 }}</span>
+                    <span class="ta-rule-chip">规则 {{ issue.rule_id or '—' }}</span>
                 </div>
                 <div class="issue-body" style="display:block;">
                     <div class="issue-desc">{{ issue.description }}</div>
-                    {% if issue.code_snippet and is_vip %}
+
+                    {% if issue.code_snippet %}
+                    <div class="issue-section-title">📝 问题代码</div>
+                    {% if is_vip %}
                     <pre class="issue-code">{{ issue.code_snippet }}</pre>
+                    {% else %}
+                    <div class="ta-locked-hint">🔒 升级专业版查看代码上下文</div>
                     {% endif %}
-                    <div style="font-size:12px;color:var(--text-muted);margin-top:6px;">
-                        规则 {{ issue.rule_id }}{% if issue.brain_id %} · 维度 {{ issue.brain_id }}{% endif %}
-                        {% if finding_feedback.get(issue._fingerprint) %}
-                        · 已标记：{{ finding_feedback[issue._fingerprint].status }}
+                    {% endif %}
+
+                    {% set _fix = issue.suggestion or issue.fix_summary or issue.ai_fix_suggestion %}
+                    {% if _fix %}
+                    <div class="issue-section-title">💡 修复建议</div>
+                    {% if is_vip %}
+                    <div class="issue-suggestion">{{ _fix }}</div>
+                    {% else %}
+                    <div class="ta-locked-hint">🔒 升级专业版查看修复建议</div>
+                    {% endif %}
+                    {% endif %}
+
+                    <div class="ta-top-foot">
+                        <span>规则 {{ issue.rule_id or '—' }}{% if issue.brain_id %} · 维度 {{ issue.brain_id }}{% endif %}</span>
+                        {% if _fp %}
+                        {{ ff_buttons(_fp, finding_feedback, session.get('user_id')) }}
                         {% endif %}
-                        {% if issue._fingerprint %}
-                        <span class="finding-feedback" data-fp="{{ issue._fingerprint }}" style="margin-left:8px;">
-                            <button class="ff-btn" data-ff="confirmed" title="确认是问题">✓ 确认</button>
-                            <button class="ff-btn" data-ff="false_positive" title="标记误报">⊘ 误报</button>
-                            <button class="ff-btn" data-ff="fixed" title="已修复">✔ 已修</button>
-                        </span>
-                        {% endif %}
+                        <details class="ta-raw-entry" data-raw-entry="{{ _fp }}">
+                            <summary>展开原始条目</summary>
+                            <dl class="ta-raw-list">
+                                <dt>规则</dt><dd>{{ issue.rule_id or '—' }}</dd>
+                                <dt>文件行</dt><dd>{{ issue.file or '—' }}{% if is_vip and issue.line %}:{{ issue.line }}{% endif %}</dd>
+                                <dt>严重度</dt><dd>{{ issue.severity or '—' }}</dd>
+                                <dt>复现次数</dt><dd>{{ issue.occurrences or 1 }}</dd>
+                                <dt>维度</dt><dd>{{ issue.brain_id or '—' }}</dd>
+                                <dt>指纹</dt><dd>{{ _fp or '—' }}</dd>
+                                <dt>描述</dt><dd>{{ issue.description or '—' }}</dd>
+                                <dt>修复建议</dt><dd>{% if is_vip %}{{ issue.suggestion or '—' }}{% else %}🔒 升级专业版查看{% endif %}</dd>
+                            </dl>
+                        </details>
                     </div>
                 </div>
             </div>
@@ -524,39 +827,115 @@ function expandFix(btn) {
         {% if finding_groups %}
         <div class="issues-section" id="finding-groups-section">
             <div class="issues-header">
-                <div class="issues-title">按根因分组 <span style="color:var(--text-muted);font-weight:400;font-size:13px;">（同一规则 + 同一标题视为同一问题，展开看原始条目）</span></div>
+                <div class="issues-title">
+                    按根因分组
+                    <span class="ta-sub">同一规则 + 同一标题视为同一问题，展开看原始条目</span>
+                </div>
+                <div class="ta-group-switch" data-group-view-switch>
+                    <button type="button" class="ta-view-btn active" data-group-view="root_cause" aria-pressed="true">按根因</button>
+                    <button type="button" class="ta-view-btn" data-group-view="rule" aria-pressed="false">按规则</button>
+                    <button type="button" class="ta-view-btn" data-group-view="file" aria-pressed="false">按文件</button>
+                </div>
             </div>
-            {% for g in finding_groups[:30] %}
-            <details class="issue-item" style="display:block;padding:10px 14px;">
-                <summary style="cursor:pointer;">
-                    <span class="issue-severity {{ g.severity }}">{{ g.severity }}</span>
-                    <span class="issue-title">{{ g.title }}</span>
-                    <span style="color:var(--text-muted);font-size:13px;">×{{ g.count }} · {{ g.file_count }} 个文件</span>
-                </summary>
-                <div style="margin-top:10px;">
-                    <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">规则 {{ g.rule_id }}</div>
-                    {% for s in g.sample %}
-                    <div style="font-size:13px;padding:4px 0;border-top:1px solid var(--border-color);">
-                        {{ s.file }}{% if is_vip %}:{{ s.line }}{% endif %}
-                        <span style="color:var(--text-muted);">— {{ s.description }}</span>
-                        {% if s.fingerprint %}
-                        <span class="finding-feedback" data-fp="{{ s.fingerprint }}" style="margin-left:8px;white-space:nowrap;">
-                            <button class="ff-btn" data-ff="confirmed" title="确认是问题">✓ 确认</button>
-                            <button class="ff-btn" data-ff="false_positive" title="标记误报">⊘ 误报</button>
-                            <button class="ff-btn" data-ff="fixed" title="已修复">✔ 已修</button>
-                        </span>
+
+            <!-- 按根因 -->
+            <div class="ta-group-pane" data-group-pane="root_cause">
+                {% for g in finding_groups[:30] %}
+                <details class="issue-item ta-group-card" id="ta-g-root_cause-{{ loop.index }}"
+                         data-group-kind="root_cause" data-group-key="{{ g.key }}"
+                         data-group-count="{{ g.count }}" data-group-severity="{{ g.severity }}"
+                         data-group-files="{{ g.file_count }}">
+                    <summary class="ta-group-summary">
+                        <span class="issue-severity {{ g.severity }}">{{ ta_sev_label.get(g.severity, g.severity) }}</span>
+                        <span class="ta-group-title">{{ g.title }}</span>
+                        <span class="ta-group-meta">×{{ g.count }} 次 · {{ g.file_count }} 个文件</span>
+                        <a class="ta-group-link" href="#ta-g-root_cause-{{ loop.index }}"
+                           data-group-anchor="ta-g-root_cause-{{ loop.index }}">🔗 链接</a>
+                    </summary>
+                    <div class="ta-group-body">
+                        <div class="ta-group-rule">规则 {{ g.rule_id or '—' }}</div>
+                        {% if g.files %}
+                        <div class="ta-group-files">
+                            {% for f in g.files[:8] %}
+                            <span class="ta-file-chip">{{ f.file }}{% if f.count > 1 %} ×{{ f.count }}{% endif %}</span>
+                            {% endfor %}
+                            {% if g.files|length > 8 %}<span class="ta-file-chip">等 {{ g.files|length }} 个文件</span>{% endif %}
+                        </div>
+                        {% endif %}
+                        {% for s in g.sample %}
+                        <div class="ta-group-sample">
+                            <span class="ta-group-file">{{ s.file }}{% if is_vip and s.line %}:{{ s.line }}{% endif %}</span>
+                            <span class="ta-group-desc">— {{ s.description }}</span>
+                            {% if s.fingerprint %}{{ ff_buttons(s.fingerprint, finding_feedback, session.get('user_id')) }}{% endif %}
+                        </div>
+                        {% endfor %}
+                        {% if g.count > g.sample|length %}
+                        <div class="ta-group-more">还有 {{ g.count - g.sample|length }} 处未展开，切到「原始视图」查看全部。</div>
                         {% endif %}
                     </div>
-                    {% endfor %}
-                </div>
-            </details>
-            {% endfor %}
+                </details>
+                {% endfor %}
+                {% if finding_groups|length > 30 %}
+                <div class="ta-group-more">仅展示前 30 组，共 {{ finding_groups|length }} 组。</div>
+                {% endif %}
+            </div>
+
+            <!-- 按规则 -->
+            <div class="ta-group-pane" data-group-pane="rule" hidden>
+                {% for rg in (ta_rule_groups|sort(attribute='rank', reverse=True))[:50] %}
+                <details class="issue-item ta-group-card" id="ta-g-rule-{{ loop.index }}"
+                         data-group-kind="rule" data-group-key="{{ rg.key }}"
+                         data-group-count="{{ rg.count }}" data-group-severity="{{ rg.severity }}"
+                         data-group-files="{{ rg.files|length }}">
+                    <summary class="ta-group-summary">
+                        <span class="issue-severity {{ rg.severity }}">{{ ta_sev_label.get(rg.severity, rg.severity) }}</span>
+                        <span class="ta-group-title">{{ rg.title }}</span>
+                        <span class="ta-group-meta">×{{ rg.count }} 次 · {{ rg.files|length }} 个文件</span>
+                        <a class="ta-group-link" href="#ta-g-rule-{{ loop.index }}"
+                           data-group-anchor="ta-g-rule-{{ loop.index }}">🔗 链接</a>
+                    </summary>
+                    <div class="ta-group-body">
+                        <div class="ta-group-rule">规则 {{ rg.rule_id }}</div>
+                        <div class="ta-group-files">
+                            {% for fname, fcount in rg.files.items() %}
+                            <span class="ta-file-chip">{{ fname }}{% if fcount > 1 %} ×{{ fcount }}{% endif %}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </details>
+                {% endfor %}
+                {% if not ta_rule_groups %}<div class="ta-empty-group">没有可分组的问题。</div>{% endif %}
+            </div>
+
+            <!-- 按文件 -->
+            <div class="ta-group-pane" data-group-pane="file" hidden>
+                {% for fg in (ta_file_groups|sort(attribute='rank', reverse=True))[:80] %}
+                <details class="issue-item ta-group-card" id="ta-g-file-{{ loop.index }}"
+                         data-group-kind="file" data-group-key="{{ fg.file }}"
+                         data-group-count="{{ fg.count }}" data-group-severity="{{ fg.severity }}"
+                         data-group-files="1">
+                    <summary class="ta-group-summary">
+                        <span class="issue-severity {{ fg.severity }}">{{ ta_sev_label.get(fg.severity, fg.severity) }}</span>
+                        <span class="ta-group-title">{{ fg.file }}</span>
+                        <span class="ta-group-meta">×{{ fg.count }} 次 · 1 个文件 · {{ fg.rules|length }} 条规则</span>
+                        <a class="ta-group-link" href="#ta-g-file-{{ loop.index }}"
+                           data-group-anchor="ta-g-file-{{ loop.index }}">🔗 链接</a>
+                    </summary>
+                    <div class="ta-group-body">
+                        <div class="ta-group-rule">涉及规则 {{ fg.rules|join(' · ') if fg.rules else '—' }}</div>
+                        <div class="ta-group-more">该文件共有 {{ fg.count }} 次命中，切到「原始视图」可按严重度逐条查看。</div>
+                    </div>
+                </details>
+                {% endfor %}
+                {% if not ta_file_groups %}<div class="ta-empty-group">没有可分组的问题。</div>{% endif %}
+            </div>
         </div>
         {% endif %}
+        </div>
         {% endif %}
 
-        <!-- 问题列表 -->
-        <div class="issues-section">
+        <!-- 问题列表（原始视图） -->
+        <div class="issues-section" id="issues-list-section" data-findings-pane="raw">
             <div class="issues-header">
                 <div class="issues-title">
                     问题列表 <span id="issues-count" style="color:var(--text-muted);font-weight:400;">({{ visible_issues_count }})</span>
@@ -1794,7 +2173,9 @@ var labelsWithScore = labels;
 <script>
 // ===== 修复路线图：文件分组 + 折叠交互 =====
 (function() {
-    var issuesSection = document.querySelector('.issues-section');
+    // 只处理「问题列表（原始视图）」这一段。Top 必修与分组卡也带 .issue-item，
+    // 之前用 document.querySelector('.issues-section') 会抓到 Top 区，把它们藏掉。
+    var issuesSection = document.getElementById('issues-list-section');
     if (!issuesSection) return;
 
     var issueItems = issuesSection.querySelectorAll('.issue-item');
@@ -2001,7 +2382,8 @@ var labelsWithScore = labels;
             window._lastPriorityFilter = priority;
         }
 
-        // Scroll to issues section
+        // Scroll to issues section（如果当前是聚合视图，先切回原始视图再滚）
+        if (window.taShowFindingsView) window.taShowFindingsView('raw');
         issuesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
@@ -2043,6 +2425,7 @@ var labelsWithScore = labels;
             tag.style.display = '';
         }
         if (resetBtn) resetBtn.style.display = '';
+        if (window.taShowFindingsView) window.taShowFindingsView('raw');
         issuesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
@@ -2418,33 +2801,51 @@ document.addEventListener('click', function(ev) {
     }
 });
 
-// 发现项三分类反馈（2026-12-27）：事件委托，不把指纹拼进 inline onclick。
-// 反馈只影响「这条问题在本团队里的状态」，不改报告本身，也不隐藏条目。
+// ===== 发现项反馈 / 视图切换 / 分组深链接 / 增量筛选（2026-12-28） =====
+// 全部通过 data-* + 事件委托绑定：不把指纹、文件名拼进 inline onclick。
 (function() {
-    var scope = document.getElementById('top-findings-section') ||
-                document.getElementById('finding-groups-section');
-    var holder = document.getElementById('finding-groups-section') ||
-                 document.getElementById('top-findings-section');
-    if (!holder) return;
-    function post(btn, fp, status) {
+    var FF_LABELS = {confirmed: '已确认', false_positive: '误报', fixed: '已修复'};
+
+    // ---------- 三分类反馈：状态持久化、防重复点击 ----------
+    function setBusy(box, busy) {
+        if (busy) { box.setAttribute('data-busy', '1'); }
+        else { box.removeAttribute('data-busy'); }
+    }
+    function setBoxState(box, status) {
+        box.setAttribute('data-current-status', status || '');
+        var label = box.querySelector('[data-ff-state-label]');
+        if (label) {
+            label.textContent = status ? ('已标记：' + (FF_LABELS[status] || status)) : '';
+        }
+        Array.prototype.forEach.call(box.querySelectorAll('.ff-btn'), function(b) {
+            var on = b.getAttribute('data-ff') === status;
+            b.classList.toggle('is-on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    }
+    function postFeedback(box, status) {
+        var fp = box.getAttribute('data-fp') || '';
+        if (!fp) return;
+        setBusy(box, true);
         fetch('/api/findings/feedback', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             credentials: 'same-origin',
             body: JSON.stringify({scan_id: scanId, fingerprint: fp, status: status})
-        }).then(function(r) { return r.json(); })
-          .then(function(d) {
-              if (d.status === 'ok' || d.feedback_status) {
-                  var box = btn.parentNode;
-                  Array.prototype.forEach.call(box.querySelectorAll('.ff-btn'), function(b) {
-                      b.style.fontWeight = (b === btn) ? '700' : '400';
-                      b.style.opacity = (b === btn) ? '1' : '0.55';
-                  });
-              } else {
-                  alert(d.error || '反馈失败');
-              }
-          })
-          .catch(function() { alert('网络错误'); });
+        }).then(function(r) {
+            return r.json().then(function(d) { return {ok: r.ok, data: d}; });
+        }).then(function(res) {
+            setBusy(box, false);
+            var d = (res && res.data) || {};
+            if (res.ok && (d.status === 'ok' || d.feedback_status)) {
+                setBoxState(box, d.feedback_status || status);
+            } else {
+                alert(d.error || '反馈失败');
+            }
+        }).catch(function() {
+            setBusy(box, false);
+            alert('网络错误，状态未保存');
+        });
     }
     document.addEventListener('click', function(ev) {
         var btn = ev.target.closest ? ev.target.closest('.ff-btn') : null;
@@ -2452,8 +2853,127 @@ document.addEventListener('click', function(ev) {
         var box = btn.closest('.finding-feedback');
         if (!box) return;
         ev.preventDefault();
-        post(btn, box.getAttribute('data-fp'), btn.getAttribute('data-ff'));
+        if (box.getAttribute('data-requires-login') === '1') {
+            window.location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search);
+            return;
+        }
+        if (box.getAttribute('data-busy') === '1') return;          // 请求中，忽略连点
+        var status = btn.getAttribute('data-ff');
+        if (box.getAttribute('data-current-status') === status) return;  // 已是该状态，不重复提交
+        postFeedback(box, status);
     });
+
+    // ---------- 聚合视图 / 原始视图 ----------
+    var groupedView = document.getElementById('ta-grouped-view');
+    var rawView = document.getElementById('issues-list-section');
+    var viewBtns = document.querySelectorAll('[data-findings-view]');
+
+    function setView(view, keepHash) {
+        if (!groupedView || !rawView) return;
+        var isRaw = view === 'raw';
+        groupedView.hidden = isRaw;
+        rawView.hidden = !isRaw;
+        Array.prototype.forEach.call(viewBtns, function(b) {
+            var on = b.getAttribute('data-findings-view') === view;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        if (!keepHash) {
+            try { history.replaceState(null, '', '#' + (isRaw ? 'view-raw' : 'view-grouped')); } catch (e) {}
+        }
+    }
+    window.taShowFindingsView = setView;
+    Array.prototype.forEach.call(viewBtns, function(b) {
+        b.addEventListener('click', function() {
+            setView(b.getAttribute('data-findings-view'));
+        });
+    });
+    // 默认显示聚合视图；JS 不可用时聚合与原始两段都在，不会丢内容
+    if (groupedView && rawView) setView('grouped', true);
+
+    // ---------- 分组视图：按根因 / 规则 / 文件 ----------
+    var groupPanes = document.querySelectorAll('[data-group-pane]');
+    var groupBtns = document.querySelectorAll('[data-group-view]');
+
+    function setGroupView(kind, keepHash) {
+        if (!groupPanes.length) return;
+        Array.prototype.forEach.call(groupPanes, function(p) {
+            p.hidden = p.getAttribute('data-group-pane') !== kind;
+        });
+        Array.prototype.forEach.call(groupBtns, function(b) {
+            var on = b.getAttribute('data-group-view') === kind;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        if (!keepHash) {
+            try { history.replaceState(null, '', '#view-' + kind); } catch (e) {}
+        }
+    }
+    window.taShowGroupView = setGroupView;
+    Array.prototype.forEach.call(groupBtns, function(b) {
+        b.addEventListener('click', function() {
+            setGroupView(b.getAttribute('data-group-view'));
+        });
+    });
+
+    // ---------- 深链接：#ta-g-<kind>-<n> 直接打开对应分组 ----------
+    function openGroupById(id) {
+        var el = document.getElementById(id);
+        if (!el) return false;
+        var kind = el.getAttribute('data-group-kind') || '';
+        setView('grouped', true);
+        setGroupView(kind, true);
+        if (el.tagName === 'DETAILS') el.open = true;
+        el.scrollIntoView({behavior: 'smooth', block: 'start'});
+        return true;
+    }
+    function handleHash() {
+        var h = '';
+        try { h = decodeURIComponent((location.hash || '').replace(/^#/, '')); } catch (e) { h = ''; }
+        if (!h) return;
+        if (h.indexOf('ta-g-') === 0) { openGroupById(h); return; }
+        if (h.indexOf('view-') === 0) {
+            var v = h.slice(5);
+            if (v === 'raw' || v === 'grouped') { setView(v, true); return; }
+            if (v === 'root_cause' || v === 'rule' || v === 'file') {
+                setView('grouped', true);
+                setGroupView(v, true);
+            }
+        }
+    }
+    document.addEventListener('click', function(ev) {
+        var a = ev.target.closest ? ev.target.closest('[data-group-anchor]') : null;
+        if (!a) return;
+        ev.preventDefault();
+        var id = a.getAttribute('data-group-anchor');
+        if (openGroupById(id)) {
+            try { history.replaceState(null, '', '#' + id); } catch (e) {}
+        }
+    });
+    window.addEventListener('hashchange', handleHash);
+    handleHash();
+
+    // ---------- 增量扫描：new / fixed / existing 筛选 ----------
+    var incCard = document.querySelector('[data-incremental-section]');
+    if (incCard) {
+        var incBtns = incCard.querySelectorAll('[data-inc-filter]');
+        function setIncFilter(f) {
+            Array.prototype.forEach.call(incBtns, function(b) {
+                var on = b.getAttribute('data-inc-filter') === f;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            Array.prototype.forEach.call(incCard.querySelectorAll('.ta-inc-item'), function(it) {
+                it.hidden = !(f === 'all' || it.getAttribute('data-inc-status') === f);
+            });
+        }
+        Array.prototype.forEach.call(incBtns, function(b) {
+            b.addEventListener('click', function() {
+                setIncFilter(b.getAttribute('data-inc-filter'));
+            });
+        });
+        setIncFilter('all');
+    }
 })();
 </script>
 
