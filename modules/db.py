@@ -330,6 +330,12 @@ def _init_db_inner(conn):
     _create_credit_tables(conn)
     _create_misc_tables(conn)
     _create_monitoring_tables(conn)
+    # 发现项三分类反馈表（幂等）。放在迁移之后：只加表，不动既有结构。
+    try:
+        from . import findings as _findings
+        _findings.ensure_tables(conn)
+    except Exception as _exc:  # 建表失败不能阻断启动，但要留痕
+        logger.warning('finding_feedback 建表失败: %s', _exc)
     _run_versioned_migrations(conn)
     _ensure_legacy_tables(conn)
     _create_all_indexes(conn)
@@ -731,6 +737,12 @@ def _run_versioned_migrations(conn):
         ("054_add_scans_started_at",
          "scans 增加 started_at 字段（真正开始执行时间；created_at 保留提交时间）",
          "ALTER TABLE scans ADD COLUMN started_at TEXT DEFAULT NULL"),
+        # 055：增量扫描基线（2026-12-27，结果可信度批次）
+        # 编号顺延到 055：046 已被片级持久化占用，复用旧编号会被
+        # schema_migrations 判为「已应用」而永远不执行。
+        ("055_add_scans_baseline_ref",
+         "scans 增加 baseline_ref 字段（增量扫描指定的基线 scan_id / git sha，仅留痕）",
+         "ALTER TABLE scans ADD COLUMN baseline_ref TEXT DEFAULT NULL"),
     ]
 
     for mid, desc, sql in migrations:
@@ -827,6 +839,9 @@ def _create_all_indexes(conn):
         'CREATE INDEX IF NOT EXISTS idx_cp_user ON credit_pools(user_id)',
         'CREATE INDEX IF NOT EXISTS idx_cp_user_active ON credit_pools(user_id, is_active)',
         'CREATE INDEX IF NOT EXISTS idx_cp_period ON credit_pools(period_end)',
+        # 增量扫描按 commit 找基线：没索引时是全表扫
+        'CREATE INDEX IF NOT EXISTS idx_scans_user_commit '
+        'ON scans(user_id, ci_commit_sha)',
     ]
     for _idx_sql in _indexes:
         try:
