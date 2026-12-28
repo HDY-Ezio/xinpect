@@ -15,12 +15,22 @@
 import json
 import subprocess
 import os
+import copy
+import threading
+import time
 
 BUNDLE_PATH = "/opt/xinpect-scanner-green/rules/brain_rules_bundle.json"
 SCANNER_GREEN = "http://127.0.0.1:8620"
 SCANNER_BLUE = "http://127.0.0.1:8622"
 MENFANG = "http://127.0.0.1:8765"
 SYSTEMCTL_TIMEOUT_SECONDS = 5  # systemctl is-active 探测超时
+
+# 总控页一次采集要串行探 3 个 HTTP（每个最多 4s）+ 4 个 systemctl（每个最多 5s），
+# 最坏 32s。前端自动刷新时每次都重跑一遍会把页面拖死，也会把被探服务打出无谓负载。
+# 默认 15s 内复用同一份快照；环境变量可调，设 0 表示关闭缓存。
+CACHE_TTL_SECONDS = max(0, int(os.environ.get("XINPECT_MONITOR_CACHE_TTL", "15") or 15))
+_cache_lock = threading.Lock()
+_cache = {"at": 0.0, "data": None}
 
 # 7 引擎 + 2 防线的标准表述（对齐老板定的口径）
 ENGINES = [
@@ -143,10 +153,28 @@ def read_services():
     return [{"name": n, "label": l, "active": _service_active(n + ".service")} for n, l in svcs]
 
 
-def collect_all():
-    """汇总所有只读数据，供监视器前端使用。"""
+def clear_cache():
+    """清空采集快照（测试 / 运维手工刷新用）。"""
+    with _cache_lock:
+        _cache["at"] = 0.0
+        _cache["data"] = None
+
+
+def collect_all(force=False):
+    """汇总所有只读数据，供监视器前端使用。
+
+    默认复用 CACHE_TTL_SECONDS 内的快照；force=True 跳过缓存立即重采。
+    返回深拷贝，调用方改动返回值不会污染缓存。
+    """
+    now = time.monotonic()
+    if not force:
+        with _cache_lock:
+            cached = _cache["data"]
+            if cached is not None and now - _cache["at"] < CACHE_TTL_SECONDS:
+                return copy.deepcopy(cached)
+
     rules = read_rules()
-    return {
+    data = {
         "engines": ENGINES,
         "defense_layers": DEFENSE_LAYERS,
         "rules": rules,
@@ -155,6 +183,11 @@ def collect_all():
         "menfang": read_menfang(),
         "services": read_services(),
     }
+
+    with _cache_lock:
+        _cache["at"] = time.monotonic()
+        _cache["data"] = copy.deepcopy(data)
+    return data
 
 
 if __name__ == "__main__":

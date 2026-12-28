@@ -48,6 +48,7 @@ echo " Flask: 端口 ${PORT:-8621}"
 echo "=========================================="
 
 exec gunicorn app:app \
+    --config /opt/xinpect-website/docker-deploy/gunicorn.conf.py \
     --bind "127.0.0.1:${PORT:-8621}" \
     --workers "${WORKERS}" \
     --threads "${THREADS}" \

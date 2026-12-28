@@ -1425,9 +1425,17 @@ def license_page():
     from flask import render_template
     return render_template('license.html')
 
-if __name__ == "__main__":
-    init_db()
 
+# ============================================================
+# 运行期启动流程（systemd / gunicorn 共用）
+# ============================================================
+_runtime_initialized = False
+_runtime_services_started = False
+_lock_wait_started = False
+
+
+def _init_runtime_tables():
+    """建表只在这里列一次：systemd 与 gunicorn 两条入口共用同一份清单。"""
     # 初始化异步扫描相关表字段
     from modules.scan_worker import init_scan_tables
     init_scan_tables()
@@ -1446,6 +1454,79 @@ if __name__ == "__main__":
     # 首次调用治理接口才落库，造成「下单接口引用新列但列还没建」的时序坑。
     from modules.team_governance import init_governance_tables
     init_governance_tables()
+
+    # 独立审计表：上传等安全敏感动作的留痕不再塞进业务结果 JSON。
+    from modules.audit import init_audit_table
+    init_audit_table()
+
+
+def init_runtime():
+    """建表 + 启动校验。idempotent，供 gunicorn on_starting（master，fork 之前）调用。
+
+    放在 fork 之前：不启动任何线程，避免「master 带线程 fork」把锁状态复制进
+    worker；worker 只负责后面的 start_runtime_services()。
+    """
+    global _runtime_initialized
+    if _runtime_initialized:
+        return False
+
+    init_db()
+    _init_runtime_tables()
+
+    # 启动时验证扫描引擎可达性（宁可启动失败也不允许假结果）
+    from modules.scanner import verify_scanner_engine
+    verify_scanner_engine()
+    _runtime_initialized = True
+    return True
+
+
+def _start_payment_reconciler():
+    from modules.payment import start_payment_reconciler
+    start_payment_reconciler()
+
+
+def start_runtime_services():
+    """启动后台常驻服务。gunicorn post_fork（每个 worker 各调一次）调用。
+
+    调度器用进程级 flock 抢单例：谁拿到锁谁跑，其余 worker 明确不启动；
+    没拿到的 worker 会留一个轻量重试线程，等持有锁的 worker 退出后接管，
+    避免 graceful restart 时「旧 worker 还没退、新 worker 已放弃」导致空档。
+    补单循环跟着调度器一起启，避免两个 worker 各起一个补单循环。
+    """
+    global _runtime_services_started, _lock_wait_started
+    if _runtime_services_started:
+        return False
+
+    from modules.api import start_queue_dispatcher
+    if not start_queue_dispatcher():
+        # 锁已被其他 worker 持有：本进程不启补单；只留一个重试线程等待接管。
+        if not _lock_wait_started:
+            _lock_wait_started = True
+            import threading
+            import time
+
+            def _wait_for_dispatcher():
+                global _runtime_services_started
+                while not _runtime_services_started:
+                    time.sleep(5)
+                    if start_queue_dispatcher(quiet=True):
+                        _runtime_services_started = True
+                        _start_payment_reconciler()
+                        logger.info('调度器锁已释放，本 worker 接管后台服务')
+                        return
+
+            threading.Thread(target=_wait_for_dispatcher, daemon=True,
+                             name='dispatcher-lock-wait').start()
+        return False
+    _runtime_services_started = True
+
+    _start_payment_reconciler()
+    return True
+
+
+if __name__ == "__main__":
+    init_db()
+    _init_runtime_tables()
 
     # 启动时验证扫描引擎可达性（宁可启动失败也不允许假结果）
     from modules.scanner import verify_scanner_engine

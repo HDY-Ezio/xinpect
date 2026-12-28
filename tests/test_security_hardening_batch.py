@@ -212,12 +212,24 @@ def test_upload_server_recomputes_score_and_marks_source():
         row = conn.execute(
             "SELECT source, score, results FROM scans WHERE scan_id=?",
             (body['scan_id'],)).fetchone()
+        audit_row = conn.execute(
+            "SELECT event, actor_id, result, detail FROM audit_logs "
+            "WHERE target_type='scan' AND target_id=?",
+            (body['scan_id'],)).fetchone()
     finally:
         conn.close()
     assert row[0] == 'cli'
     assert row[1] == body['score']
     meta = json.loads(row[2])['upload_meta']
     assert meta['client_score'] == 100 and meta['server_score'] == body['score']
+    # 独立审计表：上传动作必须留痕，且不再只依赖 results.upload_meta
+    assert audit_row is not None, '上传没有写 audit_logs'
+    assert audit_row[0] == 'scan_result_upload'
+    assert audit_row[1] == 7001
+    assert audit_row[2] == 'ok'
+    audit_detail = json.loads(audit_row[3])
+    assert audit_detail['server_score'] == body['score']
+    assert audit_detail['client_score'] == 100
 
 
 # ============================================================
