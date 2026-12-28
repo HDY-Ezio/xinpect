@@ -139,9 +139,13 @@ def test_big_pack_skips_completed_replay_and_is_accepted_fast(monkeypatch):
     # 先放一条「已完成、首次耗时 10882s」的同内容记录：旧逻辑会睡 2.4~2.9h
     _insert_scan(uid, 'api_scan_old_big', 'completed', _BIG_HASH, 10882)
 
-    monkeypatch.setattr(
-        api, '_start_async_scan',
-        lambda *a, **kw: (jsonify({'status': 'processing', 'scan_id': 'api_scan_new_big'}), 200))
+    calls = []
+
+    def _fake_start(*a, **kw):
+        calls.append(a)
+        return jsonify({'status': 'processing', 'scan_id': 'api_scan_new_big'}), 200
+
+    monkeypatch.setattr(api, '_start_async_scan', _fake_start)
 
     t0 = time.time()
     with _APP.test_client() as client:
@@ -154,6 +158,7 @@ def test_big_pack_skips_completed_replay_and_is_accepted_fast(monkeypatch):
     body = resp.get_json()
     assert body.get('status') == 'processing'
     assert not body.get('idempotent_replay')
+    assert calls, '445/6.45MB 应进入真实扫描提交，而不是 replay'
     assert elapsed < 60, '6.45MB 提交耗时 %.1fs，超过 60s 受理线' % elapsed
 
 
