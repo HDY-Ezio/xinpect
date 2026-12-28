@@ -893,7 +893,7 @@
     "xinpect-website.service": "61450e40ff564e7295c284f99900aaef",
     "xinpect_daily_monitor.py": "e60f08b206c40604e3410ca64323970b"
   },
-  "generated_at": "2026-12-28T11:13:18+08:00",
+  "generated_at": "2026-12-28T11:13:42+08:00",
   "include": [
     "app.py",
     "design.md",
@@ -909,7 +909,7 @@
     "docker-deploy",
     "monitoring"
   ],
-  "integrity": "6527a06b11ef2abd9e9276ef25c82903c2171b6386a2888020af002a562b6844",
+  "integrity": "bc01b974700999cf23cea5368d733909aac0e6f7469420fbd3dfc198cbafd114",
   "owner": "workbuddy-xinpect",
   "root": "/opt/xinpect-website",
   "schema": 1,
