@@ -27,6 +27,7 @@ from .constants import (
     SCAN_MAX_FILES, SCAN_MAX_BYTES, SCAN_MAX_LINES,
 )
 from .db import get_db, init_db, is_admin_user
+from .audit import record_audit
 from .helpers import total_elapsed_seconds
 from .scanner import call_scanner, ScanEngineError, compute_chunk_budget
 from . import scan_chunks as _scan_chunks
@@ -553,6 +554,10 @@ def _replay_scan_response(row, user_id):
 # ============================================================
 import os as _os
 import threading as _threading
+try:
+    import fcntl as _fcntl
+except ImportError:  # pragma: no cover - 非 POSIX 平台
+    _fcntl = None
 
 _QUEUE_PAYLOAD_DIR = _os.path.join(
     _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
@@ -563,6 +568,63 @@ _QUEUE_PAYLOAD_DIR = _os.path.join(
 _HEARTBEAT_SILENCE_SECONDS = 180
 # 大文件分片扫描只要心跳在动就一直跑，不受固定钟点限制（历史最大单 38 分钟）
 _dispatcher_guard = _threading.Event()
+
+# 调度器单例锁：同一台机器上只允许一个进程认领队列任务。
+# 2026-12-28：systemd 走 python app.py，只有 __main__ 会启动调度器；docker 走
+# gunicorn app:app，__main__ 不执行，调度器原本根本不会启动。现在 gunicorn 由
+# post_fork 调 start_runtime_services()，但 worker 重启 / 误配 preload / 手工再起
+# 一份都可能让多个进程同时去认领任务（重复执行、互相判死）。这里用 flock 做
+# 进程级单例：谁先拿到锁谁跑，其余进程明确拒绝启动，不做「看起来启动了」的假动作。
+_DISPATCHER_LOCK_PATH = (
+    _os.environ.get('XINPECT_DISPATCHER_LOCK')
+    or _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+                     'logs', 'queue-dispatcher.lock')
+)
+_dispatcher_lock_fd = None
+
+
+def _acquire_dispatcher_lock(quiet=False):
+    """拿调度器进程锁。成功返回 True，拿不到返回 False（不启动线程）。
+
+    锁随进程退出自动释放（fd 关闭），不需要手工清理锁文件；锁文件里写 pid
+    只为排障时能看出当前持有者是谁。quiet=True 用于发起方已知锁被正常持有、
+    只做后台重试的场景，避免每 5 秒刷一条「锁被占用」。
+    """
+    global _dispatcher_lock_fd
+    if _dispatcher_lock_fd is not None:
+        return True
+    if _fcntl is None:
+        # 硬拦截：没有 flock 的平台宁可不起调度器，也不冒「多进程重复跑」的风险。
+        logger.error('调度器守卫：当前平台不支持 flock，拒绝启动调度器')
+        return False
+    try:
+        lock_dir = _os.path.dirname(_DISPATCHER_LOCK_PATH)
+        if lock_dir:
+            _os.makedirs(lock_dir, exist_ok=True)
+        fd = _os.open(_DISPATCHER_LOCK_PATH, _os.O_RDWR | _os.O_CREAT, 0o644)
+    except OSError as e:
+        logger.error('调度器守卫：打不开锁文件 %s: %s', _DISPATCHER_LOCK_PATH, e)
+        return False
+    try:
+        _fcntl.flock(fd, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+    except OSError:
+        _os.close(fd)
+        if quiet:
+            logger.debug('调度器守卫：锁已被其他进程持有（后台重试中）')
+        else:
+            logger.warning('调度器守卫：锁已被其他进程持有，本进程不启动调度器（%s）',
+                           _DISPATCHER_LOCK_PATH)
+        return False
+    try:
+        _os.ftruncate(fd, 0)
+        _os.write(fd, ('pid=%d started=%s\n' % (
+            _os.getpid(), datetime.now().strftime('%Y-%m-%d %H:%M:%S'))).encode('utf-8'))
+        _os.fsync(fd)
+    except OSError:
+        pass
+    _dispatcher_lock_fd = fd
+    return True
+
 
 # ============================================================
 # 片级持久化（方案 B，2026-12-26）
@@ -1957,14 +2019,22 @@ def _proc_cmdline(pid):
         return ''
 
 
-def start_queue_dispatcher():
-    """启动队列调度器。只许服务入口 app.py 调用，不许在模块导入时调用。"""
+def start_queue_dispatcher(quiet=False):
+    """启动队列调度器。只许服务入口 app.py / gunicorn 启动钩子调用。
+
+    返回 True 表示由本进程启动；False 表示已有本进程线程或锁被其他进程持有。
+    多 worker 场景下每个进程都会走到这里，但只有拿到 flock 的那一个真正起线程，
+    其余进程保持「没有调度器」的干净状态，不会抢任务、不会互相判死。
+    """
     if _dispatcher_guard.is_set():
-        return
+        return False
+    if not _acquire_dispatcher_lock(quiet=quiet):
+        return False
     _dispatcher_guard.set()
     _log_dispatcher_owner()
     _threading.Thread(target=_queue_dispatcher_loop, daemon=True,
                       name='scan-queue-dispatcher').start()
+    return True
 
 
 def _status_queued(resp, db, row, scan_id):
@@ -2813,8 +2883,8 @@ def api_upload_results():
     3) 来源标记：source 只接受白名单（cli/ci/plugin/webhook），落库留痕。
     4) 评分服务端复算：**不采信客户端 score/grade**，一律用 issues 重新算。
        这样「客户端报 100 分、实际 40 条高危」不会写进看板。
-       （HMAC 签名方案见 docs：需要客户端与站点共享 upload secret，
-        本期先用「服务端复算」这一条，签名留作下一步。）
+       （HMAC 签名方案见 docs/result-upload-hmac.md：本期只出方案，未启用
+        签名；当前仍以 API Key + 服务端复算为准。）
     """
     # 1. 限流 + 验证 API Key
     api_key = request.headers.get('X-API-Key', '')
@@ -2943,6 +3013,32 @@ def api_upload_results():
         import traceback
         logger.error('Upload results error: %s\n%s', e, traceback.format_exc())
         return jsonify({'error': '保存失败', 'detail': str(e)}), HTTP_INTERNAL_ERROR
+
+    # 独立审计：上传动作与业务结果分表留痕。失败只告警，不影响上传回包
+    # （审计表不可写时，客户的结果仍应正常入库）。
+    record_audit(
+        'scan_result_upload',
+        actor_type='api_key',
+        actor_id=user_id,
+        target_type='scan',
+        target_id=scan_id,
+        result='ok',
+        ip=(request.headers.get('X-Forwarded-For', '').split(',')[0].strip()
+            or request.remote_addr or ''),
+        user_agent=request.headers.get('User-Agent', ''),
+        detail={
+            'api_key_id': user_info.get('id'),
+            'source': source,
+            'client_score': client_score,
+            'client_grade': client_grade,
+            'server_score': score,
+            'server_grade': grade,
+            'issue_count': issue_count,
+            'file_count': file_count,
+            'total_lines': total_lines,
+            'project_tag': project_tag,
+        },
+    )
 
     msg = "上传成功，评分 {} ({})".format(score, grade)
     return jsonify({

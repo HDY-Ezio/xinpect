@@ -336,6 +336,12 @@ def _init_db_inner(conn):
         _findings.ensure_tables(conn)
     except Exception as _exc:  # 建表失败不能阻断启动，但要留痕
         logger.warning('finding_feedback 建表失败: %s', _exc)
+    # 独立审计表（站点级跨域留痕）。与团队域 team_audit_logs 分表，互不替代。
+    try:
+        from .audit import init_audit_table as _init_audit
+        _init_audit(conn)
+    except Exception as _exc:  # 建表失败不能阻断启动，但要留痕
+        logger.warning('audit_logs 建表失败: %s', _exc)
     _run_versioned_migrations(conn)
     _ensure_legacy_tables(conn)
     _create_all_indexes(conn)

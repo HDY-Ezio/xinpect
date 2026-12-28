@@ -176,12 +176,22 @@ def test_reconciler_does_not_start_on_import():
 
 
 def test_reconciler_starts_only_from_entrypoint():
-    """必须由 app.py 的 __main__ 启动，代码里要有这一句。"""
+    """必须由显式启动入口调用，模块导入时不许起线程。
+
+    2026-12-28：入口从「只有 app.py __main__」扩成两条——systemd 仍走 __main__，
+    docker/gunicorn 走 app.start_runtime_services()。两处调用都必须有缩进
+    （在函数/块内），顶层裸调用一律判红。
+    """
     src = open(os.path.join(_ROOT, 'app.py'), encoding='utf-8').read()
     main_block = src[src.index('if __name__ == "__main__":'):]
     assert 'start_payment_reconciler' in main_block, 'app.py 的 __main__ 里没有启动补单循环'
-    # 以及：模块被导入时不许调（检查调用点确实在 main 块里，不在文件上半部分）
-    assert src.count('start_payment_reconciler(') == 1, 'start_payment_reconciler 被调用了多次'
+    calls = [ln for ln in src.splitlines()
+             if 'start_payment_reconciler(' in ln
+             and '_start_payment_reconciler(' not in ln
+             and not ln.strip().startswith('#')]
+    assert len(calls) == 2, '补单循环应只有 systemd / gunicorn 两个启动点：%r' % calls
+    assert all(ln.startswith((' ', '\t')) for ln in calls), \
+        '存在模块级补单启动调用（导入即有副作用）：%r' % calls
 
 
 

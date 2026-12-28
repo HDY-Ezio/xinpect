@@ -35,6 +35,7 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
     CMD curl -f http://localhost:8621/health || exit 1
 
 COPY docker-deploy/entrypoint.sh /entrypoint.sh
+COPY docker-deploy/gunicorn.conf.py /opt/xinpect-website/docker-deploy/gunicorn.conf.py
 RUN chmod +x /entrypoint.sh
 EXPOSE 80 443
 ENTRYPOINT ["/entrypoint.sh"]
