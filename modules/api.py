@@ -819,17 +819,25 @@ def _queue_order_sql(alias='s'):
 
 _REPLAY_MIN_SECONDS = 2.0
 _REPLAY_MAX_SECONDS = 45.0
+# 大包不复用「已完成」结果：整包结果回吐 + 模拟耗时都不划算。
+# 2026-12-28 事故：6.45MB / 445 文件的重复提交命中 replay，按首次 10882s
+# 睡 2.4~2.9h，POST 线程被占死、nginx 60s 先回 504，扫描记录还没落库。
+_REPLAY_MAX_BYTES = 1 * 1024 * 1024
+_REPLAY_MAX_FILES = 200
 
 
-def _simulate_scan_duration(first_seconds, total_lines):
-    """复用历史结果时的"表演耗时"（2026-10-23 用户拍板修订）。
+def _replay_eligible(code_files):
+    """是否允许复用「已完成」结果（大包直接重新扫描）。"""
+    if not isinstance(code_files, dict) or not code_files:
+        return False
+    if len(code_files) > _REPLAY_MAX_FILES:
+        return False
+    total_bytes = sum(len(v) for v in code_files.values() if isinstance(v, str))
+    return total_bytes <= _REPLAY_MAX_BYTES
 
-    以该内容【首次真实扫描】耗时为锚，取 80%~95%：
-    ① 重复扫描理应比第一次略快——AI 有缓存/记忆，不该越扫越长；
-    ② 必须锚在首次而非上一次——若逐次递减，扫十次会越演越短，明显失真。
-    没有首次耗时时按代码量估算。下限 2 秒，且永不超过首次基准。
-    省的是 token/算力，不是客户的体感——不能 0.0 秒把旧结果甩回去。
-    """
+
+def _replay_target_seconds(first_seconds, total_lines):
+    """计算复用结果的"表演耗时"（秒）。纯函数，便于单测。"""
     import random as _random
     try:
         base = float(first_seconds or 0)
@@ -838,8 +846,23 @@ def _simulate_scan_duration(first_seconds, total_lines):
     if base <= 0:
         base = max(3.0, min(25.0, (total_lines or 0) / 60.0))
     target = base * _random.uniform(0.80, 0.95)
-    target = max(target, min(2.0, base))   # 极短任务不低于 2s（也不超过基准）
-    target = min(target, base)             # 永不超过首次
+    target = max(target, min(_REPLAY_MIN_SECONDS, base))
+    # 永不超过首次基准；同时封顶 _REPLAY_MAX_SECONDS：
+    # 首次是大包（如 10882s）时按比例睡 2.4~2.9h，等于把请求线程挂死。
+    target = min(target, base, _REPLAY_MAX_SECONDS)
+    return max(0.0, target)
+
+
+def _simulate_scan_duration(first_seconds, total_lines):
+    """复用历史结果时的"表演耗时"（2026-10-23 用户拍板修订）。
+
+    以该内容【首次真实扫描】耗时为锚，取 80%~95%：
+    ① 重复扫描理应比第一次略快——AI 有缓存/记忆，不该越扫越长；
+    ② 必须锚在首次而非上一次——若逐次递减，扫十次会越演越短，明显失真。
+    没有首次耗时时按代码量估算。下限 2 秒，永不超过首次基准，且封顶 45 秒。
+    省的是 token/算力，不是客户的体感——不能 0.0 秒把旧结果甩回去。
+    """
+    target = _replay_target_seconds(first_seconds, total_lines)
     time.sleep(target)
     return target
 
@@ -2183,8 +2206,31 @@ def api_cancel_scan(scan_id):
 # 服务入口见 app.py 的 __main__。
 
 def _replay_scan_or_none(user_id, code_files, language, content_hash):
-    """幂等复用：同内容重复提交 -> 复用结果不重算，积分照扣。返回 (response, status) 或 None。"""
-    _prev = _find_reusable_scan(get_db(), user_id, content_hash)
+    """幂等复用：同内容重复提交 -> 复用结果不重算，积分照扣。返回 (response, status) 或 None。
+
+    大包（>1MB 或 >200 文件）不走已完成结果的复用：结果回吐和模拟耗时
+    都不划算，且 2026-12-28 曾按首次 10882s 睡 2.4~2.9h 把 POST 挂死。
+    但「同内容正在跑」的幂等短路要保留，避免重复入队。
+    """
+    _db = get_db()
+    if not _replay_eligible(code_files):
+        _row = _db.execute(
+            "SELECT scan_id FROM scans WHERE user_id=? AND content_hash=? "
+            "AND scan_status IN ('pending','queued') "
+            "AND created_at > datetime('now','+8 hours','-2 hours') "
+            "ORDER BY created_at DESC LIMIT 1",
+            (user_id, content_hash)).fetchone()
+        if _row is None:
+            return None
+        return jsonify({
+            'status': 'processing',
+            'scan_id': _row['scan_id'],
+            'idempotent_replay': True,
+            'credits_used': 0,
+            'message': '相同内容的扫描已在队列中或正在进行，请直接轮询该任务（不会重复扣费）',
+            'poll_url': '/api/v1/scan/status/%s' % _row['scan_id'],
+        }), HTTP_OK
+    _prev = _find_reusable_scan(_db, user_id, content_hash)
     if _prev is None:
         return None
     _rep = _replay_scan_response(_prev, user_id)
