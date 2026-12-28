@@ -332,6 +332,12 @@ def _build_scan_response(scan_ctx):
     #   grouping      去重聚合视图（grouped / raw 两种看法）
     #   incremental   基线增量（未请求基线时为 None）
     _aggregate = findings.aggregate(issues)
+    # 口径标注（2026-12-28）：grouping 的 total/unique 是「引擎原始条目」的口径，
+    # 与报告页的「可见条目」（剔除复核未采纳后）不是同一个分母。带上 scope 与
+    # 各层计数，客户端就不必猜 3482 / 1461 / 1443 谁对谁。
+    from .report_verdict import is_review_excluded as _is_review_excluded
+    _visible_total = sum(1 for i in issues
+                         if isinstance(i, dict) and not _is_review_excluded(i))
     _raw_items = _format_api_issues(issues)
     _grouped = [
         {
@@ -375,8 +381,15 @@ def _build_scan_response(scan_ctx):
         'fix_roadmap': build_fix_roadmap(issues),
         'risk_profile': compute_risk_profile(issues, total_lines, len(code_files)),
         'grouping': {
+            # scope=raw：total/unique 都按引擎原始条目算（含复核未采纳）。
+            # visible_total 是剔除复核未采纳后的条数（报告页「可见」口径），
+            # 两者不是一个分母，客户端必须按 scope 取数，不能混算。
+            'scope': 'raw',
             'total': _aggregate['total'],
+            'visible_total': _visible_total,
+            'excluded_total': max(0, _aggregate['total'] - _visible_total),
             'unique': _aggregate['unique'],
+            'dedupe_key': 'fingerprint(file,line,rule,normalized_title,normalized_description)',
             'duplicates': _aggregate['duplicates'],
             'mode_default': 'raw',
             'grouped': _grouped,
@@ -826,6 +839,12 @@ _TICKER_INTERVAL = 5.0   # 心跳/租约续期间隔（测试可调小）
 # 心跳线程在「当前片已超出该片引擎预算 + 宽限」后主动停止续租：
 # 线程活着不等于扫描还在推进，卡死的任务必须让租约自然过期、由调度器接管或判死。
 _TICKER_BUDGET_GRACE = 90
+# 租约 TTL 只覆盖「下一次心跳」，不等于整片引擎预算。
+# 2026-12-28：原来 TTL = chunk_budget + 90（2000 行/片约 1500 秒），进程一旦
+# 重启，未完成片要等租约自然到期（约 26 分钟）才会被续跑——这段时间机器完全
+# 空转（load≈0、无引擎调用）。心跳每 5 秒续一次，TTL 取 300 秒已有 60 倍余量；
+# 「片是否已经跑超预算」仍由下面的 _budget + _TICKER_BUDGET_GRACE 判定，不受影响。
+_LEASE_TTL_SECONDS = 300
 
 
 def _start_progress_ticker(scan_id, total_lines=0, total_bytes=0,
@@ -877,7 +896,7 @@ def _start_progress_ticker(scan_id, total_lines=0, total_bytes=0,
                     if 'lease_expires_at' in cols:
                         _sql = ("UPDATE scans SET lease_expires_at=? "
                                 "WHERE scan_id=? AND scan_status IN ('pending','running')")
-                        _params = [_now_str(max(60, int(_budget) + _TICKER_BUDGET_GRACE)),
+                        _params = [_now_str(_LEASE_TTL_SECONDS),
                                    scan_id]
                         if owner is not None and 'lease_owner' in cols:
                             _sql += " AND lease_owner=?"
@@ -1407,7 +1426,8 @@ def _execute_persisted_chunks(scan_id, owner, epoch, language, thresholds,
             raise ScanEngineError('分片输入损坏（chunk %d）: %s' % (idx, e))
         budget = compute_chunk_budget(files)
         claimed = _scan_chunks.claim_chunk(
-            db, scan_id, idx, owner, budget + _scan_chunks.LEASE_GRACE_SECONDS)
+            db, scan_id, idx, owner, budget + _scan_chunks.LEASE_GRACE_SECONDS,
+            budget_seconds=budget)
         if claimed is None:
             raise _ScanFenced('第 %d 片已被其他执行者认领' % pos)
         chunk_epoch, _attempts = claimed
@@ -1432,10 +1452,24 @@ def _execute_persisted_chunks(scan_id, owner, epoch, language, thresholds,
             _update_scan_progress(
                 scan_id, int(5 + 90 * done_lines / max(1, total_lines)),
                 '正在检查：%s' % brief)
+        _t_call = time.time()
         r = call_scanner(files, ALL_BRAIN_IDS, {
             'language': language, 'scan_mode': 'full', 'is_vip': True,
             'thresholds': thresholds, 'user_id': str(user_id),
         })
+        # 2026-12-28：把「网站看到的墙钟」和「引擎自报耗时」分开记。
+        # 445 文件 79 片实测墙钟 137s/片，引擎只报 34s/片；差出来的 100s
+        # 到底在引擎初始化、AI 排队还是本站 IO，靠这一行下一次就能定位。
+        _chunk_wall = time.time() - _t_call
+        try:
+            _engine_elapsed = float(r.get('scan_time', 0) or 0)
+        except (TypeError, ValueError):
+            _engine_elapsed = 0.0
+        _gap = max(0.0, _chunk_wall - _engine_elapsed)
+        _log = logger.warning if _gap >= 30 else logger.info
+        _log('chunk %d/%d wall=%.1fs engine=%.1fs gap=%.1fs files=%d lines=%d',
+             pos, total_chunks, _chunk_wall, _engine_elapsed, _gap,
+             len(files), int(row['lines'] or 0))
         issues = _absorb_chunk_issues({'offsets': offsets}, r)
         if not _scan_chunks.finish_chunk(
                 db, scan_id, idx, owner, chunk_epoch,

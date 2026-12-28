@@ -1590,6 +1590,9 @@ def report_page(scan_id):
         ai_exclude_threshold=report_verdict.AI_EXCLUDE_MIN_CONFIDENCE,
         file_count=scan['file_count'],
         total_issues=scan['issue_count'],
+        # 口径分层（2026-12-28）：raw（引擎原始）→ 复核未采纳 → 可见 → 指纹去重。
+        # 三个数不是同一个分母，模板必须把每一步写清楚，避免「3482/1461/1443 打架」。
+        raw_issue_count=len(all_issues),
         created_at=created_at_str,
         dimensions=dimensions,
         tier_scores=tier_scores,

@@ -484,7 +484,8 @@ function expandFix(btn) {
                 <div class="issues-title">
                     Top {{ top_findings|length }} 必修
                     <span style="color:var(--text-muted);font-weight:400;font-size:13px;margin-left:8px;">
-                        去重后 {{ finding_unique }} 条 / 原始 {{ finding_total }} 条{% if finding_duplicates %}（{{ finding_duplicates }} 条重复已合并）{% endif %}
+                        可见 {{ finding_total }} 条（引擎原始 {{ raw_issue_count }} 条，复核未采纳 {{ excluded_count }} 条）
+                        · 按指纹去重后 {{ finding_unique }} 条{% if finding_duplicates %}（{{ finding_duplicates }} 条完全重复已合并）{% endif %}
                     </span>
                 </div>
             </div>

@@ -1419,6 +1419,7 @@ def compute_risk_profile(issues, total_lines=0, file_count=0):
     报告页和 API 都要能拿到这个字段。
     """
     items = [i for i in (issues or []) if isinstance(i, dict)]
+    _input_total = len(items)
     # 与 calculate_score 同一套过滤：复核未采纳 + 风格类都不进风险画像
     items = [i for i in items if not _is_review_excluded(i)]
     items = [i for i in items
@@ -1453,6 +1454,12 @@ def compute_risk_profile(issues, total_lines=0, file_count=0):
 
     return {
         'version': 1,
+        # 口径标注：counts 合计 = input_issues - filtered_out。
+        # input_issues 是调用方给的集合（报告页=可见条目），filtered_out 是被
+        # 「复核未采纳 + 风格类」挡掉的条数——不写出来，counts 和问题总数就会
+        # 出现「1461 对不上 3482」这类看起来像 bug 的差值。
+        'input_issues': _input_total,
+        'filtered_out': _input_total - len(items),
         'weighted': weighted,
         'kloc': round(kloc, 3),
         'total_lines': lines,

@@ -139,17 +139,25 @@ def max_attempts(conn, scan_id):
 
 
 def claim_scan(conn, scan_id, owner, ttl_seconds):
-    """认领整单：pending 才可认领，epoch+1 作为本轮执行的 fencing 令牌。
+    """认领整单：pending 且（租约空闲/已过期/本来就是自己）才可认领。
 
-    返回新 epoch；已被取消/判死/他人认领返回 None。
+    epoch+1 作为本轮执行的 fencing 令牌。返回新 epoch；已被取消/判死/
+    他人持有未过期租约返回 None。
+
+    2026-12-28：原条件只有 scan_status='pending'。API 扫描整单一直停在
+    pending，于是任何进程（第二个调度器、重启后的新进程）都能无条件抢单
+    并 bump epoch，把正在跑的执行者瞬间 fence 掉——同一批片会被重复送进
+    引擎（机器不忙、耗时却成倍）。现在必须先拿到「租约已失效」这一事实。
     """
+    now = now_str()
     expires = now_str(max(30, int(ttl_seconds)))
     cur = conn.execute(
         "UPDATE scans SET scan_epoch=COALESCE(scan_epoch,0)+1, "
         "lease_owner=?, lease_expires_at=?, "
         "started_at=COALESCE(started_at, ?) "
-        "WHERE scan_id=? AND scan_status='pending'",
-        (owner, expires, now_str(), scan_id))
+        "WHERE scan_id=? AND scan_status='pending' "
+        "AND (lease_expires_at IS NULL OR lease_expires_at < ? OR lease_owner=?)",
+        (owner, expires, now, scan_id, now, owner))
     conn.commit()
     if cur.rowcount != 1:
         return None
@@ -170,19 +178,25 @@ def renew_scan(conn, scan_id, owner, epoch, ttl_seconds):
     return cur.rowcount == 1
 
 
-def claim_chunk(conn, scan_id, chunk_idx, owner, ttl_seconds):
+def claim_chunk(conn, scan_id, chunk_idx, owner, ttl_seconds, budget_seconds=None):
     """原子认领一片；返回 (epoch, attempts)，抢不到返回 None。
 
     可接管：pending / abandoned / （running 且租约已过期）。
+
+    budget_seconds：该片的引擎预算（秒），落库供审计。此前该列只建不写，
+    生产上 79 片全是 0，排障时无法从库里看出每片被允许多久。
     """
     now = now_str()
     expires = now_str(max(30, int(ttl_seconds)))
     cur = conn.execute(
         "UPDATE scan_chunks SET status='running', owner=?, lease_expires_at=?, "
-        "epoch=epoch+1, attempts=attempts+1, started_at=?, finished_at=NULL, error=NULL "
+        "epoch=epoch+1, attempts=attempts+1, started_at=?, finished_at=NULL, error=NULL, "
+        "budget_seconds=COALESCE(?, budget_seconds) "
         "WHERE scan_id=? AND chunk_idx=? AND status IN ('pending','abandoned','running') "
         "AND (status!='running' OR lease_expires_at IS NULL OR lease_expires_at < ?)",
-        (owner, expires, now, scan_id, int(chunk_idx), now))
+        (owner, expires, now,
+         (None if budget_seconds is None else int(budget_seconds)),
+         scan_id, int(chunk_idx), now))
     conn.commit()
     if cur.rowcount != 1:
         return None

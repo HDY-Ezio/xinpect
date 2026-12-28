@@ -503,7 +503,9 @@ def call_scanner(files_dict, brain_ids, options=None):
             dynamic_timeout = compute_dynamic_timeout(files_dict)
             logger.info("扫描超时设置: %ds (files=%d, size=%.1fKB, code_size=%d bytes)", dynamic_timeout, file_count, size_kb, total_code_size)
             logger.info("扫描超时设置: %ds (files=%d, code_size=%d bytes)", dynamic_timeout, file_count, total_code_size)
-            resp = _safe_http_post(SCANNER_URL, json=payload, timeout=dynamic_timeout, headers={"X-API-Key": SCANNER_API_KEY} if SCANNER_API_KEY else {})
+            # 连接超时单独设 10s：引擎进程没起来时不该把 300~900s 的读预算全耗在 TCP 上。
+            # 读超时仍用 dynamic_timeout（与旧版一致）。
+            resp = _safe_http_post(SCANNER_URL, json=payload, timeout=(10, dynamic_timeout), headers={"X-API-Key": SCANNER_API_KEY} if SCANNER_API_KEY else {})
             resp.raise_for_status()
             raw = resp.json()
 
