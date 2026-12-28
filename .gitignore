@@ -40,6 +40,16 @@ data/cron_health_state.json
 .secrets/
 monitor.key
 
+# ── 运营 outreach/recall：由运营侧单独投放，不进仓库 ──────────────────
+# 目标名单是数据（含联系方式），脚本是运营侧临时工具；两者都不属于交付代码。
+# 指纹守卫 tests/verify_site_fingerprint.py 同步按路径排除，
+# 否则「生产有文件、克隆没有」会被误报成 removed（2026-12-28）。
+scripts/cold_outreach.py
+scripts/outreach_targets.json
+scripts/recall_never_scanned.py
+scripts/run_cold_outreach.sh
+scripts/run_recall_never_scanned.sh
+
 # ── 一次性归档：留在磁盘当现场快照，不进仓库（仓库自己就是历史）──────
 _archive/
 _backup_*/

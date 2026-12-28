@@ -19,7 +19,9 @@
   python3 verify_site_fingerprint.py --update --manifest 清单.json --task 说明
 """
 import argparse
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -66,10 +68,17 @@ EXCLUDE_NAME_RES = tuple(re.compile(p) for p in (
 # 会报「覆盖缺口」（结构性抱怨，每轮都响），但换掉文件本身判不出来——
 # 判的是「规则吞了文件」，不是「文件被改了」。纳入后才是「内容被改」判红。
 # 实证：同一投毒坏例，旧规则判「覆盖缺口」2 项、新规则判「内容被改」1 项。
+# 运营投放物：由运营侧单独投放到服务器，不进 git（目标名单是数据，更不该入库）。
+# 2026-12-28：这 5 个文件曾把基线撑成 894，生产有文件时判绿、换克隆缺文件时
+# 误报 removed。指纹只覆盖「随仓库交付的代码」，运营投放物必须两边一致地排除。
+OPERATIONAL_PATH_RES = tuple(re.compile(p) for p in (
+    r"^scripts/(?:cold_outreach\.py|outreach_targets\.json|recall_never_scanned\.py"
+    r"|run_cold_outreach\.sh|run_recall_never_scanned\.sh)$",
+))
 EXCLUDE_PATH_RES = tuple(re.compile(p) for p in (
     r"^monitoring/[^/]+\.json$",
     r"^scripts/vendor/",
-))
+)) + OPERATIONAL_PATH_RES
 # 守卫自己持有的最小核心集：按语义类别，不写死某个文件名。
 MUST_GLOBS = (
     "templates/**/*.html", "static/**/*.css", "static/**/*.js", "static/*.txt",
@@ -257,6 +266,11 @@ def coverage_errors(root: Path, files):
     errors = []
     for pat in MUST_GLOBS:
         hits = [p.relative_to(root).as_posix() for p in sorted(root.glob(pat)) if p.is_file()]
+        # 明确排除的运营投放物不算「被规则吞掉」：它们本就不该进指纹，
+        # 也不在 collect() 的结果里。其余命中仍按原口径查覆盖缺口，
+        # 保留「规则把交付文件吞掉」这条结构性告警。
+        hits = [h for h in hits
+                if not any(r.search(h) for r in OPERATIONAL_PATH_RES)]
         if not hits:
             errors.append("覆盖缺口：%s 一个交付文件都没有" % pat)
             continue
@@ -274,6 +288,25 @@ def diff_files(old, new):
     return {"changed": changed, "added": added, "removed": removed}
 
 
+def baseline_files(doc):
+    """基线里真正参与比对的条目：排除规则对「基线」和「现树」用同一套判据。
+
+    只按现树排除是不够的 —— 生产上有、克隆里没有的运营投放物会永远躺在
+    基线里，克隆一端就会把它们算成 removed。这里在读基线时同样过滤，
+    让「同一份基线 + 任意一份 git 克隆」得到同一个结果。
+
+    基线 JSON 本身不就地删：重签要走 --update 并写重签日志，
+    在开发分支手改 integrity 会断链（check 会报「有人绕开 --update」）。
+    """
+    files = (doc or {}).get("files") or {}
+    return {k: v for k, v in files.items() if not excluded(k)}
+
+
+def baseline_ignored(doc):
+    files = (doc or {}).get("files") or {}
+    return sorted(k for k in files if excluded(k))
+
+
 def check(root: Path, baseline: Path, ledger: Path):
     errors = []
     doc, integrity, errs = read_baseline(baseline)
@@ -287,7 +320,7 @@ def check(root: Path, baseline: Path, ledger: Path):
             errors.append("基线记录的路径与本次巡检路径不一致")
         if doc.get("count") != len(doc.get("files", {})):
             errors.append("基线文件数自相矛盾")
-        d = diff_files(doc.get("files", {}), current)
+        d = diff_files(baseline_files(doc), current)
         for key, label in (("changed", "内容被改"), ("added", "冒出未申报的新文件"),
                            ("removed", "交付文件不见了")):
             for rel in d[key][:8]:
@@ -321,7 +354,7 @@ def do_update(root: Path, baseline: Path, ledger: Path, manifest, task, owner):
     if errs and old is None and baseline.is_file():
         return errs                                     # 基线被手改，不许覆盖掉证据
     if old is not None:
-        d = diff_files(old.get("files", {}), current)
+        d = diff_files(baseline_files(old), current)
         undeclared = sorted(set(d["changed"] + d["added"] + d["removed"]) - declared)
         if undeclared:
             return ["--update 拒跑：有 %d 个改动没在上线清单里申报（例：%s）"
@@ -364,6 +397,13 @@ def seed_tree(root: Path):
         "scripts/run_qa_suite.sh": "#!/bin/bash\n",
         "scripts/generate_status.py": "def main():\n    pass\n",
         "scripts/site_nav.json": "{}\n",
+        # 运营投放物（2026-12-28）：不进 git，指纹必须两边一致地排除；
+        # 样本里必须有，否则「生产有、克隆没有」这条误报路径自检验不到。
+        "scripts/cold_outreach.py": "def main():\n    pass\n",
+        "scripts/outreach_targets.json": "{\"targets\": []}\n",
+        "scripts/recall_never_scanned.py": "def main():\n    pass\n",
+        "scripts/run_cold_outreach.sh": "#!/bin/bash\n",
+        "scripts/run_recall_never_scanned.sh": "#!/bin/bash\n",
         "modules/blog.py": "def f():\n    return 1\n",
         "tests/verify_demo.py": "def test_x():\n    pass\n",
         "monitoring/xinpect_monitor.py": "def main():\n    pass\n",
@@ -485,6 +525,41 @@ def self_test(_root, _baseline, _ledger):
         b.write_text(json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
                      encoding="utf-8")
 
+    OUTREACH = (
+        "scripts/cold_outreach.py",
+        "scripts/outreach_targets.json",
+        "scripts/recall_never_scanned.py",
+        "scripts/run_cold_outreach.sh",
+        "scripts/run_recall_never_scanned.sh",
+    )
+
+    def bad_outreach_edit(r, b, l):
+        """运营投放物被改 —— 不进 git、不进指纹，必须判绿。"""
+        (r / "scripts/outreach_targets.json").write_text('{"targets": ["x"]}\n',
+                                                         encoding="utf-8")
+
+    def bad_outreach_missing(r, b, l):
+        """模拟换克隆：运营投放物一个都没有 —— 基线里也不该残留，必须判绿。"""
+        for rel in OUTREACH:
+            (r / rel).unlink(missing_ok=True)
+
+    def bad_outreach_stale_baseline(r, b, l):
+        """旧基线里残留运营投放物、克隆里又没有 —— 读基线时同样过滤，必须判绿。"""
+        doc = json.loads(b.read_text(encoding="utf-8"))
+        doc["files"]["scripts/cold_outreach.py"] = "deadbeef"
+        doc["count"] = len(doc["files"])
+        doc.pop("integrity", None)
+        integrity = integrity_of(doc)
+        doc["integrity"] = integrity
+        b.write_text(json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+                     encoding="utf-8")
+        # 模拟生产上这份「含运营条目」的基线是合法 --update 签过的：日志最后一条
+        # 必须与它对上，否则用例红的是重签链条，测不到 removed 过滤。
+        append_ledger(l, integrity, doc["count"], ["scripts/cold_outreach.py"],
+                      "模拟旧基线", "self-test")
+        for rel in OUTREACH:
+            (r / rel).unlink(missing_ok=True)
+
     cases = [
         ("干净样本必须判绿", bad_none, False),
         ("改一份交付文件会判红", bad_edit, True),
@@ -502,6 +577,9 @@ def self_test(_root, _baseline, _ledger):
         ("改根级运行产物必须判绿", bad_root_runtime, False),
         ("改 static/vendor 交付资源会判红", bad_static_vendor_edit, True),
         ("改 scripts/vendor 工具依赖必须判绿", bad_scripts_vendor_noise, False),
+        ("改运营投放物必须判绿", bad_outreach_edit, False),
+        ("换克隆缺运营投放物必须判绿", bad_outreach_missing, False),
+        ("旧基线残留运营条目 + 克隆缺文件必须判绿", bad_outreach_stale_baseline, False),
     ]
 
     ok = failed = 0
@@ -523,6 +601,31 @@ def self_test(_root, _baseline, _ledger):
                 print("FAIL  %s：期望%s，实际%s；%s" % (
                     name, "判红" if want_red else "判绿",
                     "判红" if red else "判绿", "; ".join(errs[:2])))
+
+    # CLI 层：removed 必须返回非 0 —— 不能只在 check() 里判红、CLI 却报「一致」。
+    with tempfile.TemporaryDirectory(prefix="xp_fp_cli_") as td:
+        r, b, l, _mf, prep = build(td)
+        if prep:
+            failed += 1
+            print("FAIL  CLI removed 用例样本没建起来 %s" % prep)
+        else:
+            (r / "templates/index.html").unlink()
+            old_argv = sys.argv
+            sys.argv = ["verify_site_fingerprint.py", "--root", str(r),
+                        "--baseline", str(b), "--ledger", str(l)]
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    rc = main()
+            finally:
+                sys.argv = old_argv
+            out = buf.getvalue()
+            if rc == 1 and "交付文件不见了" in out:
+                ok += 1
+                print("  OK  CLI 对 removed 返回非 0")
+            else:
+                failed += 1
+                print("FAIL  CLI 对 removed 没报错：rc=%s out=%s" % (rc, out[:200]))
 
     # 反馈闭环：没申报的改动不许签进基线；申报了才允许
     with tempfile.TemporaryDirectory(prefix="xp_fp_up_") as td:
@@ -587,8 +690,13 @@ def main():
             print("FAIL " + e)
         print("整站文件指纹守卫: %d 项不合格" % len(errs))
         return 1
-    print("整站文件指纹守卫: %d 个交付文件与基线一致，覆盖类别 %d 组，重签日志链条完好"
-          % (len(collect(root)), len(MUST_GLOBS)))
+    doc, _integrity, _errs = read_baseline(baseline)
+    ignored = baseline_ignored(doc) if doc is not None else []
+    printf = "整站文件指纹守卫: %d 个交付文件与基线一致，覆盖类别 %d 组，重签日志链条完好"
+    if ignored:
+        printf += "（基线另有 %d 个运营排除项未参与比对：%s）" % (
+            len(ignored), "、".join(ignored[:5]) + ("…" if len(ignored) > 5 else ""))
+    print(printf % (len(collect(root)), len(MUST_GLOBS)))
     return 0
 
 
