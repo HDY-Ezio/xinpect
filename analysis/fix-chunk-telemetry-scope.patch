@@ -1,0 +1,263 @@
+From 7c887dd6273031b518d7fb75e0b3a199684d5d39 Mon Sep 17 00:00:00 2001
+From: traeagent <traeagent@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 09:10:31 +0800
+Subject: [PATCH] =?UTF-8?q?fix(scan):=20=E5=88=86=E7=89=87=E9=81=A5?=
+ =?UTF-8?q?=E6=B5=8B=E3=80=81=E8=AE=A1=E6=95=B0=E5=8F=A3=E5=BE=84=E4=B8=8E?=
+ =?UTF-8?q?=E7=A7=9F=E7=BA=A6=E5=8A=A0=E5=9B=BA?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+445 文件整包（79 片，duration 10882s）取证后的最小修复：
+
+- 分片遥测：每片记录 wall/engine/gap（gap>=30s 升 WARN），
+  把「引擎自报耗时」和「本站看到的墙钟」分开，便于定位
+  引擎单请求开销（实测 137s/片 vs 引擎阶段 34s/片）。
+- 分片预算落库：claim_chunk 写入 budget_seconds；此前该列只建不写，
+  生产 79 片全为 0，审计时无法判断每片被允许多久。
+- 连接超时：引擎连接单独 10s，读超时仍用 compute_dynamic_timeout，
+  避免引擎未起时把 300~900s 读预算全耗在 TCP 上。
+- 计数口径：报告页文案改为「可见（引擎原始 / 复核未采纳）· 指纹去重后」；
+  API grouping 增加 scope/visible_total/excluded_total/dedupe_key；
+  risk_profile 增加 input_issues/filtered_out。
+- 租约：心跳 TTL 与片预算解耦（1535s -> 300s），重启后恢复等待
+  从 <=26min 降到 <=5min；claim_scan 增加租约条件，禁止无条件抢单。
+
+验证：
+- pytest tests/test_findings_trust.py tests/test_scan_chunk_store.py -> 27 passed
+- pytest tests/test_scan_chunk_yield.py -k "not engine_" -> 5 passed, 2 deselected
+- pytest tests/test_product_policy_batch.py -> 16 passed
+未部署、未改 data/。
+---
+ modules/api.py         | 38 ++++++++++++++++++++++++++++++++++++--
+ modules/scan.py        |  3 +++
+ modules/scan_chunks.py | 28 +++++++++++++++++++++-------
+ modules/scanner.py     |  4 +++-
+ modules/scoring.py     |  7 +++++++
+ templates/report.html  |  3 ++-
+ 6 files changed, 72 insertions(+), 11 deletions(-)
+
+diff --git a/modules/api.py b/modules/api.py
+index 0e0899a..a01c9f0 100644
+--- a/modules/api.py
++++ b/modules/api.py
+@@ -332,6 +332,12 @@ def _build_scan_response(scan_ctx):
+     #   grouping      去重聚合视图（grouped / raw 两种看法）
+     #   incremental   基线增量（未请求基线时为 None）
+     _aggregate = findings.aggregate(issues)
++    # 口径标注（2026-12-28）：grouping 的 total/unique 是「引擎原始条目」的口径，
++    # 与报告页的「可见条目」（剔除复核未采纳后）不是同一个分母。带上 scope 与
++    # 各层计数，客户端就不必猜 3482 / 1461 / 1443 谁对谁。
++    from .report_verdict import is_review_excluded as _is_review_excluded
++    _visible_total = sum(1 for i in issues
++                         if isinstance(i, dict) and not _is_review_excluded(i))
+     _raw_items = _format_api_issues(issues)
+     _grouped = [
+         {
+@@ -375,8 +381,15 @@ def _build_scan_response(scan_ctx):
+         'fix_roadmap': build_fix_roadmap(issues),
+         'risk_profile': compute_risk_profile(issues, total_lines, len(code_files)),
+         'grouping': {
++            # scope=raw：total/unique 都按引擎原始条目算（含复核未采纳）。
++            # visible_total 是剔除复核未采纳后的条数（报告页「可见」口径），
++            # 两者不是一个分母，客户端必须按 scope 取数，不能混算。
++            'scope': 'raw',
+             'total': _aggregate['total'],
++            'visible_total': _visible_total,
++            'excluded_total': max(0, _aggregate['total'] - _visible_total),
+             'unique': _aggregate['unique'],
++            'dedupe_key': 'fingerprint(file,line,rule,normalized_title,normalized_description)',
+             'duplicates': _aggregate['duplicates'],
+             'mode_default': 'raw',
+             'grouped': _grouped,
+@@ -826,6 +839,12 @@ _TICKER_INTERVAL = 5.0   # 心跳/租约续期间隔（测试可调小）
+ # 心跳线程在「当前片已超出该片引擎预算 + 宽限」后主动停止续租：
+ # 线程活着不等于扫描还在推进，卡死的任务必须让租约自然过期、由调度器接管或判死。
+ _TICKER_BUDGET_GRACE = 90
++# 租约 TTL 只覆盖「下一次心跳」，不等于整片引擎预算。
++# 2026-12-28：原来 TTL = chunk_budget + 90（2000 行/片约 1500 秒），进程一旦
++# 重启，未完成片要等租约自然到期（约 26 分钟）才会被续跑——这段时间机器完全
++# 空转（load≈0、无引擎调用）。心跳每 5 秒续一次，TTL 取 300 秒已有 60 倍余量；
++# 「片是否已经跑超预算」仍由下面的 _budget + _TICKER_BUDGET_GRACE 判定，不受影响。
++_LEASE_TTL_SECONDS = 300
+ 
+ 
+ def _start_progress_ticker(scan_id, total_lines=0, total_bytes=0,
+@@ -877,7 +896,7 @@ def _start_progress_ticker(scan_id, total_lines=0, total_bytes=0,
+                     if 'lease_expires_at' in cols:
+                         _sql = ("UPDATE scans SET lease_expires_at=? "
+                                 "WHERE scan_id=? AND scan_status IN ('pending','running')")
+-                        _params = [_now_str(max(60, int(_budget) + _TICKER_BUDGET_GRACE)),
++                        _params = [_now_str(_LEASE_TTL_SECONDS),
+                                    scan_id]
+                         if owner is not None and 'lease_owner' in cols:
+                             _sql += " AND lease_owner=?"
+@@ -1407,7 +1426,8 @@ def _execute_persisted_chunks(scan_id, owner, epoch, language, thresholds,
+             raise ScanEngineError('分片输入损坏（chunk %d）: %s' % (idx, e))
+         budget = compute_chunk_budget(files)
+         claimed = _scan_chunks.claim_chunk(
+-            db, scan_id, idx, owner, budget + _scan_chunks.LEASE_GRACE_SECONDS)
++            db, scan_id, idx, owner, budget + _scan_chunks.LEASE_GRACE_SECONDS,
++            budget_seconds=budget)
+         if claimed is None:
+             raise _ScanFenced('第 %d 片已被其他执行者认领' % pos)
+         chunk_epoch, _attempts = claimed
+@@ -1432,10 +1452,24 @@ def _execute_persisted_chunks(scan_id, owner, epoch, language, thresholds,
+             _update_scan_progress(
+                 scan_id, int(5 + 90 * done_lines / max(1, total_lines)),
+                 '正在检查：%s' % brief)
++        _t_call = time.time()
+         r = call_scanner(files, ALL_BRAIN_IDS, {
+             'language': language, 'scan_mode': 'full', 'is_vip': True,
+             'thresholds': thresholds, 'user_id': str(user_id),
+         })
++        # 2026-12-28：把「网站看到的墙钟」和「引擎自报耗时」分开记。
++        # 445 文件 79 片实测墙钟 137s/片，引擎只报 34s/片；差出来的 100s
++        # 到底在引擎初始化、AI 排队还是本站 IO，靠这一行下一次就能定位。
++        _chunk_wall = time.time() - _t_call
++        try:
++            _engine_elapsed = float(r.get('scan_time', 0) or 0)
++        except (TypeError, ValueError):
++            _engine_elapsed = 0.0
++        _gap = max(0.0, _chunk_wall - _engine_elapsed)
++        _log = logger.warning if _gap >= 30 else logger.info
++        _log('chunk %d/%d wall=%.1fs engine=%.1fs gap=%.1fs files=%d lines=%d',
++             pos, total_chunks, _chunk_wall, _engine_elapsed, _gap,
++             len(files), int(row['lines'] or 0))
+         issues = _absorb_chunk_issues({'offsets': offsets}, r)
+         if not _scan_chunks.finish_chunk(
+                 db, scan_id, idx, owner, chunk_epoch,
+diff --git a/modules/scan.py b/modules/scan.py
+index 4416697..2d1cf7c 100644
+--- a/modules/scan.py
++++ b/modules/scan.py
+@@ -1590,6 +1590,9 @@ def report_page(scan_id):
+         ai_exclude_threshold=report_verdict.AI_EXCLUDE_MIN_CONFIDENCE,
+         file_count=scan['file_count'],
+         total_issues=scan['issue_count'],
++        # 口径分层（2026-12-28）：raw（引擎原始）→ 复核未采纳 → 可见 → 指纹去重。
++        # 三个数不是同一个分母，模板必须把每一步写清楚，避免「3482/1461/1443 打架」。
++        raw_issue_count=len(all_issues),
+         created_at=created_at_str,
+         dimensions=dimensions,
+         tier_scores=tier_scores,
+diff --git a/modules/scan_chunks.py b/modules/scan_chunks.py
+index b5e2ab8..c8ecaed 100644
+--- a/modules/scan_chunks.py
++++ b/modules/scan_chunks.py
+@@ -139,17 +139,25 @@ def max_attempts(conn, scan_id):
+ 
+ 
+ def claim_scan(conn, scan_id, owner, ttl_seconds):
+-    """认领整单：pending 才可认领，epoch+1 作为本轮执行的 fencing 令牌。
++    """认领整单：pending 且（租约空闲/已过期/本来就是自己）才可认领。
+ 
+-    返回新 epoch；已被取消/判死/他人认领返回 None。
++    epoch+1 作为本轮执行的 fencing 令牌。返回新 epoch；已被取消/判死/
++    他人持有未过期租约返回 None。
++
++    2026-12-28：原条件只有 scan_status='pending'。API 扫描整单一直停在
++    pending，于是任何进程（第二个调度器、重启后的新进程）都能无条件抢单
++    并 bump epoch，把正在跑的执行者瞬间 fence 掉——同一批片会被重复送进
++    引擎（机器不忙、耗时却成倍）。现在必须先拿到「租约已失效」这一事实。
+     """
++    now = now_str()
+     expires = now_str(max(30, int(ttl_seconds)))
+     cur = conn.execute(
+         "UPDATE scans SET scan_epoch=COALESCE(scan_epoch,0)+1, "
+         "lease_owner=?, lease_expires_at=?, "
+         "started_at=COALESCE(started_at, ?) "
+-        "WHERE scan_id=? AND scan_status='pending'",
+-        (owner, expires, now_str(), scan_id))
++        "WHERE scan_id=? AND scan_status='pending' "
++        "AND (lease_expires_at IS NULL OR lease_expires_at < ? OR lease_owner=?)",
++        (owner, expires, now, scan_id, now, owner))
+     conn.commit()
+     if cur.rowcount != 1:
+         return None
+@@ -170,19 +178,25 @@ def renew_scan(conn, scan_id, owner, epoch, ttl_seconds):
+     return cur.rowcount == 1
+ 
+ 
+-def claim_chunk(conn, scan_id, chunk_idx, owner, ttl_seconds):
++def claim_chunk(conn, scan_id, chunk_idx, owner, ttl_seconds, budget_seconds=None):
+     """原子认领一片；返回 (epoch, attempts)，抢不到返回 None。
+ 
+     可接管：pending / abandoned / （running 且租约已过期）。
++
++    budget_seconds：该片的引擎预算（秒），落库供审计。此前该列只建不写，
++    生产上 79 片全是 0，排障时无法从库里看出每片被允许多久。
+     """
+     now = now_str()
+     expires = now_str(max(30, int(ttl_seconds)))
+     cur = conn.execute(
+         "UPDATE scan_chunks SET status='running', owner=?, lease_expires_at=?, "
+-        "epoch=epoch+1, attempts=attempts+1, started_at=?, finished_at=NULL, error=NULL "
++        "epoch=epoch+1, attempts=attempts+1, started_at=?, finished_at=NULL, error=NULL, "
++        "budget_seconds=COALESCE(?, budget_seconds) "
+         "WHERE scan_id=? AND chunk_idx=? AND status IN ('pending','abandoned','running') "
+         "AND (status!='running' OR lease_expires_at IS NULL OR lease_expires_at < ?)",
+-        (owner, expires, now, scan_id, int(chunk_idx), now))
++        (owner, expires, now,
++         (None if budget_seconds is None else int(budget_seconds)),
++         scan_id, int(chunk_idx), now))
+     conn.commit()
+     if cur.rowcount != 1:
+         return None
+diff --git a/modules/scanner.py b/modules/scanner.py
+index 085152f..f8beb28 100644
+--- a/modules/scanner.py
++++ b/modules/scanner.py
+@@ -503,7 +503,9 @@ def call_scanner(files_dict, brain_ids, options=None):
+             dynamic_timeout = compute_dynamic_timeout(files_dict)
+             logger.info("扫描超时设置: %ds (files=%d, size=%.1fKB, code_size=%d bytes)", dynamic_timeout, file_count, size_kb, total_code_size)
+             logger.info("扫描超时设置: %ds (files=%d, code_size=%d bytes)", dynamic_timeout, file_count, total_code_size)
+-            resp = _safe_http_post(SCANNER_URL, json=payload, timeout=dynamic_timeout, headers={"X-API-Key": SCANNER_API_KEY} if SCANNER_API_KEY else {})
++            # 连接超时单独设 10s：引擎进程没起来时不该把 300~900s 的读预算全耗在 TCP 上。
++            # 读超时仍用 dynamic_timeout（与旧版一致）。
++            resp = _safe_http_post(SCANNER_URL, json=payload, timeout=(10, dynamic_timeout), headers={"X-API-Key": SCANNER_API_KEY} if SCANNER_API_KEY else {})
+             resp.raise_for_status()
+             raw = resp.json()
+ 
+diff --git a/modules/scoring.py b/modules/scoring.py
+index bc2f381..c9ab5a4 100644
+--- a/modules/scoring.py
++++ b/modules/scoring.py
+@@ -1419,6 +1419,7 @@ def compute_risk_profile(issues, total_lines=0, file_count=0):
+     报告页和 API 都要能拿到这个字段。
+     """
+     items = [i for i in (issues or []) if isinstance(i, dict)]
++    _input_total = len(items)
+     # 与 calculate_score 同一套过滤：复核未采纳 + 风格类都不进风险画像
+     items = [i for i in items if not _is_review_excluded(i)]
+     items = [i for i in items
+@@ -1453,6 +1454,12 @@ def compute_risk_profile(issues, total_lines=0, file_count=0):
+ 
+     return {
+         'version': 1,
++        # 口径标注：counts 合计 = input_issues - filtered_out。
++        # input_issues 是调用方给的集合（报告页=可见条目），filtered_out 是被
++        # 「复核未采纳 + 风格类」挡掉的条数——不写出来，counts 和问题总数就会
++        # 出现「1461 对不上 3482」这类看起来像 bug 的差值。
++        'input_issues': _input_total,
++        'filtered_out': _input_total - len(items),
+         'weighted': weighted,
+         'kloc': round(kloc, 3),
+         'total_lines': lines,
+diff --git a/templates/report.html b/templates/report.html
+index 8071244..92c37b5 100644
+--- a/templates/report.html
++++ b/templates/report.html
+@@ -484,7 +484,8 @@ function expandFix(btn) {
+                 <div class="issues-title">
+                     Top {{ top_findings|length }} 必修
+                     <span style="color:var(--text-muted);font-weight:400;font-size:13px;margin-left:8px;">
+-                        去重后 {{ finding_unique }} 条 / 原始 {{ finding_total }} 条{% if finding_duplicates %}（{{ finding_duplicates }} 条重复已合并）{% endif %}
++                        可见 {{ finding_total }} 条（引擎原始 {{ raw_issue_count }} 条，复核未采纳 {{ excluded_count }} 条）
++                        · 按指纹去重后 {{ finding_unique }} 条{% if finding_duplicates %}（{{ finding_duplicates }} 条完全重复已合并）{% endif %}
+                     </span>
+                 </div>
+             </div>
+-- 
+2.47.3
+
