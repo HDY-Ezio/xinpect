@@ -67,3 +67,6 @@ scripts/cold_outreach.py
 scripts/recall_never_scanned.py
 scripts/run_cold_outreach.sh
 scripts/run_recall_never_scanned.sh
+
+# ── 运行时日志目录：批次新增的 logs/ 产物，不入库（2026-12-30）──
+logs/
