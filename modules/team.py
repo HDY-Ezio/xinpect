@@ -833,7 +833,8 @@ def api_reject_invitation(invitation_id):
 #  API路由 - 团队扫描
 # ══════════════════════════════════════════════════════════
 
-def _team_scan_credits(team_id, vip, user_id, total_lines, file_count, scan_mode):
+def _team_scan_credits(team_id, vip, user_id, total_lines, file_count,
+                       scan_mode, scan_id=None):
     """团队扫描积分：只扣团队共享积分池，绝不扣个人积分。
 
     团队身份扫描只认共享池——共享池余额不足就明确报错（提示找管理员充值），
@@ -852,7 +853,7 @@ def _team_scan_credits(team_id, vip, user_id, total_lines, file_count, scan_mode
     # 只扣团队共享积分池
     try:
         gov = _governance()
-        ref_id = f'team:{team_id}:{user_id}:{int(datetime.now().timestamp())}'
+        ref_id = str(scan_id) if scan_id else f'team:{team_id}:{user_id}:{int(datetime.now().timestamp())}'
         if gov.consume_team_credits(
             team_id, credits_cost, user_id,
             ref_type='team_scan', ref_id=ref_id,
@@ -909,7 +910,8 @@ def api_team_scan(team_id):
     # 延迟 import 避免模块加载顺序/循环依赖问题
     from .scan import (
         _collect_files_from_request, _brain_ids_for_scan_mode,
-        _scan_credits_handling, _do_async_scan, count_total_lines,
+        _scan_credits_handling, _do_async_scan, _generate_scan_id,
+        count_total_lines,
     )
 
     files_dict = _collect_files_from_request()
@@ -947,9 +949,13 @@ def api_team_scan(team_id):
     file_count = len(files_dict)
     total_lines = count_total_lines(files_dict)
 
+    # 先定 scan_id 再扣团队积分：团队流水也要能按 scan_id 挂回具体任务。
+    scan_id = _generate_scan_id()
+
     # ── 团队扫描积分：只扣团队共享积分池，绝不扣个人积分 ──
     credits_cost, err, paid_from = _team_scan_credits(
-        team_id, engine_vip, user_id, total_lines, file_count, actual_scan_mode
+        team_id, engine_vip, user_id, total_lines, file_count, actual_scan_mode,
+        scan_id=scan_id
     )
     if err:
         _release_team_quota(team_id, db)
@@ -958,7 +964,8 @@ def api_team_scan(team_id):
     # 提交扫描，结果归属到团队
     scan_id, err_resp, err_code = _do_async_scan(
         files_dict, brain_ids, language, engine_vip, user_id,
-        credits_cost, total_lines, scan_mode, 'team', team_id=team_id
+        credits_cost, total_lines, scan_mode, 'team', team_id=team_id,
+        scan_id=scan_id
     )
     if err_resp:
         _release_team_quota(team_id, db)

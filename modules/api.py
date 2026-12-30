@@ -212,7 +212,14 @@ def _validate_api_scan_request():
 # ============================================================
 # api_scan 拆分：积分处理
 # ============================================================
-def _process_api_credits(user_id, scan_cost):
+def _new_api_scan_id(user_id):
+    """API 扫描 id：必须在扣费前生成，供流水 ref_id / 扫描行 / 退款共用。"""
+    import uuid as _uuid
+    return 'api_scan_%d_%s_%d' % (int(time.time() * 1000),
+                                  _uuid.uuid4().hex[:8], user_id or 0)
+
+
+def _process_api_credits(user_id, scan_cost, scan_id=None):
     """检查并扣除积分。
     返回 (credits_used, error_response)。
     error_response 非 None 表示积分不足或扣减失败。
@@ -235,6 +242,7 @@ def _process_api_credits(user_id, scan_cost):
     success = consume_credits(
         user_id, scan_cost,
         ref_type='api_scan',
+        ref_id=str(scan_id) if scan_id else None,
         remark=f'API扫描: 积分扣减'
     )
     if not success:
@@ -1596,6 +1604,7 @@ def _claim_queued_scan(db, row):
             _discard_queue_payload(scan_id)
             return {'scan_id': scan_id, 'aborted': True}
         if not consume_credits(user_id, cost, ref_type='api_scan',
+                               ref_id=str(scan_id),
                                remark='API扫描: 排队出队扣费'):
             db.execute("UPDATE scans SET scan_status='failed', "
                        "scan_error='积分扣减失败' WHERE scan_id=?", (scan_id,))
@@ -2301,11 +2310,11 @@ def _enqueue_if_busy(user_id, code_files, language, total_lines, content_hash,
 
 def _start_async_scan(user_id, key_id, code_files, language, user_thresholds,
                       total_lines, content_hash, credits_used, _chunked,
-                      baseline_ref=None):
+                      baseline_ref=None, scan_id=None):
     """异步扫描：>100KB 立即返回 scan_id，后台线程执行。返回 (response, HTTP_OK)。"""
     db = get_db()
     total_code_size = sum(len(v) for v in code_files.values() if isinstance(v, str))
-    scan_id = f"api_scan_{int(time.time() * 1000)}_{user_id}"
+    scan_id = scan_id or _new_api_scan_id(user_id)
     db.execute(
         "INSERT INTO scans (scan_id, user_id, title, file_count, files_meta, results, score, grade, issue_count, language, created_at, credits_spent, total_lines, scan_mode, source, scan_status, content_hash, total_bytes, baseline_ref) VALUES (?, ?, ?, ?, ?, '[]', 0, '', 0, ?, ?, ?, ?, 'full', 'api', 'pending', ?, ?, ?)",
         (scan_id, user_id, f"API扫描({len(code_files)}个文件)", len(code_files),
@@ -2412,15 +2421,12 @@ def _start_async_scan(user_id, key_id, code_files, language, user_thresholds,
 
 
 def _run_sync_scan(user_id, key_id, code_files, language, user_thresholds,
-                   total_lines, content_hash, credits_used):
+                   total_lines, content_hash, credits_used, scan_id=None):
     """同步扫描：<100KB 阻塞执行。成功返回 (issues, result)；失败返回 (None, response, 503)。"""
     db = get_db()
-    # 退款 ref_id 统一用 scan_id（2026-12-26 产品口径）。
-    # 同步失败原来没有 scan_id，只能拿 key_id 当参考——同一个 key 的多次失败
-    # 因此无法区分，对账时也挂不回具体任务。这里先生成 id，退款与失败留痕共用。
-    import uuid as _uuid_sync
-    _fid = 'api_scan_%d_%s_%d' % (int(time.time() * 1000),
-                                  _uuid_sync.uuid4().hex[:8], user_id or 0)
+    # 退款 ref_id 统一用 scan_id（2026-12-26 产品口径）。扣费前已生成并传给
+    # 本函数，失败退款、失败留痕、成功历史共用同一个 id。
+    _fid = scan_id or _new_api_scan_id(user_id)
     try:
         _sync_issues, result = _execute_scan_in_chunks(
             None, code_files, language, user_thresholds, user_id, total_lines)
@@ -2516,8 +2522,11 @@ def api_scan():
         return _q_resp
 
     # 3. 扣除积分
+    # 扣费前先定 scan_id：流水 ref_id 必须从一开始就是 scan_id。旧逻辑先扣费、
+    # 后生成 scan_id，回放卡死时只留下 ref_id=NULL 的孤儿扣费，事后挂不回任务。
+    scan_id = _new_api_scan_id(user_id)
     db = get_db()
-    credits_used, err = _process_api_credits(user_id, scan_cost)
+    credits_used, err = _process_api_credits(user_id, scan_cost, scan_id=scan_id)
     if err:
         return err
 
@@ -2531,12 +2540,12 @@ def api_scan():
         return _start_async_scan(user_id, key_id, code_files, language,
                                  user_thresholds, total_lines, content_hash,
                                  credits_used, _chunked,
-                                 baseline_ref=_baseline_ref)
+                                 baseline_ref=_baseline_ref, scan_id=scan_id)
 
     # 同步模式（<100KB，客户契约：POST 阻塞直到返回完整报告）
     _sync_result = _run_sync_scan(user_id, key_id, code_files, language,
                                   user_thresholds, total_lines, content_hash,
-                                  credits_used)
+                                  credits_used, scan_id=scan_id)
     if len(_sync_result) == 3:  # 出错时返回 (None, error_response, status)
         return _sync_result[1], _sync_result[2]
     issues, result = _sync_result
@@ -2544,17 +2553,14 @@ def api_scan():
     issues = result.get('issues', [])
 
     # 6. 构建响应 + 保存历史
-    import uuid as _uuid_sync2
     scan_ctx = {
         'issues': issues, 'result': result, 'code_files': code_files,
         'total_lines': total_lines, 'scan_cost': credits_used,
         'user_id': user_id, 'language': language,
         'content_hash': content_hash,
         'duration_seconds': time.time() - _t_start,
-        # 退款 ref_id 与历史记录共用同一个 scan_id（2026-12-26 口径）
-        'scan_id': 'api_scan_%d_%s_%d' % (int(time.time() * 1000),
-                                          _uuid_sync2.uuid4().hex[:8],
-                                          user_id or 0),
+        # 与扣费流水、失败退款共用扣费前生成的 scan_id（2026-12-30 口径）
+        'scan_id': scan_id,
         # 未请求基线时为 None：响应里 incremental 字段就是 null，与旧版一致
         'incremental': findings.build_incremental(
             db, user_id, issues, _baseline_scan_id or None,

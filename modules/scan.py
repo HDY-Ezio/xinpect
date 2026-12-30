@@ -505,7 +505,8 @@ def _resolve_active_team(user_id):
         return None
 
 
-def _scan_credits_with_team_pool(team_id, vip, user_id, total_lines, file_count, scan_mode):
+def _scan_credits_with_team_pool(team_id, vip, user_id, total_lines, file_count,
+                                 scan_mode, scan_id=None):
     """团队身份扫描的积分：只扣团队共享积分池，绝不扣个人积分。
 
     团队无免费档，必然产生积分消耗。
@@ -520,7 +521,7 @@ def _scan_credits_with_team_pool(team_id, vip, user_id, total_lines, file_count,
 
     try:
         from . import team_governance
-        ref_id = f'team:{team_id}:{user_id}:{int(time.time())}'
+        ref_id = str(scan_id) if scan_id else f'team:{team_id}:{user_id}:{int(time.time())}'
         if team_governance.consume_team_credits(
             team_id, credits_cost, user_id,
             ref_type='team_scan', ref_id=ref_id,
@@ -549,7 +550,8 @@ def _scan_credits_with_team_pool(team_id, vip, user_id, total_lines, file_count,
         ), HTTP_BAD_REQUEST
 
 
-def _scan_credits_handling(vip, user_id, total_lines, file_count, scan_mode='quick'):
+def _scan_credits_handling(vip, user_id, total_lines, file_count, scan_mode='quick',
+                           scan_id=None):
     """处理扫描积分逻辑。
     v5.53 修复竞态：移除独立的 check_credit_sufficient，由 consume_credits 原子处理。
     返回 (credits_cost, error_response)。error_response 非 None 表示失败。
@@ -564,10 +566,12 @@ def _scan_credits_handling(vip, user_id, total_lines, file_count, scan_mode='qui
     if credits_cost == 0:
         return 0, None
     
-    # v5.53: consume_credits 内部已包含余额校验（BEGIN IMMEDIATE），无需单独检查
+    # 扣费流水直接写 ref_id=scan_id：此前写 'pending' 再靠「最后一条流水」回填，
+    # 并发/回放卡死时既可能回填错行，也可能永远停在 pending/NULL，事后挂不回任务。
+    ref_id = str(scan_id) if scan_id else 'pending'
     success = consume_credits(
         user_id, credits_cost,
-        ref_type='scan_pre', ref_id='pending',
+        ref_type='scan_pre', ref_id=ref_id,
         remark=f'扫描预扣：{total_lines}行，{file_count}个文件，{scan_mode}模式',
     )
     if not success:
@@ -678,14 +682,15 @@ def _update_credit_transaction(db, scan_info, vip):
     last_tx = db.execute('''
         SELECT id FROM credit_transactions
         WHERE user_id = ? AND type = 'consume' AND ref_type = 'scan_pre'
+          AND ref_id = ?
         ORDER BY id DESC LIMIT 1
-    ''', (user_id,)).fetchone()
+    ''', (user_id, scan_id)).fetchone()
     if last_tx:
         db.execute('''
             UPDATE credit_transactions
-            SET ref_type = 'scan', ref_id = ?, remark = ?
+            SET ref_type = 'scan', remark = ?
             WHERE id = ?
-        ''', (scan_id, f'扫描消耗：{total_lines}行，{file_count}个文件，完整版', last_tx['id']))
+        ''', (f'扫描消耗：{total_lines}行，{file_count}个文件，完整版', last_tx['id']))
 
 
 def _write_scan_metrics(db, scan_info, results):
@@ -918,13 +923,20 @@ def scan():
     file_count = len(files_dict)
     total_lines = count_total_lines(files_dict)
 
+    # 先定 scan_id 再扣费：扣费流水必须从一开始就带 ref_id=scan_id，
+    # 不能等扫描表插入后再按「最后一条流水」补，否则并发/回放卡死会留孤儿扣费。
+    scan_id = _generate_scan_id()
+
     # 积分处理：团队身份走共享池，个人身份走个人积分
     if active_team_id:
         credits_cost, err, paid_from = _scan_credits_with_team_pool(
-            active_team_id, engine_vip, user_id, total_lines, file_count, actual_scan_mode
+            active_team_id, engine_vip, user_id, total_lines, file_count,
+            actual_scan_mode, scan_id=scan_id
         )
     else:
-        credits_cost, err = _scan_credits_handling(vip, user_id, total_lines, file_count, scan_mode=actual_scan_mode)
+        credits_cost, err = _scan_credits_handling(
+            vip, user_id, total_lines, file_count,
+            scan_mode=actual_scan_mode, scan_id=scan_id)
     if err:
         return err
 
@@ -936,7 +948,7 @@ def scan():
     source = _get_source_from_request()
     scan_id, err_resp, err_code = _do_async_scan(
         files_dict, brain_ids, language, engine_vip, user_id, credits_cost, total_lines, scan_mode, source,
-        team_id=active_team_id
+        team_id=active_team_id, scan_id=scan_id
     )
 
     if err_resp:
@@ -1247,11 +1259,13 @@ def scan_status(scan_id):
     return jsonify(resp)
 
 
-def _do_async_scan(files_dict, brain_ids, language, vip, user_id, credits_cost, total_lines, scan_mode, source, team_id=None):
+def _do_async_scan(files_dict, brain_ids, language, vip, user_id, credits_cost,
+                   total_lines, scan_mode, source, team_id=None, scan_id=None):
     """将扫描任务提交到后台线程池，立即返回 scan_id。
     team_id 可选：团队扫描时传入，把结果归属到团队（个人扫描保持 None）。
+    scan_id 可选：调用方已先扣费时必须传入，保证扣费流水与扫描行同一个 id。
     """
-    scan_id = _generate_scan_id()
+    scan_id = scan_id or _generate_scan_id()
     title = _build_scan_title(files_dict)
     file_count = len(files_dict)
 
