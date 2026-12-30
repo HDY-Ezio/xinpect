@@ -749,6 +749,13 @@ def _run_versioned_migrations(conn):
         ("055_add_scans_baseline_ref",
          "scans 增加 baseline_ref 字段（增量扫描指定的基线 scan_id / git sha，仅留痕）",
          "ALTER TABLE scans ADD COLUMN baseline_ref TEXT DEFAULT NULL"),
+        # 056（2026-12-30）：片级预算落库。
+        # scan_chunks 的 DDL 已含 budget_seconds，但老库 CREATE TABLE IF NOT EXISTS
+        # 不会补列；claim_chunk 的 budget_seconds=COALESCE(...) 会直接报
+        # "no such column: budget_seconds"。生产上已有片的库必须先补列再上线。
+        ("056_add_scan_chunks_budget_seconds",
+         "scan_chunks 增加 budget_seconds 字段（每片引擎预算，秒；老库补列）",
+         "ALTER TABLE scan_chunks ADD COLUMN budget_seconds INTEGER DEFAULT 0"),
     ]
 
     for mid, desc, sql in migrations:

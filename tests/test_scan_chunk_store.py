@@ -41,6 +41,7 @@ def _ensure_env():
 _ensure_env()
 os.environ.setdefault('XINPECT_SECRET', 'test-secret-' + '0' * 40)
 from modules import api as api_mod          # noqa: E402
+from modules import db as db_mod            # noqa: E402
 from modules import scan_chunks             # noqa: E402
 
 SCHEMA = '''
@@ -185,6 +186,8 @@ def test_long_scan_persists_chunks_and_keeps_lease():
     # 合并结果只保留在 scans.results；状态与行数仍可审计。
     assert all(c['result_json'] is None and c['input_json'] is None for c in chunks), \
         '终态后片级重负载未清空'
+    assert all(int(c['budget_seconds'] or 0) > 0 for c in chunks), \
+        '执行链路没有把该片预算落进 scan_chunks.budget_seconds'
     assert len(calls) == 3, '引擎调用次数应等于片数，实际 %d' % len(calls)
     assert any('第 1/3 片' in t for t in texts), '多片进度没显示片号：%s' % texts[:2]
     assert row['scan_status'] == 'completed'
@@ -271,6 +274,62 @@ def test_expired_lease_is_fenced_on_takeover():
     finally:
         sb.close()
     assert row['scan_status'] == 'failed'
+
+
+# ---------- 3b. 片级预算落库 ----------
+
+def test_claim_chunk_persists_budget_seconds():
+    """claim_chunk 必须把该片预算写进 scan_chunks.budget_seconds。
+
+    2026-12-30：该列原来只建不写，生产 79 片全是 0，排障时看不出
+    「这一片被允许多久」，也无法解释超时判定。
+    """
+    sb = _Sandbox()
+    try:
+        sb.seed_scan(file_count=1, chunk_total=1, epoch=1)
+        c = sb.conn()
+        scan_chunks.store_plan(c, 's1', [{'files': {'a.py': 'x = 1\n'},
+                                          'lines': 1, 'offsets': {}}])
+        got = scan_chunks.claim_chunk(c, 's1', 0, 'w1', 300,
+                                      budget_seconds=120)
+        assert got, '首片认领失败'
+        row = c.execute(
+            "SELECT budget_seconds FROM scan_chunks WHERE scan_id='s1' "
+            "AND chunk_idx=0").fetchone()
+        assert row['budget_seconds'] == 120, \
+            '片预算没落库，实际 %r' % (row['budget_seconds'],)
+
+        # 过期/放弃后无预算接管：COALESCE 应保留已有预算，不抹成 0
+        c.execute("UPDATE scan_chunks SET status='abandoned' "
+                  "WHERE scan_id='s1' AND chunk_idx=0")
+        c.commit()
+        assert scan_chunks.claim_chunk(c, 's1', 0, 'w2', 300), '接管失败'
+        row = c.execute(
+            "SELECT budget_seconds FROM scan_chunks WHERE scan_id='s1' "
+            "AND chunk_idx=0").fetchone()
+        assert row['budget_seconds'] == 120, '无预算接管把历史预算抹掉了'
+    finally:
+        sb.close()
+
+
+def test_legacy_scan_chunks_gets_budget_seconds_migration():
+    """老库的 scan_chunks 没有 budget_seconds：迁移必须补列。
+
+    CREATE TABLE IF NOT EXISTS 不会给已存在的表加列；只改 DDL 的话，
+    生产老库执行 claim_chunk 会直接 "no such column: budget_seconds"。
+    """
+    c = sqlite3.connect(':memory:')
+    try:
+        c.execute("CREATE TABLE scan_chunks ("
+                  "id INTEGER PRIMARY KEY, scan_id TEXT, chunk_idx INTEGER)")
+        db_mod._run_versioned_migrations(c)
+        cols = {r[1] for r in c.execute("PRAGMA table_info(scan_chunks)")}
+        assert 'budget_seconds' in cols, '056 迁移没给 scan_chunks 补预算列'
+        applied = {r[0] for r in c.execute(
+            "SELECT migration_id FROM schema_migrations")}
+        assert '056_add_scan_chunks_budget_seconds' in applied
+    finally:
+        c.close()
 
 
 # ---------- 4. 退款 / 取消 幂等 ----------
