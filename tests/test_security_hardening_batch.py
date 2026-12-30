@@ -353,6 +353,58 @@ def _load_monitor():
     return mod
 
 
+def test_api_scan_status_exposes_scan_error():
+    """/api/v1/scan/status 必须把库里的 scan_error 带出来。
+
+    staging 复现：scans.scan_error 有值，但响应只有 error（且错误为空时连 error
+    都没有），前端/探针读 scan_error 永远是 undefined。两个键都保留。
+    """
+    key = _make_key()
+    conn = sqlite3.connect(_site_db())
+    try:
+        conn.execute(
+            "INSERT OR REPLACE INTO scans "
+            "(scan_id, user_id, scan_status, scan_error, score, grade, issue_count, "
+            " results, credits_spent, created_at, started_at, duration_seconds, file_count) "
+            "VALUES (?, ?, 'failed', ?, 0, 'F', 0, NULL, 3, ?, ?, 1.5, 0)",
+            ('s_err_status', 7001, '引擎执行超时', '2026-12-30 10:00:00',
+             '2026-12-30 10:00:01'))
+        conn.commit()
+    finally:
+        conn.close()
+
+    r = _client().get('/api/v1/scan/status/s_err_status',
+                      headers={'X-API-Key': key})
+    assert r.status_code == 200, r.get_data(as_text=True)[:300]
+    body = r.get_json()
+    assert 'scan_error' in body, '响应缺少 scan_error 字段'
+    assert body['scan_error'] == '引擎执行超时'
+    assert body.get('error') == '引擎执行超时', '旧 error 键兼容被破坏'
+
+
+def test_api_scan_status_has_scan_error_key_even_when_empty():
+    key = _make_key()
+    conn = sqlite3.connect(_site_db())
+    try:
+        conn.execute(
+            "INSERT OR REPLACE INTO scans "
+            "(scan_id, user_id, scan_status, scan_error, score, grade, issue_count, "
+            " results, credits_spent, created_at, started_at, duration_seconds, file_count) "
+            "VALUES (?, ?, 'pending', NULL, 0, 'F', 0, NULL, 0, ?, NULL, NULL, 0)",
+            ('s_err_empty', 7001, '2026-12-30 10:00:00'))
+        conn.commit()
+    finally:
+        conn.close()
+
+    r = _client().get('/api/v1/scan/status/s_err_empty',
+                      headers={'X-API-Key': key})
+    assert r.status_code == 200, r.get_data(as_text=True)[:300]
+    body = r.get_json()
+    assert 'scan_error' in body, '无错误时也必须保留 scan_error 键'
+    assert body['scan_error'] is None
+    assert 'error' not in body or not body['error']
+
+
 def test_monitor_zero_code_is_failure_and_body_is_parsed():
     mod = _load_monitor()
     # 000（超时/连不上）必须能说清是「打不通」，不能当成没有端点

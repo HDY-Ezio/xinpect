@@ -2110,6 +2110,9 @@ def api_scan_status(scan_id):
     resp = {'scan_id': scan_id, 'status': st,
             'progress': row['scan_progress'] or 0,
             'progress_text': row['scan_progress_text'] or '',
+            # staging 复现：探针/前端读 scan_error，但响应只给了 error 键，字段直接缺失。
+            # 两个键都保留：scan_error 与库字段同名，error 兼容已有客户端。
+            'scan_error': row['scan_error'],
             # 提交时间永远取 created_at；started_at 是真正开始执行的时间
             'submitted_at': row['created_at'],
             'started_at': row['started_at']}
