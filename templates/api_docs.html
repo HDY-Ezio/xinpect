@@ -208,6 +208,14 @@ print(data["score"], data["grade"], len(data.get("issues", [])))</code></pre>
                         <td style="padding:12px 14px;"><code>credits_used</code></td>
                         <td style="padding:12px 14px;color:var(--text-secondary);">这次实际扣了多少积分</td>
                     </tr>
+                    <tr style="border-top:1px solid var(--border-color);">
+                        <td style="padding:12px 14px;"><code>cached</code></td>
+                        <td style="padding:12px 14px;color:var(--text-secondary);"><code>true</code> 表示同内容命中了上次已完成的检测结果（<code>replayed_from</code> 是来源报告号），本次未重复检测、未扣积分；<code>force_rescan=true</code> 可跳过缓存重新检测</td>
+                    </tr>
+                    <tr style="border-top:1px solid var(--border-color);">
+                        <td style="padding:12px 14px;"><code>file_cache</code></td>
+                        <td style="padding:12px 14px;color:var(--text-secondary);">文件级缓存统计：<code>hit_files</code> 命中数、<code>scanned_files</code> 本次真正送检的文件数（只改了几个文件时就只扫这几个）</td>
+                    </tr>
                 </tbody>
             </table>
         </div>
@@ -220,7 +228,7 @@ print(data["score"], data["grade"], len(data.get("issues", [])))</code></pre>
             <li>按实际代码行数扣，和网页上传同一个价、同一个池子。</li>
             <li><strong>排队不扣钱</strong>：排到了、真正开始检查那一刻才扣；排队中可随时免费取消。</li>
             <li><strong>失败自动退</strong>：检查失败这一次的积分会退回来。</li>
-            <li>同一份代码重复提交，会直接返回上次的报告（省时间），但仍按一次计。</li>
+            <li>同一份代码重复提交，直接返回上次的报告（<code>cached=true</code>）：不重复检测、<strong>不再扣积分</strong>。需要按当前规则重新检测时传 <code>force_rescan=true</code>。</li>
             <li>调用频率上限 10 次 / 60 秒，超了返回 429。</li>
         </ul>
     </div>

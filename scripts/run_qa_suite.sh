@@ -247,6 +247,8 @@ else
         tests/test_product_policy_batch.py \
         tests/test_report_actionability.py \
         tests/test_scan_chunk_store.py \
+        tests/test_api_replay_bounds.py \
+        tests/test_scan_cache_phase1.py \
         tests/test_security_hardening_batch.py \
         tests/test_scan_cost_report.py \
         tests/test_template_attr_blocks.py \

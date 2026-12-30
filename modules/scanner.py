@@ -93,6 +93,12 @@ def verify_scanner_engine():
             raise SystemExit(1)
         data = resp.json()
         version = data.get('version', 'unknown')
+        # 缓存版本口径：引擎版本参与 cache_version（见 modules/scan_cache.py）
+        try:
+            from .scan_cache import observe_engine_version
+            observe_engine_version(version)
+        except Exception:
+            pass
         # 注意：此处是读取扫描器 /health 的【出参】字段 brain_ids；
         # 调用 /scan 时的【入参】字段是 brains（见 _build_scanner_payload），两者不可混改。
         brains = data.get('brain_ids', [])
@@ -511,6 +517,12 @@ def call_scanner(files_dict, brain_ids, options=None):
 
             all_issues, style_issues, profile_items = _flatten_brain_results(raw, brain_ids, files_dict)
             _sort_issues_by_severity(all_issues)
+            # 缓存版本口径：引擎自报版本变化 → cache_version 变化 → 旧缓存不可命中
+            try:
+                from .scan_cache import observe_engine_version
+                observe_engine_version(raw.get('version'))
+            except Exception:
+                pass
             # 2026-11-03: 被抑制清单（AI 判为误报而没进报告的条目），供报告页回答「为什么没报」
             suppressed_issues, suppressed_stats = _collect_suppressed(raw.get('results'))
             if suppressed_stats:

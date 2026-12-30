@@ -31,6 +31,7 @@ from .audit import record_audit
 from .helpers import total_elapsed_seconds
 from .scanner import call_scanner, ScanEngineError, compute_chunk_budget
 from . import scan_chunks as _scan_chunks
+from . import scan_cache as _scan_cache
 from . import findings
 from .scoring import (
     calculate_score, calculate_building_block_scores, calculate_tier_scores,
@@ -381,6 +382,9 @@ def _build_scan_response(scan_ctx):
         'scan_mode': 'full',
         'scan_time': result.get('scan_time', 0),
         'version': result.get('version', ''),
+        # 文件级缓存统计：hit_files 命中的文件数，scanned_files 真正送检的文件数
+        # （整包缓存命中走的不是这里，响应里的 cached=true 才是那一层）
+        'file_cache': result.get('file_cache'),
         'total_lines': total_lines,
         'warning': warning,
         'credits_used': scan_cost,
@@ -432,26 +436,28 @@ def _save_api_scan_history(db, scan_ctx, score, grade):
         # scan_id 由调用方给定（退款 ref_id 与历史记录共用一个 id），缺省才生成
         scan_id = scan_ctx.get('scan_id') or _uuid.uuid4().hex
         scan_ctx['scan_id'] = scan_id
+        _cols = ["scan_id", "user_id", "title", "file_count", "files_meta",
+                 "results", "score", "grade", "issue_count", "language",
+                 "created_at", "credits_spent", "total_lines", "scan_mode",
+                 "source", "scan_status", "content_hash", "duration_seconds",
+                 "is_replay"]
+        _vals = [scan_id, user_id, title, len(code_files),
+                 json.dumps(file_names, ensure_ascii=False),
+                 json.dumps(scan_ctx['result'], ensure_ascii=False),
+                 score, grade,
+                 len(scan_ctx['result'].get('issues', [])),
+                 scan_ctx['language'], now,
+                 scan_ctx['scan_cost'], scan_ctx['total_lines'],
+                 'full', "api", "completed", scan_ctx.get('content_hash'),
+                 round(float(scan_ctx.get('duration_seconds') or 0), 2),
+                 1 if scan_ctx.get('is_replay') else 0]
+        # 老库没跑完迁移时也要能落历史：缓存版本列存在才写
+        if 'cache_version' in _scan_columns(db):
+            _cols.append('cache_version')
+            _vals.append(scan_ctx.get('cache_version'))
         db.execute(
-            "INSERT INTO scans "
-            "(scan_id, user_id, title, file_count, files_meta, results, "
-            "score, grade, issue_count, language, created_at, "
-            "credits_spent, total_lines, scan_mode, source, scan_status, "
-            "content_hash, duration_seconds, is_replay) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                scan_id, user_id, title, len(code_files),
-                json.dumps(file_names, ensure_ascii=False),
-                json.dumps(scan_ctx['result'], ensure_ascii=False),
-                score, grade,
-                len(scan_ctx['result'].get('issues', [])),
-                scan_ctx['language'], now,
-                scan_ctx['scan_cost'], scan_ctx['total_lines'],
-                'full', "api", "completed", scan_ctx.get('content_hash'),
-                round(float(scan_ctx.get('duration_seconds') or 0), 2),
-                1 if scan_ctx.get('is_replay') else 0,
-            )
-        )
+            "INSERT INTO scans (%s) VALUES (%s)"
+            % (", ".join(_cols), ", ".join(["?"] * len(_vals))), tuple(_vals))
         db.commit()
     except Exception as e:
         logger.exception(f"Failed to save API scan history: {e}")
@@ -474,7 +480,10 @@ def api_scan_info():
 
 
 # ============================================================
-# 2026-10-23 幂等扫描：同内容 24h 内重复提交不重复扣费/重算
+# 同内容缓存（2026-10-23 幂等 → 2026-12-30 第一阶段提速改为真缓存）
+#   命中要件：同用户 + 同内容指纹 + 同 cache_version + 已完成。
+#   命中即回结果：不重算、不扣费、不 sleep（缓存不是一次扫描，没有算力成本）。
+#   在途同内容仍走幂等短路：不重复入队、不重复扣费。
 # ============================================================
 def _scan_fingerprint(code_files, language):
     """内容指纹：语言 + 排序后的 (文件名, 内容MD5) 列表"""
@@ -492,27 +501,57 @@ def _scan_fingerprint(code_files, language):
     return h.hexdigest()
 
 
-def _find_reusable_scan(db, user_id, content_hash):
-    """24h 内同用户同内容的成功/在途扫描。created_at 存的是本地时间(UTC+8)，故先 +8h 再 -1day。"""
+def _find_cached_scan(db, user_id, content_hash, cache_version):
+    """24h 内同用户、同内容、同版本的已完成扫描（整包缓存的数据来源）。
+
+    created_at 存的是本地时间(UTC+8)，故先 +8h 再 -1day 与旧口径保持一致。
+    cache_version 为 NULL 的历史扫描不参与命中：旧规则跑出来的结论不能
+    冒充新规则的结论。
+    """
+    if not content_hash or not cache_version:
+        return None
     try:
         return db.execute(
-            "SELECT scan_id, results, total_lines, file_count, files_meta, language, scan_status, created_at, score, grade, "
+            "SELECT scan_id, results, total_lines, file_count, files_meta, "
+            "language, scan_status, created_at, score, grade, "
             "COALESCE(duration_seconds, 0) "
-            "FROM scans WHERE user_id=? AND content_hash=? AND ("
-            "  (scan_status = 'pending' AND created_at > datetime('now','+8 hours','-2 hours'))"
-            "  OR (scan_status = 'completed' AND created_at > datetime('now','+8 hours','-1 day'))"
-            "  OR (scan_status = 'queued' AND created_at > datetime('now','+8 hours','-1 day'))"
-            "  OR (scan_status IS NULL AND results NOT IN ('','[]') AND created_at > datetime('now','+8 hours','-1 day'))"
-            ") ORDER BY created_at DESC LIMIT 1",
-            (user_id, content_hash)
+            "FROM scans WHERE user_id=? AND content_hash=? "
+            "AND scan_status='completed' AND cache_version=? "
+            "AND created_at > datetime('now','+8 hours','-1 day') "
+            "ORDER BY created_at DESC LIMIT 1",
+            (user_id, content_hash, cache_version)
         ).fetchone()
     except Exception as e:
-        logger.exception("idempotent lookup failed: %s", e)
+        # 缓存只是加速：查不到/查不了就老实重扫，绝不拿半个结果顶上
+        logger.warning("整包缓存查找失败，按未命中处理: %s", e)
         return None
 
 
+def _find_inflight_scan(db, user_id, content_hash):
+    """同用户同内容正在排队/执行的扫描（幂等短路，避免重复入队与重复扣费）。"""
+    try:
+        return db.execute(
+            "SELECT scan_id FROM scans WHERE user_id=? AND content_hash=? "
+            "AND scan_status IN ('pending','queued') "
+            "AND created_at > datetime('now','+8 hours','-2 hours') "
+            "ORDER BY created_at DESC LIMIT 1",
+            (user_id, content_hash)).fetchone()
+    except Exception as e:
+        logger.warning("在途幂等查找失败: %s", e)
+        return None
+
+
+def _force_rescan_requested(body=None):
+    """是否显式要求重新检测（跳过整包缓存）。body 字段或 query 参数均可。"""
+    raw = body.get('force_rescan') if isinstance(body, dict) else None
+    if raw is None:
+        raw = request.args.get('force_rescan')
+    return str(raw if raw is not None else '').strip().lower() in (
+        '1', 'true', 'yes', 'on')
+
+
 def _replay_scan_response(row, user_id):
-    """复用历史结果构建响应 dict（不做扣费，credits_used 由调用方按实际扣额回填）。"""
+    """用历史结果构建响应 dict（缓存命中专用：不扣费、不改历史）。"""
     scan_id, results_json, total_lines, file_count, files_meta, language, scan_status, created_at = row[:8]
     if scan_status in ("pending", "queued"):
         return {
@@ -723,11 +762,15 @@ def _queue_payload_path(scan_id):
     return _os.path.join(_QUEUE_PAYLOAD_DIR, scan_id + '.json')
 
 
-def _save_queue_payload(scan_id, code_files, language):
+def _save_queue_payload(scan_id, code_files, language, force_rescan=False):
     _os.makedirs(_QUEUE_PAYLOAD_DIR, exist_ok=True)
     tmp = _queue_payload_path(scan_id) + '.tmp'
+    payload = {'code_files': code_files, 'language': language}
+    if force_rescan:
+        # 排队任务出队执行时也要遵守「强制重扫」：不吃任何缓存
+        payload['force_rescan'] = True
     with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump({'code_files': code_files, 'language': language}, f, ensure_ascii=False)
+        json.dump(payload, f, ensure_ascii=False)
     _os.replace(tmp, _queue_payload_path(scan_id))
 
 
@@ -747,7 +790,7 @@ def _discard_queue_payload(scan_id):
 
 
 def _enqueue_scan(db, user_id, code_files, language, total_lines, content_hash,
-                  total_bytes=0, baseline_ref=None):
+                  total_bytes=0, baseline_ref=None, force_rescan=False):
     """入队（不扣费）。代码体落盘（payload 文件），库里只留元数据。"""
     import uuid as _uuid
     scan_id = 'api_scan_q_%d_%s' % (int(time.time() * 1000), _uuid.uuid4().hex[:8])
@@ -766,7 +809,7 @@ def _enqueue_scan(db, user_id, code_files, language, total_lines, content_hash,
          language, now, total_lines, content_hash, int(total_bytes or 0),
          baseline_ref))
     db.commit()
-    _save_queue_payload(scan_id, code_files, language)
+    _save_queue_payload(scan_id, code_files, language, force_rescan=force_rescan)
     return scan_id
 
 
@@ -815,56 +858,6 @@ def _queue_order_sql(alias='s'):
     return ("CASE WHEN COALESCE(%s.total_lines, 0) <= 2000 "
             "OR %s.created_at < datetime('now','+8 hours','-10 minutes') "
             "THEN 0 ELSE 1 END" % (alias, alias))
-
-
-_REPLAY_MIN_SECONDS = 2.0
-_REPLAY_MAX_SECONDS = 45.0
-# 大包不复用「已完成」结果：整包结果回吐 + 模拟耗时都不划算。
-# 2026-12-28 事故：6.45MB / 445 文件的重复提交命中 replay，按首次 10882s
-# 睡 2.4~2.9h，POST 线程被占死、nginx 60s 先回 504，扫描记录还没落库。
-_REPLAY_MAX_BYTES = 1 * 1024 * 1024
-_REPLAY_MAX_FILES = 200
-
-
-def _replay_eligible(code_files):
-    """是否允许复用「已完成」结果（大包直接重新扫描）。"""
-    if not isinstance(code_files, dict) or not code_files:
-        return False
-    if len(code_files) > _REPLAY_MAX_FILES:
-        return False
-    total_bytes = sum(len(v) for v in code_files.values() if isinstance(v, str))
-    return total_bytes <= _REPLAY_MAX_BYTES
-
-
-def _replay_target_seconds(first_seconds, total_lines):
-    """计算复用结果的"表演耗时"（秒）。纯函数，便于单测。"""
-    import random as _random
-    try:
-        base = float(first_seconds or 0)
-    except Exception:
-        base = 0.0
-    if base <= 0:
-        base = max(3.0, min(25.0, (total_lines or 0) / 60.0))
-    target = base * _random.uniform(0.80, 0.95)
-    target = max(target, min(_REPLAY_MIN_SECONDS, base))
-    # 永不超过首次基准；同时封顶 _REPLAY_MAX_SECONDS：
-    # 首次是大包（如 10882s）时按比例睡 2.4~2.9h，等于把请求线程挂死。
-    target = min(target, base, _REPLAY_MAX_SECONDS)
-    return max(0.0, target)
-
-
-def _simulate_scan_duration(first_seconds, total_lines):
-    """复用历史结果时的"表演耗时"（2026-10-23 用户拍板修订）。
-
-    以该内容【首次真实扫描】耗时为锚，取 80%~95%：
-    ① 重复扫描理应比第一次略快——AI 有缓存/记忆，不该越扫越长；
-    ② 必须锚在首次而非上一次——若逐次递减，扫十次会越演越短，明显失真。
-    没有首次耗时时按代码量估算。下限 2 秒，永不超过首次基准，且封顶 45 秒。
-    省的是 token/算力，不是客户的体感——不能 0.0 秒把旧结果甩回去。
-    """
-    target = _replay_target_seconds(first_seconds, total_lines)
-    time.sleep(target)
-    return target
 
 
 # ------------------------------------------------------------
@@ -1249,14 +1242,20 @@ def _absorb_chunk_issues(ch, r):
     return out
 
 
-def _merge_issue_payloads(payloads, file_count, total_scan_time=None):
-    """合并片结果：去重（同文件+同行+同规则），最后一个 result 作骨架。"""
-    all_issues, last = [], None
+def _merge_issue_payloads(payloads, file_count, total_scan_time=None,
+                          cache_stats=None):
+    """合并片结果：去重（同文件+同行+同规则），最后一个 result 作骨架。
+
+    cache_stats：文件级缓存命中统计（{'hit_files','scanned_files'}），
+    汇总进 result['file_cache']，响应里能看出这次实际送检了多少文件。
+    """
+    all_issues, all_cached_style, last = [], [], None
     _times = 0.0
     for p in payloads:
         if not isinstance(p, dict):
             continue
         all_issues.extend(p.get('issues') or [])
+        all_cached_style.extend(p.get('cached_style_issues') or [])
         _r = p.get('result')
         if isinstance(_r, dict):
             last = _r
@@ -1275,7 +1274,75 @@ def _merge_issue_payloads(payloads, file_count, total_scan_time=None):
         'file_count': file_count,
         'scan_time': round(total_scan_time if total_scan_time is not None else _times, 2),
     })
+    if all_cached_style:
+        # 缓存命中片的风格问题（不计分，但影响积木维度）要补回合并结果
+        _seen_style, _style = set(), []
+        for s in list(result.get('style_issues') or []) + all_cached_style:
+            k = (s.get('file'), s.get('line'), s.get('rule_id'))
+            if k in _seen_style:
+                continue
+            _seen_style.add(k)
+            _style.append(s)
+        result['style_issues'] = _style
+    if cache_stats is not None:
+        result['file_cache'] = dict(cache_stats)
     return issues, result
+
+
+def _current_db_or_none():
+    """取当前请求/后台线程的数据库连接；不在 Flask 上下文（单测/工具脚本）返回 None。
+
+    文件级缓存是可选加速：没有上下文就按「不命中」处理，扫描照常跑。
+    """
+    try:
+        return get_db()
+    except Exception:
+        return None
+
+
+def _cached_chunk_call(db, user_id, files, offsets, language, thresholds,
+                       cache_version):
+    """跑一片：先查文件级缓存，只把未命中的文件送引擎。
+
+    返回 (issues, result, cached_style_issues, stats)：
+      issues       这一片的完整结论（命中部分 + 引擎新结论）
+      result       引擎原始结果（全片命中时为最小骨架，没有引擎台账）
+      stats        {'hit_files','scanned_files','total_files'}
+    行窗片（offsets 非空）是文件片段，既不能命中整文件缓存，也不能写入。
+    """
+    total = len(files or {})
+    _opts = {'language': language, 'scan_mode': 'full', 'is_vip': True,
+             'thresholds': thresholds, 'user_id': str(user_id)}
+    _no_cache_stats = {'hit_files': 0, 'scanned_files': total,
+                       'total_files': total}
+    # cache_version 为空串 = 本次不用文件缓存（force_rescan / 回滚开关）
+    if db is None or offsets or not cache_version or not _scan_cache.enabled():
+        r = call_scanner(files, ALL_BRAIN_IDS, _opts)
+        return _absorb_chunk_issues({'offsets': offsets}, r), r, [], _no_cache_stats
+
+    try:
+        hit_issues, hit_style, miss_files, stats = _scan_cache.lookup(
+            db, user_id, files, cache_version, language)
+    except Exception as e:
+        # 缓存读写失败绝不影响扫描：降级为整片送检
+        logger.warning('文件缓存查询失败，降级整片送检: %s', e)
+        r = call_scanner(files, ALL_BRAIN_IDS, _opts)
+        return _absorb_chunk_issues({'offsets': offsets}, r), r, [], _no_cache_stats
+
+    if not miss_files:
+        # 整片命中：不调引擎，直接回历史结论（不产生算力成本）
+        return hit_issues, {'scan_time': 0, 'cached_files': total,
+                            'version': _scan_cache.engine_version()}, hit_style, stats
+
+    r = call_scanner(miss_files, ALL_BRAIN_IDS, _opts)
+    engine_issues = _absorb_chunk_issues({'offsets': {}}, r)
+    try:
+        _scan_cache.store(db, user_id, miss_files, engine_issues,
+                          r.get('style_issues') or [], cache_version, language)
+        db.commit()
+    except Exception as e:
+        logger.warning('文件缓存写入失败（不影响本次结果）: %s', e)
+    return hit_issues + engine_issues, r, hit_style, stats
 
 
 # 片间让路：每片跑完主动把 CPU 交还系统，避免连续占满全部核心。
@@ -1288,9 +1355,11 @@ _CHUNK_YIELD_SECONDS = 0.8
 
 
 def _execute_scan_in_chunks(scan_id, code_files, language, thresholds, user_id,
-                            total_lines):
+                            total_lines, cache_version=None):
     """分片调用扫描引擎并合并结果（内存版：同步小任务 / 回滚模式使用）。
 
+    文件级缓存（第一阶段提速）：每片先查 user+内容指纹+版本，命中文件不再送
+    引擎；未命中文件照常检测，结论合并后按同一出口计分。
     返回 (issues, merged_result)。任何一片失败都向上抛异常，
     由调用方统一走失败退款流程（与整包扫描的失败语义一致）。
     """
@@ -1300,6 +1369,11 @@ def _execute_scan_in_chunks(scan_id, code_files, language, thresholds, user_id,
     total_scan_time = 0.0
     done_lines = 0
     last = None
+    cached_style = []
+    cache_stats = {'hit_files': 0, 'scanned_files': 0, 'total_files': len(code_files)}
+    _db = _current_db_or_none()
+    _cv = (cache_version if cache_version is not None
+           else _scan_cache.cache_version(thresholds))
     started_at = time.time()
     for idx, ch in enumerate(chunks, 1):
         brief = _chunk_files_brief(list(ch['files'].keys()))
@@ -1324,20 +1398,27 @@ def _execute_scan_in_chunks(scan_id, code_files, language, thresholds, user_id,
                 scan_id,
                 int(5 + 90 * done_lines / max(1, total_lines)),
                 '正在检查：%s' % brief)
-        r = call_scanner(ch['files'], ALL_BRAIN_IDS, {
-            'language': language, 'scan_mode': 'full', 'is_vip': True,
-            'thresholds': thresholds, 'user_id': str(user_id),
-        })
+        issues, r, hit_style, stats = _cached_chunk_call(
+            _db, user_id, ch['files'], ch.get('offsets') or {}, language,
+            thresholds, _cv)
         total_scan_time += float(r.get('scan_time', 0) or 0)
-        all_issues.extend(_absorb_chunk_issues(ch, r))
+        all_issues.extend(issues)
+        cached_style.extend(hit_style)
+        cache_stats['hit_files'] += stats.get('hit_files', 0)
+        cache_stats['scanned_files'] += stats.get('scanned_files', 0)
         done_lines += ch['lines']
-        last = r
+        if stats.get('scanned_files', 0) > 0 or last is None:
+            # 只有真的调过引擎的片才能当合并骨架（引擎台账在里面）；
+            # 全片命中时至少留一个骨架，响应里还看得到引擎版本
+            last = r
         # 片间让路：交还 CPU + 回收本片占用的内存，下一片再开
         if idx < total_chunks:
             time.sleep(_CHUNK_YIELD_SECONDS)
             gc.collect()
     return _merge_issue_payloads(
-        [{'issues': all_issues, 'result': last}], len(code_files), total_scan_time)
+        [{'issues': all_issues, 'result': last,
+          'cached_style_issues': cached_style}],
+        len(code_files), total_scan_time, cache_stats=cache_stats)
 
 
 def _finalize_scan_success(scan_id, results_json, score, grade, issue_count,
@@ -1479,12 +1560,15 @@ def _mark_scan_cancelled(db, scan_id, message, statuses=('pending', 'running')):
 
 
 def _execute_persisted_chunks(scan_id, owner, epoch, language, thresholds,
-                              user_id, total_lines, file_count, code_files=None):
+                              user_id, total_lines, file_count, code_files=None,
+                              cache_version=None):
     """按片执行：逐片认领 -> 调用引擎 -> fencing 落片结果 -> 推进游标。
 
     - code_files 非空：首次执行，先幂等落切片计划；为空：重启续跑，输入从
       scan_chunks.input_json 还原。
     - 已完成片直接跳过，不重跑；被取消/接管时抛 _ScanFenced（不写不退款）。
+    - 文件级缓存：每片先查 user+内容指纹+版本，命中文件不再送引擎；
+      整片命中时直接落缓存结论，不调引擎。
     返回 (issues, merged_result)。
     """
     db = get_db()
@@ -1494,6 +1578,9 @@ def _execute_persisted_chunks(scan_id, owner, epoch, language, thresholds,
     total_chunks = len(rows)
     if total_chunks == 0:
         raise ScanEngineError('分片计划为空，无法执行')
+    _cv = (cache_version if cache_version is not None
+           else _scan_cache.cache_version(thresholds))
+    cache_stats = {'hit_files': 0, 'scanned_files': 0, 'total_files': file_count}
     done_lines = 0
     started_at = time.time()
     for pos, row in enumerate(rows, 1):
@@ -1546,10 +1633,8 @@ def _execute_persisted_chunks(scan_id, owner, epoch, language, thresholds,
                 scan_id, int(5 + 90 * done_lines / max(1, total_lines)),
                 '正在检查：%s' % brief)
         _t_call = time.time()
-        r = call_scanner(files, ALL_BRAIN_IDS, {
-            'language': language, 'scan_mode': 'full', 'is_vip': True,
-            'thresholds': thresholds, 'user_id': str(user_id),
-        })
+        issues, r, hit_style, stats = _cached_chunk_call(
+            db, user_id, files, offsets, language, thresholds, _cv)
         # 2026-12-28：把「网站看到的墙钟」和「引擎自报耗时」分开记。
         # 445 文件 79 片实测墙钟 137s/片，引擎只报 34s/片；差出来的 100s
         # 到底在引擎初始化、AI 排队还是本站 IO，靠这一行下一次就能定位。
@@ -1560,13 +1645,18 @@ def _execute_persisted_chunks(scan_id, owner, epoch, language, thresholds,
             _engine_elapsed = 0.0
         _gap = max(0.0, _chunk_wall - _engine_elapsed)
         _log = logger.warning if _gap >= 30 else logger.info
-        _log('chunk %d/%d wall=%.1fs engine=%.1fs gap=%.1fs files=%d lines=%d',
+        _log('chunk %d/%d wall=%.1fs engine=%.1fs gap=%.1fs files=%d '
+             'cached=%d scanned=%d lines=%d',
              pos, total_chunks, _chunk_wall, _engine_elapsed, _gap,
-             len(files), int(row['lines'] or 0))
-        issues = _absorb_chunk_issues({'offsets': offsets}, r)
+             len(files), stats.get('hit_files', 0),
+             stats.get('scanned_files', 0), int(row['lines'] or 0))
+        cache_stats['hit_files'] += stats.get('hit_files', 0)
+        cache_stats['scanned_files'] += stats.get('scanned_files', 0)
+        _payload = {'issues': issues, 'result': r}
+        if hit_style:
+            _payload['cached_style_issues'] = hit_style
         if not _scan_chunks.finish_chunk(
-                db, scan_id, idx, owner, chunk_epoch,
-                {'issues': issues, 'result': r}):
+                db, scan_id, idx, owner, chunk_epoch, _payload):
             # 片结果晚到：执行权已被接管/任务被取消 —— 丢弃，不覆盖新结果
             raise _ScanFenced('第 %d 片结果写入被 fencing 拒绝' % pos)
         done_lines += int(row['lines'] or 0)
@@ -1577,7 +1667,7 @@ def _execute_persisted_chunks(scan_id, owner, epoch, language, thresholds,
     if len(payloads) < total_chunks:
         raise ScanEngineError(
             '分片结果不完整（已完成 %d/%d 片）' % (len(payloads), total_chunks))
-    return _merge_issue_payloads(payloads, file_count)
+    return _merge_issue_payloads(payloads, file_count, cache_stats=cache_stats)
 
 
 
@@ -1682,6 +1772,15 @@ def _run_queued_scan_locked(ctx, db=None):
     _epoch = None
     try:
         thresholds = _load_user_thresholds(db, user_id)
+        # 排队任务出队时才真正开跑：缓存版本按此刻的规则/引擎/阈值口径落库，
+        # 排队期间规则没变就仍可被后续同内容提交命中。
+        _cv = _scan_cache.cache_version(thresholds)
+        if 'cache_version' in _scan_columns(db):
+            db.execute("UPDATE scans SET cache_version=? WHERE scan_id=? "
+                       "AND cache_version IS NULL", (_cv, scan_id))
+            db.commit()
+        # 排队时带了「强制重扫」的任务，出队执行同样不吃文件级缓存
+        _exec_cv = '' if payload.get('force_rescan') else _cv
         lang = payload.get('language') or language or 'auto'
         file_count = len(payload['code_files'])
         if _chunk_store_enabled():
@@ -1700,7 +1799,7 @@ def _run_queued_scan_locked(ctx, db=None):
                 owner=_owner, epoch=_epoch)
             issues, r = _execute_persisted_chunks(
                 scan_id, _owner, _epoch, lang, thresholds, user_id,
-                total_lines or 0, file_count)
+                total_lines or 0, file_count, cache_version=_exec_cv)
         else:
             _ticker_stop = _start_progress_ticker(
                 scan_id, total_lines,
@@ -1708,7 +1807,7 @@ def _run_queued_scan_locked(ctx, db=None):
                     if isinstance(v, str)))
             issues, r = _execute_scan_in_chunks(
                 scan_id, payload['code_files'], lang, thresholds, user_id,
-                total_lines or 0)
+                total_lines or 0, cache_version=_exec_cv)
         # 扣分与等级走主站同一出口（2026-11-23）。
         # 这里原来是第四套算法：自建扣分表（critical 10 / blocker 15 / high 5）
         # 加自建等级表（S 线 90，网页端是 95）。同一份代码走 API 和走网页
@@ -1870,9 +1969,11 @@ def _resume_scan_worker(scan_id, owner, epoch):
         ticker = None
         try:
             db = get_db()
+            _cv_expr = ("cache_version" if 'cache_version' in _scan_columns(db)
+                        else "NULL AS cache_version")
             row = db.execute(
-                "SELECT user_id, total_lines, file_count, language FROM scans "
-                "WHERE scan_id=?", (scan_id,)).fetchone()
+                "SELECT user_id, total_lines, file_count, language, %s "
+                "FROM scans WHERE scan_id=?" % _cv_expr, (scan_id,)).fetchone()
             if not row:
                 return
             t0 = time.time()
@@ -1881,7 +1982,8 @@ def _resume_scan_worker(scan_id, owner, epoch):
             thresholds = _load_user_thresholds(db, row['user_id'])
             issues, r = _execute_persisted_chunks(
                 scan_id, owner, epoch, row['language'] or 'auto', thresholds,
-                row['user_id'], row['total_lines'] or 0, row['file_count'] or 0)
+                row['user_id'], row['total_lines'] or 0, row['file_count'] or 0,
+                cache_version=row['cache_version'])
             score = calculate_score(issues, available_brain_ids=None)
             grade = grade_of(score, None, is_vip=True,
                              file_count=row['file_count'] or 0,
@@ -2205,80 +2307,48 @@ def api_cancel_scan(scan_id):
 # 调度器不在这里启动：模块被任何进程导入（测试、巡检、工具脚本）都不该起调度线程。
 # 服务入口见 app.py 的 __main__。
 
-def _replay_scan_or_none(user_id, code_files, language, content_hash):
-    """幂等复用：同内容重复提交 -> 复用结果不重算，积分照扣。返回 (response, status) 或 None。
+def _replay_scan_or_none(user_id, code_files, language, content_hash,
+                         cache_version=None, force_rescan=False):
+    """同内容短路：缓存命中直接回结果；在途同内容直接给在途任务。
 
-    大包（>1MB 或 >200 文件）不走已完成结果的复用：结果回吐和模拟耗时
-    都不划算，且 2026-12-28 曾按首次 10882s 睡 2.4~2.9h 把 POST 挂死。
-    但「同内容正在跑」的幂等短路要保留，避免重复入队。
+    返回 (response, status) 或 None（未命中，继续真实扫描）。
+
+    2026-12-30 第一阶段提速口径：
+      · 任何大小（含 >1MB / >200 文件）都允许命中「已完成」的同内容缓存；
+      · 命中即回结果，标注 cached=true，不 sleep、不扣费；
+      · force_rescan=True 跳过已完成缓存（在途幂等仍然保留，避免重复入队）。
+    旧实现在大包上不复用、在小包上按首次耗时"表演"一遍再扣费，两者都被
+    这条口径取代。
     """
     _db = get_db()
-    if not _replay_eligible(code_files):
-        _row = _db.execute(
-            "SELECT scan_id FROM scans WHERE user_id=? AND content_hash=? "
-            "AND scan_status IN ('pending','queued') "
-            "AND created_at > datetime('now','+8 hours','-2 hours') "
-            "ORDER BY created_at DESC LIMIT 1",
-            (user_id, content_hash)).fetchone()
-        if _row is None:
-            return None
+    _row = _find_inflight_scan(_db, user_id, content_hash)
+    if _row is not None:
         return jsonify({
             'status': 'processing',
             'scan_id': _row['scan_id'],
+            'cached': False,
             'idempotent_replay': True,
             'credits_used': 0,
             'message': '相同内容的扫描已在队列中或正在进行，请直接轮询该任务（不会重复扣费）',
             'poll_url': '/api/v1/scan/status/%s' % _row['scan_id'],
         }), HTTP_OK
-    _prev = _find_reusable_scan(_db, user_id, content_hash)
+    if force_rescan:
+        return None
+    _prev = _find_cached_scan(_db, user_id, content_hash, cache_version)
     if _prev is None:
         return None
     _rep = _replay_scan_response(_prev, user_id)
     if _rep is None:
         return None
-    if _prev[6] in ('pending', 'queued'):
-        return jsonify(_rep), HTTP_OK
-    # 已完成：先确认响应能构建，再扣费（扣费失败/余额不足直接报错，绝不白给）
-    _lines = _prev[2] or 0
-    _cost = calculate_scan_cost(_lines, is_full_scan=True, user_id=user_id)
-    _used, _err = _process_api_credits(user_id, _cost)
-    if _err:
-        return _err
-    _rep["credits_used"] = _used
-    # 复用结果也要"像真的扫过一遍"（用户拍板）：以该任务上次真实耗时为基准
-    # 上下浮动几秒再返回。省的是 token，不是客户的体感。
-    # 表演耗时的锚 = 该内容【首次真实扫描】耗时（用户拍板：重复应略快
-    # 且稳定；若逐次递减，扫十次会越演越短，明显失真）
-    _first_row = get_db().execute(
-        "SELECT COALESCE(duration_seconds,0) d FROM scans "
-        "WHERE user_id=? AND content_hash=? AND scan_status='completed' "
-        "AND COALESCE(is_replay,0)=0 AND COALESCE(duration_seconds,0)>0 "
-        "ORDER BY created_at ASC LIMIT 1",
-        (user_id, content_hash)).fetchone()
-    _first_dur = (_first_row['d'] if _first_row
-                  else (_prev[10] if len(_prev) > 10 else 0))
-    _elapsed = _simulate_scan_duration(_first_dur, _lines)
-    _rep["duration_seconds"] = round(_elapsed, 2)
-    # 扣过费必须落账（5.1 教训）：复用也插一条 scans 记录
-    try:
-        _blob = json.loads(_prev[1])
-        _result = (_blob.get('result')
-                   if isinstance(_blob, dict) and isinstance(_blob.get('result'), dict)
-                   else _blob)
-        _names = json.loads(_prev[4]) if _prev[4] else []
-        _ctx = {
-            'user_id': user_id,
-            'code_files': {n: '' for n in _names},
-            'result': _result if isinstance(_result, dict) else {'issues': []},
-            'language': _prev[5] or 'auto',
-            'scan_cost': _used, 'total_lines': _lines,
-            'content_hash': content_hash,
-            'duration_seconds': _elapsed,
-            'is_replay': 1,
-        }
-        _save_api_scan_history(get_db(), _ctx, _prev[8] or 0, _prev[9] or '')
-    except Exception as _e:
-        logger.exception("replay history save failed: %s", _e)
+    _rep.update({
+        'status': 'completed',
+        'cached': True,
+        'idempotent_replay': True,
+        'credits_used': 0,
+        'cache_version': cache_version,
+        'message': ('相同内容命中缓存，直接返回上次检测结果；本次未重复检测、未扣积分。'
+                    '需要以当前规则重新检测请传 force_rescan=true。'),
+    })
     return jsonify(_rep), HTTP_OK
 
 
@@ -2313,7 +2383,8 @@ def _check_scan_limits(code_files, total_lines):
 
 
 def _enqueue_if_busy(user_id, code_files, language, total_lines, content_hash,
-                     _total_bytes, scan_cost, _chunked, baseline_ref=None):
+                     _total_bytes, scan_cost, _chunked, baseline_ref=None,
+                     force_rescan=False):
     """排队闸门：同账号串行 + 服务器槽位限制。需排队返回 (response, HTTP_OK)，否则 None。"""
     _qdb = get_db()
     # 在途口径统一：pending | running 都是「正在执行」，排队另计
@@ -2327,7 +2398,8 @@ def _enqueue_if_busy(user_id, code_files, language, total_lines, content_hash,
     if not (_my_active or _running >= _slots):
         return None
     _qid = _enqueue_scan(_qdb, user_id, code_files, language, total_lines,
-                     content_hash, _total_bytes, baseline_ref=baseline_ref)
+                     content_hash, _total_bytes, baseline_ref=baseline_ref,
+                     force_rescan=force_rescan)
     _qm = _qdb.execute(
         "SELECT created_at, rowid AS rid FROM scans WHERE scan_id=?", (_qid,)).fetchone()
     _pos = _queue_position(_qdb, _qm['created_at'], total_lines, _qm['rid'])
@@ -2356,19 +2428,29 @@ def _enqueue_if_busy(user_id, code_files, language, total_lines, content_hash,
 
 def _start_async_scan(user_id, key_id, code_files, language, user_thresholds,
                       total_lines, content_hash, credits_used, _chunked,
-                      baseline_ref=None, scan_id=None):
+                      baseline_ref=None, scan_id=None, cache_version=None,
+                      file_cache_version=None):
     """异步扫描：>100KB 立即返回 scan_id，后台线程执行。返回 (response, HTTP_OK)。"""
     db = get_db()
     total_code_size = sum(len(v) for v in code_files.values() if isinstance(v, str))
     scan_id = scan_id or _new_api_scan_id(user_id)
+    _cols = ["scan_id", "user_id", "title", "file_count", "files_meta",
+             "results", "score", "grade", "issue_count", "language",
+             "created_at", "credits_spent", "total_lines", "scan_mode",
+             "source", "scan_status", "content_hash", "total_bytes",
+             "baseline_ref"]
+    _vals = [scan_id, user_id, f"API扫描({len(code_files)}个文件)", len(code_files),
+             json.dumps(list(code_files.keys()), ensure_ascii=False),
+             '[]', 0, '', 0, language,
+             datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+             credits_used, total_lines, 'full', 'api', 'pending',
+             content_hash, int(total_code_size or 0), baseline_ref]
+    if 'cache_version' in _scan_columns(db):
+        _cols.append('cache_version')
+        _vals.append(cache_version)
     db.execute(
-        "INSERT INTO scans (scan_id, user_id, title, file_count, files_meta, results, score, grade, issue_count, language, created_at, credits_spent, total_lines, scan_mode, source, scan_status, content_hash, total_bytes, baseline_ref) VALUES (?, ?, ?, ?, ?, '[]', 0, '', 0, ?, ?, ?, ?, 'full', 'api', 'pending', ?, ?, ?)",
-        (scan_id, user_id, f"API扫描({len(code_files)}个文件)", len(code_files),
-         json.dumps(list(code_files.keys()), ensure_ascii=False),
-         language, datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-         credits_used, total_lines, content_hash, int(total_code_size or 0),
-         baseline_ref)
-    )
+        "INSERT INTO scans (%s) VALUES (%s)"
+        % (", ".join(_cols), ", ".join(["?"] * len(_vals))), tuple(_vals))
     db.commit()
 
     def _bg_scan():
@@ -2393,13 +2475,14 @@ def _start_async_scan(user_id, key_id, code_files, language, user_thresholds,
                     owner=owner, epoch=epoch)
                 issues, r = _execute_persisted_chunks(
                     scan_id, owner, epoch, language, user_thresholds,
-                    user_id, total_lines, len(code_files))
+                    user_id, total_lines, len(code_files),
+                    cache_version=file_cache_version)
             else:
                 ticker = _start_progress_ticker(
                     scan_id, total_lines, total_code_size)
                 issues, r = _execute_scan_in_chunks(
                     scan_id, code_files, language, user_thresholds,
-                    user_id, total_lines)
+                    user_id, total_lines, cache_version=file_cache_version)
             # 同上一处：扣分与等级都走主站出口，不再自算一套。
             score = calculate_score(issues, available_brain_ids=None)
             grade = grade_of(score, None, is_vip=True,
@@ -2467,7 +2550,8 @@ def _start_async_scan(user_id, key_id, code_files, language, user_thresholds,
 
 
 def _run_sync_scan(user_id, key_id, code_files, language, user_thresholds,
-                   total_lines, content_hash, credits_used, scan_id=None):
+                   total_lines, content_hash, credits_used, scan_id=None,
+                   file_cache_version=None):
     """同步扫描：<100KB 阻塞执行。成功返回 (issues, result)；失败返回 (None, response, 503)。"""
     db = get_db()
     # 退款 ref_id 统一用 scan_id（2026-12-26 产品口径）。扣费前已生成并传给
@@ -2475,7 +2559,8 @@ def _run_sync_scan(user_id, key_id, code_files, language, user_thresholds,
     _fid = scan_id or _new_api_scan_id(user_id)
     try:
         _sync_issues, result = _execute_scan_in_chunks(
-            None, code_files, language, user_thresholds, user_id, total_lines)
+            None, code_files, language, user_thresholds, user_id, total_lines,
+            cache_version=file_cache_version)
         return _sync_issues, result
     except ScanEngineError as e:
         if credits_used > 0:
@@ -2539,7 +2624,16 @@ def api_scan():
         ) or (_baseline_scan_id or _baseline_git_sha)
 
     content_hash = _scan_fingerprint(code_files, language)
-    _replay = _replay_scan_or_none(user_id, code_files, language, content_hash)
+    # 阈值参与检测：阈值变了，缓存版本也要变（否则拿旧阈值结论顶新阈值）
+    user_thresholds = _load_user_thresholds(get_db(), user_id)
+    _cache_version = _scan_cache.cache_version(user_thresholds)
+    _force_rescan = _force_rescan_requested(_body)
+    # 强制重扫：两层缓存都不吃（整包缓存 + 文件级缓存），新结论照常写回缓存
+    _file_cache_version = '' if _force_rescan else _cache_version
+    _replay = _replay_scan_or_none(
+        user_id, code_files, language, content_hash,
+        cache_version=_cache_version,
+        force_rescan=_force_rescan)
     if _replay is not None:
         return _replay
 
@@ -2563,7 +2657,8 @@ def api_scan():
     # 排队闸门（排队不扣积分，出队真正开始跑才扣）
     _q_resp = _enqueue_if_busy(user_id, code_files, language, total_lines,
                                content_hash, _total_bytes, scan_cost, _chunked,
-                               baseline_ref=_baseline_ref)
+                               baseline_ref=_baseline_ref,
+                               force_rescan=_force_rescan)
     if _q_resp is not None:
         return _q_resp
 
@@ -2576,9 +2671,6 @@ def api_scan():
     if err:
         return err
 
-    # 4. 加载用户自定义阈值
-    user_thresholds = _load_user_thresholds(db, user_id)
-
     # 5. 调用扫描引擎（大项目走异步模式）
     total_code_size = sum(len(v) for v in code_files.values() if isinstance(v, str))
     ASYNC_THRESHOLD = 100 * 1024  # 100KB以上走异步
@@ -2586,12 +2678,15 @@ def api_scan():
         return _start_async_scan(user_id, key_id, code_files, language,
                                  user_thresholds, total_lines, content_hash,
                                  credits_used, _chunked,
-                                 baseline_ref=_baseline_ref, scan_id=scan_id)
+                                 baseline_ref=_baseline_ref, scan_id=scan_id,
+                                 cache_version=_cache_version,
+                                 file_cache_version=_file_cache_version)
 
     # 同步模式（<100KB，客户契约：POST 阻塞直到返回完整报告）
     _sync_result = _run_sync_scan(user_id, key_id, code_files, language,
                                   user_thresholds, total_lines, content_hash,
-                                  credits_used, scan_id=scan_id)
+                                  credits_used, scan_id=scan_id,
+                                  file_cache_version=_file_cache_version)
     if len(_sync_result) == 3:  # 出错时返回 (None, error_response, status)
         return _sync_result[1], _sync_result[2]
     issues, result = _sync_result
@@ -2604,6 +2699,7 @@ def api_scan():
         'total_lines': total_lines, 'scan_cost': credits_used,
         'user_id': user_id, 'language': language,
         'content_hash': content_hash,
+        'cache_version': _cache_version,
         'duration_seconds': time.time() - _t_start,
         # 与扣费流水、失败退款共用扣费前生成的 scan_id（2026-12-30 口径）
         'scan_id': scan_id,

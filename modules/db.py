@@ -447,6 +447,9 @@ def _create_core_tables(conn):
     # 与服务端幂等迁移共用同一份 DDL，避免新库与老库结构漂移。
     from .scan_chunks import DDL as _SCAN_CHUNKS_DDL
     conn.executescript(_SCAN_CHUNKS_DDL)
+    # 文件级扫描缓存（第一阶段提速，2026-12-30）：按 user+内容指纹+版本存 issues。
+    from .scan_cache import DDL as _SCAN_FILE_CACHE_DDL
+    conn.executescript(_SCAN_FILE_CACHE_DDL)
 
 
 def _create_credit_tables(conn):
@@ -756,6 +759,14 @@ def _run_versioned_migrations(conn):
         ("056_add_scan_chunks_budget_seconds",
          "scan_chunks 增加 budget_seconds 字段（每片引擎预算，秒；老库补列）",
          "ALTER TABLE scan_chunks ADD COLUMN budget_seconds INTEGER DEFAULT 0"),
+        # 057（2026-12-30）：整包同内容缓存的版本留痕。
+        # 只有 cache_version 与当前规则/引擎版本一致的已完成扫描才允许命中；
+        # 老扫描该列为 NULL，缓存查找自然跳过（不会拿旧规则的结论顶新规则）。
+        # 回滚：ALTER TABLE scans DROP COLUMN cache_version（SQLite>=3.35），
+        # 或直接留列不用——读写两侧都有列存在性守卫。
+        ("057_add_scans_cache_version",
+         "scans 增加 cache_version 字段（整包同内容缓存版本；NULL 表示不可命中）",
+         "ALTER TABLE scans ADD COLUMN cache_version TEXT DEFAULT NULL"),
     ]
 
     for mid, desc, sql in migrations:
@@ -855,6 +866,9 @@ def _create_all_indexes(conn):
         # 增量扫描按 commit 找基线：没索引时是全表扫
         'CREATE INDEX IF NOT EXISTS idx_scans_user_commit '
         'ON scans(user_id, ci_commit_sha)',
+        # 整包同内容缓存查找：user + 内容哈希 + 状态 + 版本，缺索引是全表扫
+        'CREATE INDEX IF NOT EXISTS idx_scans_content_cache '
+        'ON scans(user_id, content_hash, scan_status, cache_version)',
     ]
     for _idx_sql in _indexes:
         try:

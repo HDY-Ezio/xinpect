@@ -36,6 +36,8 @@ BATCH_SIZE = 2000            # 每批删多少条
 BATCH_SLEEP_SECONDS = 0.3    # 批间让路
 BUSY_TIMEOUT_MS = 5000       # 抢不到写锁就等 5 秒，不硬撞扫描器
 COMPACT_MIN_FREE_RATIO = 0.25  # 空闲页占比超过这个才值得 VACUUM
+# 文件级扫描缓存保留天数（缓存只是加速，过期的直接删；比报告保留期短）
+FILE_CACHE_RETENTION_DAYS = 14
 
 # 表示「还在跑」的任务状态
 IN_FLIGHT_STATUSES = ('queued', 'pending', 'running', 'scanning', 'starting')
@@ -174,6 +176,34 @@ def _purge_chunk_orphans(website_db_path, dry_run=False):
         conn.close()
 
 
+def _purge_file_cache(website_db_path, dry_run=False, days=None):
+    """清过期的文件级扫描缓存（第一阶段提速，2026-12-30）。
+
+    缓存只是加速：过期直接删，不需要归档。跟着同一轮清理跑，
+    避免「缓存表只增不减」把网站库撑大。
+    """
+    if not website_db_path or not os.path.exists(website_db_path):
+        return 0
+    conn = _connect(website_db_path)
+    try:
+        if not _table_exists(conn, 'scan_file_cache'):
+            return 0
+        keep_days = int(days or FILE_CACHE_RETENTION_DAYS)
+        if dry_run:
+            row = conn.execute(
+                "SELECT count(*) FROM scan_file_cache WHERE created_at < "
+                "datetime('now','localtime', ?)", ('-%d days' % keep_days,)
+            ).fetchone()
+            return int(row[0] or 0) if row else 0
+        try:
+            from . import scan_cache as _scan_cache
+            return int(_scan_cache.purge_expired(conn, days=keep_days) or 0)
+        except Exception:
+            return 0
+    finally:
+        conn.close()
+
+
 def purge(db_path=None, website_db_path=None, now=None, dry_run=False,
           batch_size=BATCH_SIZE, sleep_seconds=BATCH_SLEEP_SECONDS,
           force=False):
@@ -224,6 +254,8 @@ def purge(db_path=None, website_db_path=None, now=None, dry_run=False,
             })
             report['chunk_orphans'] = _purge_chunk_orphans(
                 website_db_path, dry_run=True)
+            report['expired_file_cache_rows'] = _purge_file_cache(
+                website_db_path, dry_run=True)
             report['size_after'] = report['size_before']
             return report
 
@@ -267,6 +299,9 @@ def purge(db_path=None, website_db_path=None, now=None, dry_run=False,
 
     # 网站库的片级残渣：与结果库同一轮清理，避免两套保留策略各自为政
     report['deleted_chunk_orphans'] = _purge_chunk_orphans(
+        website_db_path, dry_run=False)
+    # 文件级缓存过期行：缓存只增不减会把网站库撑大
+    report['deleted_file_cache_rows'] = _purge_file_cache(
         website_db_path, dry_run=False)
 
     report['size_after'] = os.path.getsize(db_path)

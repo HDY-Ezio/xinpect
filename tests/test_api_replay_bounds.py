@@ -1,14 +1,18 @@
 # -*- coding: utf-8 -*-
-"""复用小包/大包边界守卫（2026-12-28）。
+"""整包同内容缓存的边界守卫（2026-12-30 第一阶段提速重写）。
 
-事故：6.45MB / 445 文件的重复提交命中 replay，_simulate_scan_duration
-按首次 10882s 睡 2.4~2.9h，POST 线程被占死，nginx 60s 先回 504。
+历史背景（2026-12-28 事故）：6.45MB / 445 文件的重复提交命中 replay，
+_simulate_scan_duration 按首次 10882s 睡 2.4~2.9h，POST 线程被占死，
+nginx 60s 先回 504，扫描记录还没落库。
 
-覆盖：
-1. 表演耗时封顶 _REPLAY_MAX_SECONDS（45s）
-2. 大包（>1MB 或 >200 文件）不复用已完成结果
-3. 大包重复提交仍在跑时，保留幂等短路且不扣费
-4. 6.45MB 提交在 60s 内被受理（不需要真跑引擎）
+现在的口径（用户拍板）：任何大小命中已完成的同内容扫描都直接回缓存结果，
+标注 cached=true，**不 sleep、不扣费**；force_rescan 跳过缓存。
+事故的根因（replay 睡觉）已经从设计上删除，本文件钉住：
+
+1. 大包命中缓存：不 sleep、不扣费、几秒内返回
+2. 结果版本不一致（cache_version 不同）不命中：不会拿旧规则的结论顶新规则
+3. force_rescan 跳过缓存，走真实扫描提交
+4. 大包重复提交仍在跑时，保留幂等短路且不扣费
 
 跑法：
     pytest tests/test_api_replay_bounds.py -q
@@ -40,14 +44,12 @@ init_db()
 
 from flask import jsonify  # noqa: E402
 
-from modules import api, scoring  # noqa: E402
+from modules import api, scoring, scan_cache  # noqa: E402
 import app as appmod  # noqa: E402  （蓝图在 app.py 注册）
 
 _APP = appmod.app
 
 _KEY = 'xk_' + 'a' * 32
-_BIG_FILES = None
-_BIG_HASH = None
 
 
 @pytest.fixture(autouse=True)
@@ -84,96 +86,132 @@ def _make_user():
     return uid
 
 
-def _big_payload():
-    """445 个文件、约 6.45MB（每文件一行长内容，避免触发 20 万行上限）。"""
-    global _BIG_FILES, _BIG_HASH
-    if _BIG_FILES is None:
-        line = '#' + 'a' * 14500
-        _BIG_FILES = {'f%03d.py' % i: line for i in range(445)}
-        _BIG_HASH = api._scan_fingerprint(_BIG_FILES, 'auto')
-    return _BIG_FILES
+_BIG_CACHE = {}
 
 
-def _insert_scan(uid, scan_id, status, content_hash, duration, results='{"issues":[],"result":{"issues":[]}}'):
+def _big_payload(tag='hit'):
+    """445 个文件、约 6.45MB（每文件一行长内容，避免触发 20 万行上限）。
+
+    每个用例用不同 tag 造内容，避免用例之间互相命中缓存。
+    """
+    if tag not in _BIG_CACHE:
+        line = '#%s' % tag + 'a' * 14500
+        files = {'f%03d.py' % i: line for i in range(445)}
+        _BIG_CACHE[tag] = (files, api._scan_fingerprint(files, 'auto'))
+    return _BIG_CACHE[tag]
+
+
+def _insert_scan(uid, scan_id, status, content_hash, duration,
+                 results='{"issues":[],"result":{"issues":[]}}',
+                 cache_version=None):
     c = _conn()
     c.execute(
         "INSERT INTO scans (scan_id, user_id, title, file_count, files_meta, results, "
         "score, grade, issue_count, language, created_at, credits_spent, total_lines, "
-        "scan_mode, source, scan_status, content_hash, total_bytes, duration_seconds) "
-        "VALUES (?, ?, 't', 1, '[]', ?, 90, 'A', 0, 'auto', ?, 0, 1, 'full', 'api', ?, ?, 1, ?)",
+        "scan_mode, source, scan_status, content_hash, total_bytes, duration_seconds, "
+        "cache_version) "
+        "VALUES (?, ?, 't', 1, '[]', ?, 90, 'A', 0, 'auto', ?, 0, 1, 'full', 'api', "
+        "?, ?, 1, ?, ?)",
         (scan_id, uid, results, datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-         status, content_hash, duration))
+         status, content_hash, duration, cache_version))
     c.commit()
     c.close()
 
 
-def test_replay_target_is_capped_at_45s():
-    for first in (10882, 3600, 300, 46):
-        assert api._replay_target_seconds(first, 133830) <= api._REPLAY_MAX_SECONDS + 1e-6
+def _post(client, files, body_extra=None):
+    body = {'code_files': files, 'language': 'auto'}
+    body.update(body_extra or {})
+    return client.post('/api/v1/scan', json=body, headers={'X-API-Key': _KEY})
 
 
-def test_replay_target_keeps_small_task_semantics():
-    assert api._replay_target_seconds(1, 10) <= 1.0
-    est = api._replay_target_seconds(0, 600)
-    assert 3.0 <= est <= 25.0
+def test_big_pack_cache_hit_is_instant_and_free(monkeypatch):
+    """大包（>1MB / >200 文件）命中已完成同内容缓存：不 sleep、不扣费、几秒返回。"""
+    uid = _make_user()
+    files, big_hash = _big_payload('hit')
+    _insert_scan(uid, 'api_scan_old_big', 'completed', big_hash, 10882,
+                 cache_version=scan_cache.cache_version())
 
-
-def test_simulate_sleeps_at_most_45s(monkeypatch):
     slept = []
     monkeypatch.setattr(api.time, 'sleep', lambda s: slept.append(s))
-    target = api._simulate_scan_duration(10882, 133830)
-    assert target <= api._REPLAY_MAX_SECONDS + 1e-6
-    assert slept and slept[0] <= api._REPLAY_MAX_SECONDS + 1e-6
+
+    with _APP.app_context():
+        before = scoring.get_user_credits(uid)
+
+    t0 = time.time()
+    with _APP.test_client() as client:
+        resp = _post(client, files)
+    elapsed = time.time() - t0
+
+    assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
+    body = resp.get_json()
+    assert body.get('cached') is True, body
+    assert body.get('credits_used') == 0, body
+    assert body.get('replayed_from') == 'api_scan_old_big', body
+    assert not slept, '缓存命中不允许 sleep（2026-12-28 事故根因）：%s' % slept[:3]
+    assert elapsed < 30, '大包缓存命中耗时 %.1fs，超过受理线' % elapsed
+    with _APP.app_context():
+        assert scoring.get_user_credits(uid) == before, '缓存命中扣了积分'
 
 
-def test_replay_eligible_thresholds():
-    assert api._replay_eligible({'a.py': 'x' * 1000}) is True
-    assert api._replay_eligible({'f%03d.py' % i: 'x' * 1000 for i in range(201)}) is False
-    assert api._replay_eligible({'a.py': 'x' * (api._REPLAY_MAX_BYTES + 1)}) is False
-    assert api._replay_eligible(_big_payload()) is False
-
-
-def test_big_pack_skips_completed_replay_and_is_accepted_fast(monkeypatch):
+def test_cache_version_mismatch_does_not_hit(monkeypatch):
+    """版本不一致的旧结果不许命中：必须重新提交真实扫描。"""
     uid = _make_user()
-    files = _big_payload()
-    # 先放一条「已完成、首次耗时 10882s」的同内容记录：旧逻辑会睡 2.4~2.9h
-    _insert_scan(uid, 'api_scan_old_big', 'completed', _BIG_HASH, 10882)
+    files, big_hash = _big_payload('stale')
+    _insert_scan(uid, 'api_scan_stale_version', 'completed', big_hash, 60,
+                 cache_version='v0|old-rules|5.0.0|-')
 
     calls = []
 
     def _fake_start(*a, **kw):
         calls.append(a)
-        return jsonify({'status': 'processing', 'scan_id': 'api_scan_new_big'}), 200
+        return jsonify({'status': 'processing', 'scan_id': 'api_scan_new'}), 200
 
     monkeypatch.setattr(api, '_start_async_scan', _fake_start)
 
-    t0 = time.time()
     with _APP.test_client() as client:
-        resp = client.post('/api/v1/scan',
-                           json={'code_files': files, 'language': 'auto'},
-                           headers={'X-API-Key': _KEY})
-    elapsed = time.time() - t0
+        resp = _post(client, files)
 
     assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
     body = resp.get_json()
-    assert body.get('status') == 'processing'
-    assert not body.get('idempotent_replay')
-    assert calls, '445/6.45MB 应进入真实扫描提交，而不是 replay'
-    assert elapsed < 60, '6.45MB 提交耗时 %.1fs，超过 60s 受理线' % elapsed
+    assert not body.get('cached')
+    assert calls, '版本不一致却命中了缓存，拿旧规则结论顶新规则'
+
+
+def test_force_rescan_skips_cache(monkeypatch):
+    """force_rescan=true 跳过整包缓存，走真实扫描提交。"""
+    uid = _make_user()
+    files, big_hash = _big_payload('force')
+    _insert_scan(uid, 'api_scan_force_old', 'completed', big_hash, 60,
+                 cache_version=scan_cache.cache_version())
+
+    calls = []
+
+    def _fake_start(*a, **kw):
+        calls.append(kw)
+        return jsonify({'status': 'processing', 'scan_id': 'api_scan_forced'}), 200
+
+    monkeypatch.setattr(api, '_start_async_scan', _fake_start)
+
+    with _APP.test_client() as client:
+        resp = _post(client, files, {'force_rescan': True})
+
+    assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
+    body = resp.get_json()
+    assert not body.get('cached'), body
+    assert calls and calls[0].get('file_cache_version') == '', \
+        'force_rescan 必须同时关掉文件级缓存：%r' % (calls,)
 
 
 def test_big_pack_inflight_duplicate_short_circuits_without_charge():
     uid = _make_user()
-    files = _big_payload()
-    _insert_scan(uid, 'api_scan_inflight_big', 'pending', _BIG_HASH, 0)
+    files, big_hash = _big_payload('inflight')
+    _insert_scan(uid, 'api_scan_inflight_big', 'pending', big_hash, 0,
+                 cache_version=scan_cache.cache_version())
 
     with _APP.app_context():
         before = scoring.get_user_credits(uid)
-    body = None
     with _APP.test_client() as client:
-        resp = client.post('/api/v1/scan',
-                           json={'code_files': files, 'language': 'auto'},
-                           headers={'X-API-Key': _KEY})
+        resp = _post(client, files)
         body = resp.get_json()
     assert resp.status_code == 200
     assert body.get('idempotent_replay') is True
