@@ -234,6 +234,26 @@ def test_health_reports_503_when_engine_refuses():
     assert body['scanner']['status'] == 'down'
 
 
+def test_retired_preflight_probe_is_documented():
+    """__preflight__ 已下线：只返回 404，ops 说明里改用 GET /api/v1/scan 探活。
+
+    不要为了「探针能通」重新加一个预检路由；站点存活用公开的 API 说明接口，
+    既不需要鉴权，也不会触发扫描或扣费。
+    """
+    doc = (SITE / 'ops' / 'README.md').read_text(encoding='utf-8')
+    assert 'GET /api/v1/scan' in doc, 'ops 说明没写新的官网探针'
+    assert '__preflight__' in doc and '404' in doc, \
+        'ops 说明没写 __preflight__ 已下线且返回 404'
+
+    from app import app as flask_app
+    with flask_app.test_client() as c:
+        assert c.get('/__preflight__').status_code == 404, \
+            '__preflight__ 不应再提供预检响应'
+        r = c.get('/api/v1/scan')
+        assert r.status_code == 200, 'GET /api/v1/scan 探针不可用'
+        assert (r.get_json() or {}).get('endpoint') == '/api/v1/scan'
+
+
 def test_monitor_skips_restart_while_scans_running():
     """巡检重启会掐断进程里正在跑的任务，有在途任务时不许动手。"""
     src = (SITE / 'monitoring' / 'xinpect_monitor.py').read_text(encoding='utf-8')

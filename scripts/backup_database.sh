@@ -9,7 +9,9 @@ set -uo pipefail
 
 # ======================== 配置 ========================
 DB_PATH="/opt/xinpect-website/xinpect.db"
-BACKUP_DIR="/opt/xinpect-website/backups/database"
+# 允许环境变量覆盖备份落盘目录（测试、迁移备份盘、自定义安装路径）。
+# 默认值保持生产路径不变，避免升级脚本时改变既有备份位置。
+BACKUP_DIR="${BACKUP_DIR:-/opt/xinpect-website/backups/database}"
 LOG_DIR="/opt/xinpect-website/logs"
 DATE=$(date +%Y%m%d_%H%M%S)
 BACKUP_FILE="${BACKUP_DIR}/xinpect_backup_${DATE}.db.gz"

@@ -182,6 +182,39 @@ def test_unreadable_crontab_is_not_reported_as_green():
     assert problems and any('读不到' in p for p in problems), problems
 
 
+def test_backup_dir_can_be_overridden_by_env():
+    """备份目录必须能被环境变量覆盖，默认生产路径不变。
+
+    2026-12-30 巡检整改：BACKUP_DIR 写死后，备份盘迁移/测试只能改脚本，
+    容易把生产路径一起改坏。现在默认值保持 /opt，显式传 BACKUP_DIR 才覆盖。
+    """
+    site = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(site, 'scripts', 'backup_database.sh')
+    src = open(path, encoding='utf-8').read()
+    line = next((ln.strip() for ln in src.splitlines()
+                 if ln.strip().startswith('BACKUP_DIR=')), '')
+    assert ':-' in line and '/opt/xinpect-website/backups/database' in line, \
+        'BACKUP_DIR 没有做成可覆盖的默认值：%r' % line
+
+    # 语法自检
+    r = subprocess.run(['bash', '-n', path], capture_output=True, text=True)
+    assert r.returncode == 0, '备份脚本语法错误：%s' % r.stderr[-400:]
+
+    code = 'set -u\n%s\nprintf %%s "$BACKUP_DIR"' % line
+    env = dict(os.environ)
+    env['BACKUP_DIR'] = '/tmp/xp-custom-backup'
+    r = subprocess.run(['bash', '-c', code], env=env,
+                       capture_output=True, text=True)
+    assert r.stdout == '/tmp/xp-custom-backup', \
+        'BACKUP_DIR 覆盖没生效：%r' % r.stdout
+
+    env.pop('BACKUP_DIR')
+    r = subprocess.run(['bash', '-c', code], env=env,
+                       capture_output=True, text=True)
+    assert r.stdout == '/opt/xinpect-website/backups/database', \
+        '不传环境变量时应保持生产默认：%r' % r.stdout
+
+
 def main():
     problems = check_jobs()
     total = len(JOBS)
