@@ -174,6 +174,7 @@ if ! /usr/bin/python3 -c "import pytest" 2>/dev/null; then
         test_scan_chunk_yield.py \
         test_dispatcher_import_safety.py \
         test_backend_batch_20261228.py \
+        test_credit_ref_id_and_repair.py \
         test_findings_trust.py \
         test_multi_chunk_heartbeat.py \
         test_product_policy_batch.py \
@@ -240,6 +241,7 @@ else
         tests/test_scan_chunk_yield.py \
         tests/test_dispatcher_import_safety.py \
         tests/test_backend_batch_20261228.py \
+        tests/test_credit_ref_id_and_repair.py \
         tests/test_findings_trust.py \
         tests/test_multi_chunk_heartbeat.py \
         tests/test_product_policy_batch.py \
