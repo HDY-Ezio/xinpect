@@ -30,8 +30,8 @@ JOBS = [
      '/opt/xinpect-backups/backup.log', 26 * H, 50),
 
     ('数据库每日备份', 'ubuntu',
-     'scripts/backup_database.sh',
-     '/opt/xinpect-website/backups/backup.log', 26 * H, 50),
+     '/opt/xinpect-ops/bin/backup_db.sh',
+     '/var/log/xinpect/db_backup.log', 26 * H, 50),
 
     ('本机体检(5分)', 'root',
      'xinpect_monitor.py',
