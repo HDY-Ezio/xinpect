@@ -12,64 +12,64 @@
 
     <!-- 推荐数据 -->
     <div class="grid-2" style="gap:16px;margin-bottom:24px;">
-        <div style="background:var(--card-bg,var(--color-bg-primary));border:1px solid var(--border-color,var(--color-v-e2e8f0));border-radius:16px;padding:24px;text-align:center;">
-            <div style="font-size:36px;font-weight:700;color: var(--color-warning);">{{ referral_stats.referred_count }}</div>
-            <div style="font-size:13px;color:var(--text-muted,var(--color-v-64748b));margin-top:4px;">已推荐好友</div>
+        <div style="background:var(--card-bg,var(--color-bg-primary));border:1px solid var(--border-color,var(--color-v-e9e7e3));border-radius:16px;padding:24px;text-align:center;">
+            <div style="font-size:36px;font-weight:700;color: var(--color-warning-ink);">{{ referral_stats.referred_count }}</div>
+            <div style="font-size:13px;color:var(--text-muted,var(--color-v-76726e));margin-top:4px;">已推荐好友</div>
         </div>
-        <div style="background:var(--card-bg,var(--color-bg-primary));border:1px solid var(--border-color,var(--color-v-e2e8f0));border-radius:16px;padding:24px;text-align:center;">
-            <div style="font-size:36px;font-weight:700;color: var(--color-warning);">{{ referral_stats.total_reward_credits }}</div>
-            <div style="font-size:13px;color:var(--text-muted,var(--color-v-64748b));margin-top:4px;">累计获得积分</div>
+        <div style="background:var(--card-bg,var(--color-bg-primary));border:1px solid var(--border-color,var(--color-v-e9e7e3));border-radius:16px;padding:24px;text-align:center;">
+            <div style="font-size:36px;font-weight:700;color: var(--color-warning-ink);">{{ referral_stats.total_reward_credits }}</div>
+            <div style="font-size:13px;color:var(--text-muted,var(--color-v-76726e));margin-top:4px;">累计获得积分</div>
         </div>
     </div>
 
     <!-- 推荐链接区域 -->
-    <div style="background:var(--card-bg,var(--color-bg-primary));border:1px solid var(--border-color,var(--color-v-e2e8f0));border-radius:16px;padding:24px;margin-bottom:24px;">
+    <div style="background:var(--card-bg,var(--color-bg-primary));border:1px solid var(--border-color,var(--color-v-e9e7e3));border-radius:16px;padding:24px;margin-bottom:24px;">
         <h2 style="font-size:16px;font-weight:700;margin:0 0 16px;">你的专属推荐</h2>
 
         <!-- 推荐码 -->
         <div style="margin-bottom:16px;">
-            <label style="font-size:12px;color:var(--text-muted,var(--color-v-64748b));display:block;margin-bottom:6px;">推荐码</label>
+            <label style="font-size:12px;color:var(--text-muted,var(--color-v-76726e));display:block;margin-bottom:6px;">推荐码</label>
             <div style="display:flex;gap:8px;align-items:center;">
-                <div style="flex:1;background:var(--bg-secondary,var(--color-v-f1f5f9));border:1px solid var(--border-color,var(--color-v-e2e8f0));border-radius:10px;padding:12px 16px;font-family:monospace;font-size:20px;font-weight:700;letter-spacing:4px;color: var(--color-metal-gold-bright);" id="ref-code">{{ referral_code }}</div>
+                <div style="flex:1;background:var(--bg-secondary,var(--color-v-f6f4f0));border:1px solid var(--border-color,var(--color-v-e9e7e3));border-radius:10px;padding:12px 16px;font-family:monospace;font-size:20px;font-weight:700;letter-spacing:4px;color: var(--color-metal-gold-bright);" id="ref-code">{{ referral_code }}</div>
                 <button onclick="_cp('ref-code','推荐码已复制')" style="padding:12px 16px;background:var(--color-metal-gold-deep);color: var(--color-text-inverse);border:none;border-radius:10px;cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap;">复制</button>
             </div>
         </div>
 
         <!-- 推荐链接 -->
         <div style="margin-bottom:16px;">
-            <label style="font-size:12px;color:var(--text-muted,var(--color-v-64748b));display:block;margin-bottom:6px;">推荐链接</label>
+            <label style="font-size:12px;color:var(--text-muted,var(--color-v-76726e));display:block;margin-bottom:6px;">推荐链接</label>
             <div style="display:flex;gap:8px;align-items:center;">
-                <div id="ref-link" style="flex:1;background:var(--bg-secondary,var(--color-v-f1f5f9));border:1px solid var(--border-color,var(--color-v-e2e8f0));border-radius:10px;padding:12px 16px;font-size:13px;color:var(--color-text-inverse);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ request.host_url }}register?ref={{ referral_code }}</div>
-                <button onclick="_cp('ref-link','链接已复制')" style="padding:12px 16px;background:var(--color-bg-primary);color: var(--color-warning);border:1px solid var(--color-metal-gold);border-radius:10px;cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap;">复制链接</button>
+                <div id="ref-link" style="flex:1;background:var(--bg-secondary,var(--color-v-f6f4f0));border:1px solid var(--border-color,var(--color-v-e9e7e3));border-radius:10px;padding:12px 16px;font-size:13px;color:var(--color-text-inverse);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ request.host_url }}register?ref={{ referral_code }}</div>
+                <button onclick="_cp('ref-link','链接已复制')" style="padding:12px 16px;background:var(--color-bg-primary);color: var(--color-warning-ink);border:1px solid var(--color-metal-gold);border-radius:10px;cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap;">复制链接</button>
             </div>
         </div>
 
         <!-- 一键分享 -->
-        <button onclick="_cpPitch()" style="width:100%;padding:14px;background:var(--color-v-1e40af);color: var(--color-text-inverse);border:none;border-radius:12px;cursor:pointer;font-weight:600;font-size:14px;">&#128231; 一键复制推荐语</button>
+        <button onclick="_cpPitch()" style="width:100%;padding:14px;background:var(--color-v-803408);color: var(--color-text-inverse);border:none;border-radius:12px;cursor:pointer;font-weight:600;font-size:14px;">&#128231; 一键复制推荐语</button>
     </div>
 
     <!-- 奖励规则 -->
-    <div style="background:var(--card-bg,var(--color-bg-primary));border:1px solid var(--border-color,var(--color-v-e2e8f0));border-radius:16px;padding:24px;margin-bottom:24px;">
+    <div style="background:var(--card-bg,var(--color-bg-primary));border:1px solid var(--border-color,var(--color-v-e9e7e3));border-radius:16px;padding:24px;margin-bottom:24px;">
         <h2 style="font-size:16px;font-weight:700;margin:0 0 16px;">&#127873; 双向奖励规则</h2>
-        <div style="font-size:13px;color:var(--text-muted,var(--color-v-64748b));line-height:1.8;">
-            <p style="margin:0 0 8px;">&#9989; <strong>好友福利：</strong>通过你的链接注册，好友立得 <strong style="color: var(--color-warning);">50 积分</strong></p>
+        <div style="font-size:13px;color:var(--text-muted,var(--color-v-76726e));line-height:1.8;">
+            <p style="margin:0 0 8px;">&#9989; <strong>好友福利：</strong>通过你的链接注册，好友立得 <strong style="color: var(--color-warning-ink);">50 积分</strong></p>
             <p style="margin:0 0 12px;">&#9889; <strong>你的奖励：</strong>好友首次充值，你获得积分奖励</p>
             <table style="width:100%;border-collapse:collapse;font-size:13px;">
-                <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e2e8f0));">
+                <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e9e7e3));">
                     <td style="padding:8px 0;color:var(--text-muted);">好友购买月卡</td>
-                    <td style="padding:8px 0;text-align:right;font-weight:700;color: var(--color-warning);">+100 积分</td>
+                    <td style="padding:8px 0;text-align:right;font-weight:700;color: var(--color-warning-ink);">+100 积分</td>
                 </tr>
-                <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e2e8f0));">
+                <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e9e7e3));">
                     <td style="padding:8px 0;color:var(--text-muted);">好友购买季卡</td>
-                    <td style="padding:8px 0;text-align:right;font-weight:700;color: var(--color-warning);">+300 积分</td>
+                    <td style="padding:8px 0;text-align:right;font-weight:700;color: var(--color-warning-ink);">+300 积分</td>
                 </tr>
-                <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e2e8f0));">
+                <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e9e7e3));">
                     <td style="padding:8px 0;color:var(--text-muted);">好友购买半年卡</td>
-                    <td style="padding:8px 0;text-align:right;font-weight:700;color: var(--color-warning);">+800 积分</td>
+                    <td style="padding:8px 0;text-align:right;font-weight:700;color: var(--color-warning-ink);">+800 积分</td>
                 </tr>
                 <tr>
                     <td style="padding:8px 0;color:var(--text-muted);">好友购买年卡</td>
-                    <td style="padding:8px 0;text-align:right;font-weight:700;color: var(--color-warning);">+2000 积分</td>
+                    <td style="padding:8px 0;text-align:right;font-weight:700;color: var(--color-warning-ink);">+2000 积分</td>
                 </tr>
             </table>
         </div>
@@ -102,7 +102,7 @@ function _cpPitch() {
 }
 function _toast(msg) {
     var t = document.createElement('div');
-    t.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);background:var(--color-success);color:var(--color-text-inverse);padding:10px 20px;border-radius:8px;font-size:14px;z-index:10000;box-shadow:0 4px 12px rgba(0,0,0,.15);';
+    t.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);background:var(--color-success);color:var(--color-text-inverse);padding:10px 20px;border-radius:8px;font-size:14px;z-index:10000;box-shadow:0 4px 12px rgba(43,38,34,.15);';
     t.textContent = msg;
     document.body.appendChild(t);
     setTimeout(function() { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; }, 2000);

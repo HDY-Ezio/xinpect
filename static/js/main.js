@@ -174,7 +174,7 @@ window.fetch = function(url, options = {}) {
 
         window.addEventListener('scroll', function() {
             if (window.scrollY > 10) {
-                navbar.style.boxShadow = '0 2px 20px rgba(0,0,0,0.3)';
+                navbar.style.boxShadow = '0 2px 20px rgba(43,38,34,0.3)';
             } else {
                 navbar.style.boxShadow = 'none';
             }
@@ -684,7 +684,7 @@ window.fetch = function(url, options = {}) {
             // XSS防护：对用户可控数据做转义
             var safeAmount = escapeHtml(String(amount || 0));
             var safeQrUrl = qrUrl ? escapeHtml(qrUrl) : '';
-            var modalHtml = '<div id="pay-modal" style="position:fixed;inset:0;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;z-index:1000;">' +
+            var modalHtml = '<div id="pay-modal" style="position:fixed;inset:0;background:var(--color-v-rgba-2b2622-70);display:flex;align-items:center;justify-content:center;z-index:1000;">' +
                 '<div class="payment-modal">' +
                 '<h3 style="font-size:18px;margin-bottom:8px;">扫码支付</h3>' +
                 '<p style="color:var(--text-secondary);font-size:14px;margin-bottom:16px;">支付金额：<strong style="color:var(--accent-steel);font-size:24px;">¥' + safeAmount + '</strong></p>' +
@@ -752,7 +752,7 @@ window.fetch = function(url, options = {}) {
         var msg = document.createElement('div');
         msg.className = 'flash-message ' + type;
         msg.textContent = message;
-        msg.style.boxShadow = '0 4px 12px rgba(0,0,0,0.3)';
+        msg.style.boxShadow = '0 4px 12px rgba(43,38,34,0.3)';
         container.appendChild(msg);
 
         setTimeout(function() {
@@ -785,7 +785,7 @@ window.fetch = function(url, options = {}) {
             btn.textContent = '✅ 已复制';
             btn.style.background = 'var(--success)';
             btn.style.borderColor = 'var(--success)';
-            btn.style.color = '#fff';
+            btn.style.color = '#FFFDF9';
             setTimeout(function() {
                 btn.textContent = originalText;
                 btn.style.background = '';
@@ -1043,7 +1043,7 @@ window.fetch = function(url, options = {}) {
         
         var toast = document.createElement('div');
         toast.id = 'error-toast';
-        toast.innerHTML = '<div style="position:fixed;bottom:24px;right:24px;background:#1e293b;color:#fff;padding:16px 20px;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.2);z-index:999999;max-width:360px;font-size:14px;line-height:1.6;animation:slideInUp .3s ease;">' +
+        toast.innerHTML = '<div style="position:fixed;bottom:24px;right:24px;background:var(--color-v-2c2824);color:var(--color-v-fffdf9);padding:16px 20px;border-radius:12px;box-shadow:0 8px 32px var(--color-v-rgba-2b2622-20);z-index:999999;max-width:360px;font-size:14px;line-height:1.6;animation:slideInUp .3s ease;">' +
             '<div style="display:flex;align-items:flex-start;gap:12px;">' +
             '<span style="font-size:20px;">⚠️</span>' +
             '<div>' +
@@ -1051,7 +1051,7 @@ window.fetch = function(url, options = {}) {
             '<div style="opacity:.85;font-size:13px;">' + (message || '我们已收到错误报告，技术团队正在处理中。请稍后再试。') + '</div>' +
             '<div style="margin-top:8px;opacity:.6;font-size:12px;">错误已自动上报，无需额外操作</div>' +
             '</div>' +
-            '<button onclick="this.closest(\'#error-toast\').remove()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;opacity:.6;padding:0;line-height:1;">×</button>' +
+            '<button onclick="this.closest(\'#error-toast\').remove()" style="background:none;border:none;color:var(--color-v-fffdf9);font-size:18px;cursor:pointer;opacity:.6;padding:0;line-height:1;">×</button>' +
             '</div></div>';
         document.body.appendChild(toast);
         
@@ -1113,14 +1113,14 @@ window.fetch = function(url, options = {}) {
         var notification = document.createElement('div');
         notification.id = 'fix-notification';
         notification.innerHTML = 
-            '<div style="position:fixed;top:0;left:0;right:0;z-index:999998;background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:16px 24px;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,.15);animation:slideDown .4s ease;">' +
+            '<div style="position:fixed;top:0;left:0;right:0;z-index:999998;background:linear-gradient(135deg,var(--color-v-1eb887),var(--color-v-18956e));color:var(--color-v-fffdf9);padding:16px 24px;text-align:center;box-shadow:0 4px 20px var(--color-v-rgba-2b2622-15);animation:slideDown .4s ease;">' +
             '<div style="display:flex;align-items:center;justify-content:center;gap:12px;max-width:600px;margin:0 auto;">' +
             '<span style="font-size:24px;">✅</span>' +
             '<div style="text-align:left;">' +
             '<div style="font-weight:700;font-size:15px;">问题已修复</div>' +
             '<div style="font-size:13px;opacity:.9;margin-top:2px;">' + message + '</div>' +
             '</div>' +
-            '<button onclick="this.closest(\'#fix-notification\').remove()" style="background:rgba(255,255,255,.2);border:none;color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">×</button>' +
+            '<button onclick="this.closest(\'#fix-notification\').remove()" style="background:var(--color-v-rgba-fffdf9-20);border:none;color:var(--color-v-fffdf9);width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">×</button>' +
             '</div></div>';
         
         document.body.appendChild(notification);

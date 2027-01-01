@@ -37,7 +37,7 @@
         {% if issue['severity'] in ('critical', 'high') %}
         <span style="padding:3px 12px;border-radius:100px;font-size:12px;font-weight:600;background:var(--color-cool-surface);color:var(--color-danger);border:1px solid var(--color-danger);">{{ issue['severity_label'] }}</span>
         {% else %}
-        <span style="padding:3px 12px;border-radius:100px;font-size:12px;font-weight:600;background:var(--color-cool-surface);color:var(--color-warning);border:1px solid var(--color-warning);">{{ issue['severity_label'] }}</span>
+        <span style="padding:3px 12px;border-radius:100px;font-size:12px;font-weight:600;background:var(--color-cool-surface);color: var(--color-warning-ink);border:1px solid var(--color-warning);">{{ issue['severity_label'] }}</span>
         {% endif %}
         <code style="font-size:12px;color:var(--text-muted);font-family:var(--font-v-jetbrains-mono-64a8d5);">{{ issue['rule_id'] }}</code>
         <span style="font-size:12px;color:var(--text-muted);">{{ issue['brain_name'] }}</span>

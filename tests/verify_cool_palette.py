@@ -50,11 +50,38 @@ def parse_color(value):
 
 
 def is_cool(value):
-    """冷色判据：蓝 >= 红（无彩 / 白 / 银灰允许，暖色红>蓝判 False）。"""
+    """旧冷色判据（2026-11-08 口径，保留给历史用例）：蓝 >= 红。"""
     c = parse_color(value)
     if c is None:
         return True
     return c[2] >= c[0]
+
+
+def resolve_var(value, decls, depth=0):
+    """把 var(--x) 解析成 tokens.css 里的真实值（最多 5 层）。"""
+    if depth > 5 or not value:
+        return value
+    m = re.match(r"\s*var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)\s*$", value)
+    if not m:
+        return value
+    got = decls.get(m.group(1))
+    if got:
+        return resolve_var(got.strip(), decls, depth + 1)
+    return resolve_var((m.group(2) or "").strip(), decls, depth + 1)
+
+
+def is_forbidden(value, decls=None):
+    """2027-01-01 新红线：冷色（蓝 > 红）、纯白、纯黑一律不许做装饰色。
+
+    老板拍板的暖色板里，深蓝 #1A2A44、藏青、纯黑、纯白、银灰都是忌神金水冷色。
+    """
+    v = resolve_var(value, decls or {})
+    c = parse_color(v or "")
+    if c is None:
+        return False
+    if c == (255, 255, 255) or c == (0, 0, 0):
+        return True
+    return c[2] > c[0]
 
 
 def contrast_ratio(fg, bg):
@@ -99,8 +126,8 @@ def check_static(site: Path):
     if len(cool_vars) < 8:
         errors.append(f"G1 冷光变量太少({len(cool_vars)})，疑似氛围层色板被删")
     for k, v in sorted(cool_vars.items()):
-        if not is_cool(v):
-            errors.append(f"G1 装饰色 {k}={v.strip()} 是暖色，踩了红橙/土黄红线")
+        if is_forbidden(v, decls):
+            errors.append(f"G1 装饰色 {k}={v.strip()} 是冷色/纯白/纯黑，踩了 2027-01-01 红线")
 
     # G2 功能状态色必须还在（提醒不许被「收干净」收掉）
     for k in STATUS_COLORS:
@@ -150,8 +177,8 @@ def check_static(site: Path):
         m = re.search(re.escape(key) + r"\s*:\s*([^;]+);", t)
         if not m:
             errors.append(f"G5 {p.name} 找不到 {key}")
-        elif not is_cool(m.group(1)):
-            errors.append(f"G5 {p.name} 的 {key}={m.group(1).strip()} 是暖色装饰主色")
+        elif is_forbidden(m.group(1), decls):
+            errors.append(f"G5 {p.name} 的 {key}={m.group(1).strip()} 是冷色装饰主色")
 
     # G6 独立页挂载一致：挂了 tokens.css 的独立页必须挂 cool-fx.css，
     #    除非页面自带首页招牌（codeflow + scanline 自证），不算路径白名单。
@@ -284,8 +311,8 @@ def check_render(base_url):
                     else:
                         errors.append(f"G8 {tag} 按钮色值取不到 bg={r['btnBG']} fg={r['btnFG']}")
                     bodyc = parse_color(r["bodyBG"] or "")
-                    if bodyc and not is_cool(r["bodyBG"] or ""):
-                        errors.append(f"G8 {tag} 页面底色是暖色 {r['bodyBG']}")
+                    if bodyc and is_forbidden(r["bodyBG"] or ""):
+                        errors.append(f"G8 {tag} 页面底色是冷色/纯白 {r['bodyBG']}")
                     print(f"    {tag} btn={r['btnBG']} 对比度="
                           f"{(round(contrast_ratio(fg, bg), 2) if bg and fg else '?')} "
                           f"bottom={r['rect']['bottom']:.0f} 遮挡={r['occluded']}")
@@ -310,12 +337,12 @@ def check_render(base_url):
                     if not r:
                         errors.append("G8 首页找不到主按钮，等于没检查换色")
                     else:
-                        if not is_cool(r["bg"] or ""):
-                            errors.append(f"G8 首页主按钮仍是暖色 {r['bg']}")
+                        if is_forbidden(r["bg"] or ""):
+                            errors.append(f"G8 首页主按钮是冷色/纯白/纯黑 {r['bg']}")
                         bg, fg = parse_color(r["bg"] or ""), parse_color(r["fg"] or "")
                         if bg and fg and contrast_ratio(fg, bg) < 4.5:
                             errors.append("G8 首页主按钮对比度不足 4.5:1")
-                        print(f"    首页按钮 bg={r['bg']} 冷色={is_cool(r['bg'] or '')}")
+                        print(f"    首页按钮 bg={r['bg']} 禁用色={is_forbidden(r['bg'] or '')}")
             except Exception as e:
                 errors.append(f"G8 首页渲染异常 {type(e).__name__}: {e}"[:180])
             finally:
@@ -431,20 +458,20 @@ def self_test():
     case("I 功能提醒色被删必须判红", lambda d: edit(
         d, "static/css/tokens.css",
         lambda t: t.replace("--color-danger:#F5222D;", "")), True)
-    case("J 两页介绍主色改回橙必须判红", lambda d: edit(
+    case("J 两页介绍主色改回冷色必须判红", lambda d: edit(
         d, "static/pages/product.html",
-        lambda t: t.replace("--primary:#3E5C8A", "--primary:#FF6B35")), True)
-    case("K 首页主按钮改回棕必须判红", lambda d: edit(
+        lambda t: t.replace("--primary:#3E5C8A", "--primary:#1A2A44")), True)
+    case("K 首页主按钮改回冷色必须判红", lambda d: edit(
         d, "templates/index.html",
-        lambda t: t.replace("--accent:#3E5C8A", "--accent:#a45f33")), True)
+        lambda t: t.replace("--accent:#3E5C8A", "--accent:#1A2A44")), True)
     case("L 独立页漏挂氛围层必须判红", lambda d: edit(
         d, "templates/p0.html",
         lambda t: t.replace('<link rel="stylesheet" href="/static/css/cool-fx.css?v=20261108">\n', '')), True)
 
     # 纯函数造坏：色相 / 对比度 / 视口
     fn_cases = [
-        ("M 纯函数 暖色必须判红", not is_cool("#FF6B35")),
-        ("N 纯函数 银蓝必须判绿", is_cool("#3E5C8A")),
+        ("M 纯函数 冷色必须判红", is_forbidden("#1A2A44")),
+        ("N 纯函数 暖色必须判绿", not is_forbidden("#E8590C")),
         ("O 纯函数 对比度不足必须判红", contrast_ratio((255, 255, 255), (250, 250, 250)) < 4.5),
         ("P 纯函数 藏青白字必须判绿", contrast_ratio((255, 255, 255), (26, 43, 74)) >= 4.5),
         ("Q 纯函数 按钮出屏必须判红", not in_view(684, 640)),
@@ -472,10 +499,10 @@ def main():
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
-        print("=== 冷光质感 / 装饰色红线守卫自检（临时最小样本）===")
+        print("=== 暖光质感 / 装饰色红线守卫自检（临时最小样本）===")
         return self_test()
     site = Path(a.root)
-    print(f"=== 冷光质感守卫 站点={site} ===")
+    print(f"=== 暖光质感守卫 站点={site} ===")
     errors = check_static(site)
     if not a.no_render:
         print("  -- 真浏览器取计算样式 --")
@@ -483,9 +510,9 @@ def main():
     for e in errors:
         print(f"  [FAIL] {e}")
     if errors:
-        print(f"\n❌ 冷光质感守卫失败: {len(errors)} 条")
+        print(f"\n❌ 暖光质感守卫失败: {len(errors)} 条")
         return 1
-    print("\n✅ 冷光质感守卫通过: 装饰全冷色、提醒留着、不挡内容、按钮在首屏")
+    print("\n✅ 暖光质感守卫通过: 装饰无冷色/纯白/纯黑、提醒留着、不挡内容、按钮在首屏")
     return 0
 
 

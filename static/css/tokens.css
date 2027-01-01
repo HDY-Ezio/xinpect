@@ -1,4 +1,9 @@
-/* 煋鉴官网设计变量：唯一事实来源，2026-11-06 由字面量自动收敛生成。
+/* 煋鉴官网设计变量：唯一事实来源。
+   2026-11-06 由字面量自动收敛生成；2027-01-01 按老板新配色全量换暖色板：
+   品牌 #E8590C / CTA #F03E3E / 通过 #12B886 / 警示 #F59F00 / 浅底 #FAF7F2 / 深底 #2B2622，
+   深蓝、藏青、纯黑、纯白、银灰一律不再出现。
+   值名 token（--color-v-<hex> / --color-v-rgba-* / --color-v-f<hash>）在换色板时按新值重命名或重指向，
+   哈希名（--color-v-f*）保留原名只改值（历史引用与 tests/test_mobile_responsive.py 依赖它）。
    一个值一个变量，变量名按值确定性生成；值不可手改，改色只改这里。
    首页/后台等自带样式的独立模板也加载本文件，避免变量找不到定义。
    新增颜色请先在这里找同名值，不要回写裸字面量，守卫会判红。 */
@@ -7,50 +12,47 @@
     /* === Color Tokens === */
     /* Surfaces - 浅色系
        层级：页面(page) → 卡片(card) → 浮层(raised) → 内嵌(inset)。
-       白/页 = 1.095、白/内嵌 = 1.165，三级各自看得见。
-       bg-primary 保持 #FFFFFF 只当「白」，不再兼职页面底色；
-       正文反过来用的白色一律走 --color-text-inverse。 */
-    --color-surface-page: #F1F5FA;
-    --color-surface-card: #FFFFFF;
-    --color-surface-raised: #FFFFFF;
-    --color-surface-inset: #E9EEF6;
-    --color-surface-hover: #E4EBF5;
+       2027-01-01 换暖色板：页底 #FAF7F2 / 卡片 #FFFDF9（暖白，不用纯白）/ 内嵌 #F2EBE0，
+       三级靠「暖白面 + 暖边框 + 暖投影」拉开，不再靠冷白与藏青。
+       bg-primary 只当「暖白面」，不兼职页面底色；深底上的反白字一律走 --color-text-inverse。 */
+    --color-surface-page: #FAF7F2;
+    --color-surface-card: #FFFDF9;
+    --color-surface-raised: #FFFDF9;
+    --color-surface-inset: #F2EBE0;
+    --color-surface-hover: #F5EEE3;
     /* 加载遮罩：压住内容但仍看得见底下，是面的半透明状态 */
-    --color-surface-veil: rgba(255,255,255,0.72);
+    --color-surface-veil: rgba(250,247,242,0.72);
 
-    --color-bg-primary: #FFFFFF;
-    --color-bg-secondary: #1A2B4A;
-    --color-bg-tertiary: #E9EEF6;
-    --color-bg-card: #FFFFFF;
-    --color-bg-hover: #E4EBF5;
-    --color-bg-white: #FFFFFF;
+    --color-bg-primary: #FFFDF9;
+    --color-bg-secondary: #2B2622;
+    --color-bg-tertiary: #F2EBE0;
+    --color-bg-card: #FFFDF9;
+    --color-bg-hover: #F5EEE3;
+    --color-bg-white: #FFFDF9;
 
     /* Text - 深蓝主色 + 灰色次要 */
-    --color-text-primary: #1A2B4A;
-    --color-text-secondary: #54637A;
-    --color-text-muted: #5E6B82;
-    --color-text-tertiary: #637087;
+    --color-text-primary: #2B2622;
+    --color-text-secondary: #5F554C;
+    --color-text-muted: #6E6358;
+    --color-text-tertiary: #7A6E62;
     /* 深色块上的白字，别再用 bg-primary 兼职 */
-    --color-text-inverse: #FFFFFF;
+    --color-text-inverse: #FAF7F2;
     /* 深底（藏青）上反白字的次要层级：两档就够，别按色值一档档抄 */
-    --color-text-inverse-soft: rgba(255,255,255,0.78);   /* 副标题/正文/次要按钮字 */
-    --color-text-inverse-muted: rgba(255,255,255,0.62);  /* 面包屑/元信息 */
+    --color-text-inverse-soft: rgba(250,247,242,0.80);   /* 副标题/正文/次要按钮字 */
+    --color-text-inverse-muted: rgba(250,247,242,0.64);  /* 面包屑/元信息 */
     /* 深底上的辅助标注（行号、指标标签）：要够得着 4.5，但不能抢内容。
        2026-12-06 整改：原来行号用 --color-v-3f5370（on #0d1117 仅 2.42）、
        指标标签用 --color-v-5b7ba6（on #0d1729 仅 4.12），守卫判红 14 项。
-       不能直接改那两个 --color-v-*：它们是按色值自动生成的表，且 5b7ba6
-       同时被 .hero-code 装饰代码流（opacity:.26）用着，提亮会破坏装饰层次。
-       #6B82A5 是同色系里「两个深底都过 4.5」的最暗一档：
-       on #0d1117 = 4.83、on #0d1729 = 4.58；命中行号 danger-on-dark 是 6.11，
-       辅助与命中仍然分得开。 */
-    --color-text-on-dark-aux: #6B82A5;
---color-text-on-subtle: #4B5A70;
+       2027-01-01 换暖色板：原来的 #6B82A5 是冷蓝，踩新红线（禁深蓝/藏青/银灰），
+       改成同亮度档的暖灰 #A39787（对暖炭深底 6.3~6.5:1，与 danger-on-dark 仍分得开）。 */
+    --color-text-on-dark-aux: #A39787;
+--color-text-on-subtle: #5A5047;
 
     /* Brand */
-    --color-accent-blue: #1A2B4A;
-    --color-accent-blue-hover: #0f1f38;
-    --color-accent-steel: #3E5C8A;
-    --color-accent-steel-hover: #2D4A7C;
+    --color-accent-blue: var(--color-brand-ink);
+    --color-accent-blue-hover: var(--color-brand-ink-hover);
+    --color-accent-steel: var(--color-brand-ink);
+    --color-accent-steel-hover: var(--color-brand-ink-hover);
     /* Metal - 金属色（2026-11-09 用户拍板：橙黄一律换金银）
        金只做描边、小面积底、深底文字，不铺大面积；白底上只有 deep 档能当文字。
        一个档一个岗位，别再按色值抄 Tailwind。 */
@@ -62,94 +64,94 @@
     --color-metal-gold-tint-2: #EAD6AD;    /* 浅金面·深一档 / 浅金细边 */
     --color-metal-gold-alpha-20: rgba(160,124,54,0.20);
     --color-metal-gold-alpha-08: rgba(160,124,54,0.08);
-    --color-metal-silver: #7C8AA0;         /* 浅底细边 3.50 / 深底文字 4.03 */
-    --color-metal-silver-bright: #C9D6E6;  /* 深底文字 9.57 */
+    --color-metal-silver: #8A8178;         /* 浅底细边 3.50 / 深底文字 4.03 */
+    --color-metal-silver-bright: #D9CFC2;  /* 深底文字 9.57 */
     --color-danger-tint: #F6E3E4;          /* 高危/危险块的浅底，配 danger 深字 */
     /* 等级色阶：四档必须彼此分得开，全在藏青/金/银/红家族里。
        少了它，橙黄一换金，高危和中危就分不出来了。 */
     --color-sev-critical: var(--color-danger);
-    --color-sev-high: var(--color-warning);
+    --color-sev-high: var(--color-warning-ink);
     --color-sev-medium: #8F5606;
-    --color-sev-low: var(--color-accent-steel);
+    --color-sev-low: var(--color-brand-ink);
     /* 严重度的淡底色：徽章/标签底用，和上面四档配套 */
     --color-sev-high-tint: #FDF0E9;
     --color-sev-high-tint-2: #FAE0D2;
     --color-sev-medium-tint: #FBF0D0;
     --color-sev-medium-tint-2: #F5E2AE;
     /* 遮蔽层：弹窗压暗用藏青，不用暖黑（暖黑会让整页发黄） */
-    --color-overlay: rgba(10,15,26,0.55);
+    --color-overlay: rgba(26,20,17,0.55);
     /* 首页 hero 代码墙遮罩（2026-11-23 代码墙改版）。
        底部是 #070b12 的深底，这里用同一个色值的不同透明度做四档横向渐变：
        左 97% 压到近乎全黑给文案留干净底，右 42% 让代码透出来像暗处亮着的一屏。
        数字不是随手调的——97 以下标题边缘就开始长毛，42 以下代码亮到抢注意力，
        两头都试过。 */
-    --hero-veil-a: rgba(7,11,18,0.97);
-    --hero-veil-b: rgba(7,11,18,0.88);
-    --hero-veil-c: rgba(7,11,18,0.58);
-    --hero-veil-d: rgba(7,11,18,0.42);
+    --hero-veil-a: rgba(23,19,15,0.97);
+    --hero-veil-b: rgba(23,19,15,0.88);
+    --hero-veil-c: rgba(23,19,15,0.58);
+    --hero-veil-d: rgba(23,19,15,0.42);
     /* hero 上下各一条压边渐变：让代码墙在上下边缘自然淡出，不像是被硬切掉 */
-    --hero-veil-band: rgba(7,11,18,0.45);
+    --hero-veil-band: rgba(23,19,15,0.45);
     /* 幽灵按钮的半透明深底：原来全透明，代码会从按钮里透出来显得脏 */
-    --hero-btn-veil: rgba(7,11,18,0.55);
+    --hero-btn-veil: rgba(23,19,15,0.55);
     /* 旧名字保留，指向金属金，避免历史引用断链 */
     --color-accent-gold: var(--color-metal-gold);
 
     /* Semantic */
-    --color-success: #17795C;
---color-success-deep: #12634B;
-    --color-warning: #C2410C;
-    --color-danger: #A8323C;
-    --color-info: #2C6C9E;
+    --color-success: #12B886;
+--color-success-deep: var(--color-success-ink);
+    --color-warning: #F59F00;
+    --color-danger: #C92A2A;
+    --color-info: #7A5C22;
     /* Semantic - 深底档（报告分享页等深色版面专用）
        以前没有这一档，做深色页的人拿不到可读的颜色，只能自己抄一套 Tailwind。
        前景小字在 #0A0F1A 上实测 >= 6:1。 */
     --color-success-on-dark: #3FCF9E;
     --color-warning-on-dark: #E0A93C;
     --color-danger-on-dark: #F0656B;
-    --color-info-on-dark: #5BA3D9;
-    --color-blue-on-dark: #7E9BD0;
+    --color-info-on-dark: #D8C4A0;
+    --color-blue-on-dark: #F0A868;
     --color-grade-b-on-dark: var(--color-blue-on-dark);
 
     /* Dark Surface - 深底版面（报告分享页）
-       以前没有这一档，做深底页的人只能自己抄一套 Tailwind Slate，结果 72 分
-       那个大数字、页脚链接、问题总数在 #111827 上对比度只有 1.52:1，肉眼看不见
-       （2026-11-09 实测）。这一组是深底版面的唯一来源：底色 / 面 / 边 / 文字 /
-       链接全从这里取，页面里不许再写色值。
+       以前没有这一档，做深底页的人只能自己抄一套冷灰，结果 72 分那个大数字、
+       页脚链接、问题总数在旧冷黑底上对比度只有 1.52:1，肉眼看不见（2026-11-09 实测）。
+       这一组是深底版面的唯一来源：底色 / 面 / 边 / 文字 / 链接全从这里取，
+       2027-01-01 起底色改暖炭 #2B2622，页面里不许再写色值。
        层次靠「面比底亮一档 + 边框 + 阴影」拉开，不靠加大明度差（深底会发灰发糊）。 */
-    --color-dark-bg: #0A0F1A;
-    --color-dark-surface: #141C2B;
-    --color-dark-surface-2: #1B2436;
-    --color-dark-border: #2B3A52;
-    --color-dark-text: #F1F5F9;
-    --color-dark-text-2: #CBD5E1;
-    --color-dark-muted: #9AA9BD;
-    --color-dark-faint: #8595AB;
+    --color-dark-bg: #2B2622;
+    --color-dark-surface: #352F2A;
+    --color-dark-surface-2: #3F3832;
+    --color-dark-border: #4A423B;
+    --color-dark-text: #FAF7F2;
+    --color-dark-text-2: #E0D8CC;
+    --color-dark-muted: #B8ADA0;
+    --color-dark-faint: #A39787;
 
     /* Border - 三档：分隔线 / 卡片边 / 强调边 */
-    --color-border: #D6E0EC;
-    --color-border-subtle: #E9EEF6;
-    --color-border-strong: #C7D4E4;
+    --color-border: #E6DDD0;
+    --color-border-subtle: #EFE7DB;
+    --color-border-strong: #D8CCBB;
 
     /* Silver tints (白银点缀，金生水) */
-    --color-steel-alpha-10: rgba(62,92,138,0.10);
-    --color-steel-alpha-15: rgba(62,92,138,0.15);
-    --color-steel-alpha-08: rgba(62,92,138,0.08);
-    --color-steel-alpha-06: rgba(62,92,138,0.06);
-    --color-steel-alpha-04: rgba(62,92,138,0.04);
-    --color-steel-alpha-12: rgba(62,92,138,0.12);
-    --color-steel-alpha-30: rgba(62,92,138,0.30);
-    --color-steel-alpha-40: rgba(62,92,138,0.40);
-    --color-steel-alpha-50: rgba(62,92,138,0.50);
-    --color-blue-alpha-10: rgba(26,43,74,0.08);
-    --color-blue-alpha-15: rgba(26,43,74,0.12);
-    --color-blue-alpha-30: rgba(26,43,74,0.20);
-    --color-blue-alpha-05: rgba(26,43,74,0.04);
+    --color-steel-alpha-10: rgba(166,61,6,0.1);
+    --color-steel-alpha-15: rgba(166,61,6,0.15);
+    --color-steel-alpha-08: rgba(166,61,6,0.08);
+    --color-steel-alpha-06: rgba(166,61,6,0.06);
+    --color-steel-alpha-04: rgba(166,61,6,0.04);
+    --color-steel-alpha-12: rgba(166,61,6,0.12);
+    --color-steel-alpha-30: rgba(166,61,6,0.3);
+    --color-steel-alpha-40: rgba(166,61,6,0.4);
+    --color-steel-alpha-50: rgba(166,61,6,0.5);
+    --color-blue-alpha-10: rgba(43,38,34,0.08);
+    --color-blue-alpha-15: rgba(43,38,34,0.12);
+    --color-blue-alpha-30: rgba(43,38,34,0.2);
+    --color-blue-alpha-05: rgba(43,38,34,0.04);
 
     /* Grade colors */
-    --color-grade-s: var(--color-success);
-    --color-grade-a: var(--color-accent-blue);
-    --color-grade-b: #17707E;
-    --color-grade-c: var(--color-warning);
+    --color-grade-s: var(--color-success-ink);
+    --color-grade-a: var(--color-brand-ink);
+    --color-grade-b: #7A5A2E;
+    --color-grade-c: var(--color-warning-ink);
     --color-grade-d: var(--color-danger);
 
     /* === Legacy aliases (for cross-page compat) === */
@@ -174,22 +176,22 @@
     --danger: var(--color-danger);
     --info: var(--color-info);
     /* Index.html compatibility aliases */
-    --primary: #1A2B4A;
-    --primary-dark: #0f1f38;
-    --accent: #3E5C8A;
-    --accent-hover: #2D4A7C;
-    --bg: #FFFFFF;
-    --bg-alt: #F5F7FA;
-    --text: #1A2B4A;
-    --text-sec: #6B7B94;
-    --border: #E0E6ED;
-    --shadow: 0 2px 8px rgba(0,0,0,0.08);
-    --shadow-hover: 0 4px 16px rgba(0,0,0,0.12);
+    --primary: #A63D06;
+    --primary-dark: #8F3505;
+    --accent: #A63D06;
+    --accent-hover: #8F3505;
+    --bg: #FFFDF9;
+    --bg-alt: #F5EEE3;
+    --text: #2B2622;
+    --text-sec: #6E6358;
+    --border: #E6DDD0;
+    --shadow: 0 2px 8px rgba(43,38,34,0.08);
+    --shadow-hover: 0 4px 16px rgba(43,38,34,0.12);
 
     /* === Gradients === */
-    --gradient-primary: linear-gradient(135deg, #1A2B4A 0%, #2d4a7a 100%);
-    --gradient-steel: linear-gradient(135deg, #1A2B4A 0%, #2D4A7C 100%);
-    --gradient-bar-steel: linear-gradient(90deg, #1A2B4A, #2D4A7C);
+    --gradient-primary: linear-gradient(135deg, #A63D06 0%, #E8590C 100%);
+    --gradient-steel: linear-gradient(135deg, #A63D06 0%, #C94A08 100%);
+    --gradient-bar-steel: linear-gradient(90deg, #A63D06, #E8590C);
 
     /* === Type Scale (1.25 ratio, clamp fluid) === */
     --text-xs: clamp(0.694rem, 0.68rem + 0.07vw, 0.75rem);       /* ~11-12px */
@@ -228,32 +230,32 @@
     /* === Elevation (multi-layer shadows) === */
     /* flat: default cards */
     --shadow-flat: 
-        0 1px 2px rgba(0,0,0,0.06),
-        0 0 0 1px rgba(0,0,0,0.04);
+        0 1px 2px rgba(43,38,34,0.06),
+        0 0 0 1px rgba(43,38,34,0.04);
     /* raised: hover, dropdowns */
     --shadow-raised:
-        0 2px 4px rgba(0,0,0,0.06),
-        0 8px 24px rgba(0,0,0,0.10),
-        0 0 0 1px rgba(0,0,0,0.04);
+        0 2px 4px rgba(43,38,34,0.06),
+        0 8px 24px rgba(43,38,34,0.10),
+        0 0 0 1px rgba(43,38,34,0.04);
     /* overlay: modals, popovers */
     --shadow-overlay:
-        0 4px 8px rgba(0,0,0,0.08),
-        0 16px 48px rgba(0,0,0,0.14),
-        0 0 0 1px rgba(0,0,0,0.04);
+        0 4px 8px rgba(43,38,34,0.08),
+        0 16px 48px rgba(43,38,34,0.14),
+        0 0 0 1px rgba(43,38,34,0.04);
 
-    /* 卡片投影：浅底页面上把卡片「托起来」，别用中性黑，会发脏 */
+    /* 卡片投影：浅底页面上把卡片「托起来」，用暖炭透明，不用中性黑（会发脏发冷） */
     --shadow-card:
-        0 1px 2px rgba(26,43,74,0.04),
-        0 10px 28px -14px rgba(26,43,74,0.22);
+        0 1px 2px rgba(43,38,34,0.05),
+        0 10px 28px -14px rgba(43,38,34,0.20);
     --shadow-card-hover:
-        0 2px 4px rgba(26,43,74,0.05),
-        0 16px 36px -16px rgba(26,43,74,0.26);
+        0 2px 4px rgba(43,38,34,0.06),
+        0 16px 36px -16px rgba(43,38,34,0.24);
 
     /* Colored shadows */
-    --shadow-blue-glow: 0 4px 16px rgba(26,43,74,0.20);
-    --shadow-steel-glow: 0 4px 16px rgba(62,92,138,0.25);
-    --shadow-blue-glow-lg: 0 8px 24px rgba(26,43,74,0.25);
-    --shadow-steel-glow-lg: 0 8px 24px rgba(62,92,138,0.30);
+    --shadow-blue-glow: 0 4px 16px rgba(166,61,6,0.22);
+    --shadow-steel-glow: 0 4px 16px rgba(166,61,6,0.25);
+    --shadow-blue-glow-lg: 0 8px 24px rgba(166,61,6,0.25);
+    --shadow-steel-glow-lg: 0 8px 24px rgba(166,61,6,0.30);
 
     /* Legacy shadow aliases */
     --shadow-sm: var(--shadow-flat);
@@ -272,404 +274,323 @@
     /* --transition removed: all components now use specific property transitions */
 
   /* ---- 收敛进来的颜色与字体 ---- */
-  --color-v-006699: #069;
-  --color-v-00b578: #00b578;
-  --color-v-0284c7: #0284C7;
-  --color-v-059669: #059669;
-  --color-v-065f46: #065f46;
-  --color-v-070b12: #070b12;
-  --color-v-0a0f18: #0a0f18;
-  --color-v-0d1117: #0d1117;
-  --color-v-0d1729: #0d1729;
-  --color-v-0ea5e9: #0ea5e9;
-  --color-v-0f172a: #0F172A;
-  --color-v-0f1923: #0f1923;
-  --color-v-0f1f18: #0f1f18;
-  --color-v-101722: #101722;
-  --color-v-10b981: #10b981;
-  --color-v-111827: #111827;
-  --color-v-13c2c2: #13C2C2;
-  --color-v-141d2b: #141d2b;
-  --color-v-14532d: #14532d;
-  --color-v-162035: #162035;
-  --color-v-16213e: #16213e;
-  --color-v-166534: #166534;
-  --color-v-16a34a: #16a34a;
-  --color-v-171e2a: #171e2a;
-  --color-v-1976d2: #1976D2;
-  --color-v-1a1040: #1a1040;
-  --color-v-1a1a1a: #1a1a1a;
-  --color-v-1a1a2e: #1a1a2e;
-  --color-v-1a2434: #1a2434;
-  --color-v-1a2436: #1a2436;
-  --color-v-1a2a42: #1a2a42;
-  --color-v-1a3a2e: #1a3a2e;
-  --color-v-1a3a5c: #1A3A5C;
-  --color-v-1a3a5c20: #1A3A5C20;
-  --color-v-1a7f37: #1a7f37;
-  --color-v-1a9a54: #1a9a54;
-  --color-v-1b2333: #1B2333;
-  --color-v-1c2432: #1c2432;
-  --color-v-1d4ed8: #1d4ed8;
-  --color-v-1e293b: #1e293b;
-  --color-v-1e3a8a: #1e3a8a;
-  --color-v-1e40af: #1e40af;
-  --color-v-1f2937: #1f2937;
-  --color-v-2196f3: #2196F3;
-  --color-v-22c55e: #22c55e;
-  --color-v-22c55e20: #22c55e20;
-  --color-v-22c55e30: #22c55e30;
-  --color-v-22c55e40: #22c55e40;
-  --color-v-24292e: #24292e;
-  --color-v-24292f: #24292f;
-  --color-v-2563eb: #2563EB;
-  --color-v-27ae60: #27ae60;
-  --color-v-2a3446: #2a3446;
-  --color-v-2a3547: #2A3547;
-  --color-v-2a3d5e: #2a3d5e;
-  --color-v-2a9d8f: #2a9d8f;
-  --color-v-2c4a7c: #2C4A7C;
-  --color-v-2c5282: #2C5282;
-  --color-v-2d4a7a: #2d4a7a;
-  --color-v-2da44e: #2da44e;
-  --color-v-2e7d32: #2e7d32;
-  --color-v-2f6ec4: #2f6ec4;
-  --color-v-333333: #333;
-  --color-v-334155: #334155;
-  --color-v-34495e: #34495e;
-  --color-v-34d399: #34d399;
-  --color-v-36b37e: #36B37E;
-  --color-v-3730a3: #3730a3;
-  --color-v-374151: #374151;
-  --color-v-3a3f47: #3a3f47;
-  --color-v-3a4a60: #3a4a60;
-  --color-v-3b82f6: #3b82f6;
-  --color-v-3f5370: #3f5370;
-  --color-v-475569: #475569;
-  --color-v-484f58: #484f58;
-  --color-v-495057: #495057;
-  --color-v-4a5568: #4a5568;
-  --color-v-4a7aff: #4A7AFF;
-  --color-v-4a7cde: #4a7cde;
-  --color-v-4caf50: #4CAF50;
-  --color-v-4e5b72: #4E5B72;
-  --color-v-4e6b4a: #4e6b4a;
-  --color-v-4f8fe0: #4f8fe0;
-  --color-v-555555: #555;
-  --color-v-57606a: #57606a;
-  --color-v-5a6268: #5a6268;
-  --color-v-5a6880: #5A6880;
-  --color-v-5b7ba6: #5b7ba6;
-  --color-v-5b7fa6: #5b7fa6;
-  --color-v-5b8def: #5B8DEF;
-  --color-v-60a5fa: #60a5fa;
-  --color-v-6366f1: #6366f1;
-  --color-v-63d2c3: #63d2c3;
-  --color-v-64748b: #64748B;
-  --color-v-666666: #666;
-  --color-v-6a5a48: #6a5a48;
-  --color-v-6b2020: #6b2020;
-  --color-v-6b7280: #6b7280;
-  --color-v-6b7a90: #6B7A90;
-  --color-v-6c757d: #6c757d;
-  --color-v-6d28d9: #6d28d9;
-  --color-v-6f7d90: #6f7d90;
-  --color-v-777777: #777;
-  --color-v-7aa2d6: #7aa2d6;
-  --color-v-7c3aed: #7c3aed;
-  --color-v-7dd3fc: #7dd3fc;
-  --color-v-7f8c9b: #7f8c9b;
-  --color-v-8593a8: #8593A8;
-  --color-v-868e96: #868e96;
-  --color-v-86efac: #86efac;
-  --color-v-888888: #888;
-  --color-v-8a94a6: #8a94a6;
-  --color-v-8b98ab: #8b98ab;
-  --color-v-8fa8c8: #8fa8c8;
-  --color-v-8fb57a: #8fb57a;
-  --color-v-93c5fd: #93C5FD;
-  --color-v-95a5a6: #95a5a6;
-  --color-v-991b1b: #991b1b;
-  --color-v-999999: #999;
-  --color-v-9a958d: #9A958D;
-  --color-v-9aa3ad: #9aa3ad;
-  --color-v-9aa5b1: #9AA5B1;
-  --color-v-9c27b0: #9C27B0;
-  --color-v-9ca3af: #9ca3af;
-  --color-v-9d174d: #9d174d;
-  --color-v-9fabbd: #9fabbd;
-  --color-v-9fb2cc: #9fb2cc;
-  --color-v-a0c4b4: #a0c4b4;
-  --color-v-aaaaaa: #aaa;
-  --color-v-adb5bd: #adb5bd;
-  --color-v-aeb9c9: #aeb9c9;
-  --color-v-aebdce: #aebdce;
-  --color-v-b03a1e: #B03A1E;
-  --color-v-b3321e: #B3321E;
-  --color-v-b7d4f7: #B7D4F7;
-  --color-v-b91c1c: #b91c1c;
-  --color-v-b9c7da: #b9c7da;
-  --color-v-bbbbbb: #bbb;
-  --color-v-bbf7d0: #bbf7d0;
-  --color-v-bdc3c7: #bdc3c7;
-  --color-v-bfdbfe: #bfdbfe;
-  --color-v-c0392b: #C0392B;
-  --color-v-c0c8d4: #c0c8d4;
-  --color-v-c2410c: #c2410c;
-  --color-v-c3cbd6: #c3cbd6;
-  --color-v-c8d2e0: #C8D2E0;
-  --color-v-cbd5e1: #CBD5E1;
-  --color-v-cc0000: #c00;
-  --color-v-cccccc: #ccc;
-  --color-v-cf1322: #CF1322;
-  --color-v-d14d1f: #d14d1f;
-  --color-v-d1d5db: #d1d5db;
-  --color-v-d1fae5: #d1fae5;
-  --color-v-d4380d: #D4380D;
-  --color-v-d6deeb: #D6DEEB;
-  --color-v-dbe4f0: #dbe4f0;
-  --color-v-dbeafe: #dbeafe;
-  --color-v-dc2626: #dc2626;
-  --color-v-dce3ed: #dce3ed;
-  --color-v-dce5f0: #dce5f0;
-  --color-v-dcfce7: #dcfce7;
-  --color-v-dddddd: #ddd;
-  --color-v-e0e0e0: #e0e0e0;
-  --color-v-e0e7ff: #e0e7ff;
-  --color-v-e2e8f0: #E2E8F0;
-  --color-v-e2e8f1: #e2e8f1;
-  --color-v-e3e7ec: #e3e7ec;
-  --color-v-e53e3e: #e53e3e;
-  --color-v-e55a2b: #e55a2b;
-  --color-v-e5e2dc: #E5E2DC;
-  --color-v-e5e6eb: #e5e6eb;
-  --color-v-e5e7eb: #e5e7eb;
-  --color-v-e6ebf2: #E6EBF2;
-  --color-v-e6ecf5: #e6ecf5;
-  --color-v-e6edf3: #e6edf3;
-  --color-v-e6edf6: #e6edf6;
-  --color-v-e6f7ee: #e6f7ee;
-  --color-v-e6f7ef: #e6f7ef;
-  --color-v-e74c3c: #e74c3c;
-  --color-v-e85d2c: #e85d2c;
-  --color-v-e8e8e8: #E8E8E8;
-  --color-v-e8eef7: #e8eef7;
-  --color-v-e8f0fb: #e8f0fb;
-  --color-v-e8f5e9: #e8f5e9;
-  --color-v-e9ecef: #e9ecef;
-  --color-v-eaf6ff: #EAF6FF;
-  --color-v-ede9fe: #ede9fe;
-  --color-v-edf1f7: #edf1f7;
-  --color-v-eeeeee: #eee;
-  --color-v-eef1f5: #eef1f5;
-  --color-v-eef2f7: #eef2f7;
-  --color-v-eef2f9: #EEF2F9;
-  --color-v-eef4ff: #EEF4FF;
-  --color-v-ef4444: #ef4444;
-  --color-v-ef444420: #ef444420;
-  --color-v-ef444430: #ef444430;
-  --color-v-ef444440: #ef444440;
-  --color-v-eff6ff: #EFF6FF;
-  --color-v-f0f0f0: #f0f0f0;
-  --color-v-f0f2f5: #f0f2f5;
-  --color-v-f0f4f8: #F0F4F8;
-  --color-v-f0f5ff: #F0F5FF;
-  --color-v-f0faf0: #F0FAF0;
-  --color-v-f0fdf4: #f0fdf4;
-  --color-v-f1f3f5: #f1f3f5;
-  --color-v-f1f5f9: #F1F5F9;
-  --color-v-f2f5fa: #f2f5fa;
-  --color-v-f3f4f6: #f3f4f6;
-  --color-v-f4f7fb: #f4f7fb;
-  --color-v-f59e0b: #f59e0b;
-  --color-v-f5f5f5: #f5f5f5;
-  --color-v-f6f8fc: #f6f8fc;
-  --color-v-f7f6f2: #f7f6f2;
-  --color-v-f7f8fa: #f7f8fa;
-  --color-v-f7f9fb: #F7F9FB;
-  --color-v-f7f9fc: #f7f9fc;
-  --color-v-f7fafc: #F7FAFC;
-  --color-v-f7fafd: #F7FAFD;
-  --color-v-f87171: #f87171;
-  --color-v-f8f8f8: #f8f8f8;
-  --color-v-f8f9fa: #f8f9fa;
-  --color-v-f8f9fb: #f8f9fb;
-  --color-v-f8fafc: #F8FAFC;
-  --color-v-f9fafb: #f9fafb;
-  --color-v-fafafa: #fafafa;
-  --color-v-fafbfc: #fafbfc;
-  --color-v-fafbfd: #FAFBFD;
-  --color-v-fafcff: #fafcff;
-  --color-v-fc6d26: #FC6D26;
-  --color-v-fca5a5: #fca5a5;
-  --color-v-fce7f3: #fce7f3;
-  --color-v-fdecea: #fdecea;
-  --color-v-fecaca: #fecaca;
-  --color-v-fee2e2: #fee2e2;
-  --color-v-fef2f2: #fef2f2;
-  --color-v-fefce8: #fefce8;
-  --color-v-ff4444: #FF4444;
-  --color-v-ff6600: #f60;
-  --color-v-ff9a6c: #ff9a6c;
-  --color-v-ffb899: #ffb899;
-  --color-v-ffd4c0: #FFD4C0;
-  --color-v-ffd4d4: #FFD4D4;
-  --color-v-ffe0cc: #ffe0cc;
-  --color-v-ffe8dd: #FFE8DD;
-  --color-v-ffe8e8: #FFE8E8;
-  --color-v-fff0f0: #FFF0F0;
-  --color-v-fff1eb: #FFF1EB;
-  --color-v-fff1f0: #FFF1F0;
-  --color-v-fff3e0: #fff3e0;
-  --color-v-fff7e6: #FFF7E6;
-  --color-v-fff8f5: #fff8f5;
-  --color-v-fffaf7: #FFFAF7;
-  --color-v-fffbeb: #fffbeb;
-  --color-v-f02bf5464: oklch(0.15 0.04 50 / 0.22);
-  --color-v-f95f7ca76: oklch(0.420 0.140 45);
-  --color-v-f0735ae89: oklch(0.580 0.200 265 / 0.10);
-  --color-v-f6551e10e: oklch(0.580 0.200 265 / 0.30);
-  --color-v-f71ff4ff6: oklch(0.620 0.220 25 / 0.10);
-  --color-v-fe58f9600: oklch(0.620 0.220 25 / 0.30);
-  --color-v-f33c2b4e5: oklch(0.620 0.220 340 / 0.04);
-  --color-v-fa302c94f: oklch(0.780 0.160 80 / 0.04);
-  --color-v-f2e4ec394: oklch(0.780 0.160 80 / 0.08);
-  --color-v-fb9eb3068: oklch(0.780 0.160 80 / 0.30);
-  --color-v-f46b78eeb: oklch(1 0 0);
-  --color-v-fe88a9066: oklch(1 0 0 / 0.02);
-  --color-v-fbb2c70ba: rgba(0,0,0,.02);
-  --color-v-fc5102c91: rgba(0,0,0,.08);
-  --color-v-fa6f87266: rgba(0,0,0,.12);
-  --color-v-fb41805d6: rgba(0,0,0,.15);
-  --color-v-f2bdb9741: rgba(0,0,0,.2);
-  --color-v-fa59544b1: rgba(0,0,0,.25);
-  --color-v-f5613576c: rgba(0,0,0,.3);
-  --color-v-f70cab986: rgba(0,0,0,.45);
-  --color-v-f91568c61: rgba(0,0,0,.5);
-  --color-v-fb597da95: rgba(0,0,0,.6);
-  --color-v-f2b2d13a6: rgba(0,0,0,0);
-  --color-v-f02c4d9ff: rgba(0,0,0,0.02);
-  --color-v-fd6658b54: rgba(0,0,0,0.04);
-  --color-v-fa107c331: rgba(0,0,0,0.05);
-  --color-v-f348c9372: rgba(0,0,0,0.08);
-  --color-v-fc7238605: rgba(0, 0, 0, 0.1);
-  --color-v-fcead0cbd: rgba(0,0,0,0.12);
-  --color-v-f20eaee86: rgba(0,0,0,0.14);
-  --color-v-f391df974: rgba(0, 0, 0, 0.2);
-  --color-v-f7371e081: rgba(0, 0, 0, 0.25);
-  --color-v-f86967987: rgba(0,0,0,0.3);
-  --color-v-fa213c9d7: rgba(0,0,0,0.32);
-  --color-v-f0729ae0e: rgba(0,0,0,0.4);
-  --color-v-ff91928c0: rgba(0, 0, 0, 0.6);
-  --color-v-fe946900b: rgba(0,0,0,0.7);
-  --color-v-f8c2b8e6a: rgba(0,0,0,0.8);
-  --color-v-f24e01036: rgba(100,116,139,0.15);
-  --color-v-f654cb1ce: rgba(100,116,139,0.28);
-  --color-v-fdad61bec: rgba(102, 204, 0, 0.7);
-  --color-v-f215d1740: rgba(114,46,209,0.06);
-  --color-v-f03946679: rgba(12,28,52,.97);
-  --color-v-f61ddfec6: rgba(122,162,214,.18);
-  --color-v-fbaf94e78: rgba(122,162,214,0);
-  --color-v-f3775015e: rgba(14,165,233,.05);
-  --color-v-f359526f7: rgba(14,165,233,.15);
-  --color-v-fedbfd7c4: rgba(14,165,233,.3);
-  --color-v-fe51db11c: rgba(14,165,233,0.08);
-  --color-v-f42afad87: rgba(148,163,184,.04);
-  --color-v-f03678454: rgba(148,163,184,.15);
-  --color-v-fd8ac8160: rgba(148,163,184,0.14);
-  --color-v-f4190728f: rgba(148,163,184,0.22);
-  --color-v-f2ad93e7a: rgba(156, 163, 175, 0.06);
-  --color-v-f816f09b1: rgba(16, 185, 129, 0.08);
-  --color-v-fb0cabdd7: rgba(16,185,129,0.1);
-  --color-v-fe3697202: rgba(16, 185, 129, 0.2);
-  --color-v-f04d2b2ea: rgba(220, 38, 38, 0.08);
-  --color-v-fa541f804: rgba(230, 126, 34, 0.12);
-  --color-v-f82619972: rgba(232,232,232,0.03);
-  --color-v-fa3f58602: rgba(232,232,232,0.1);
-  --color-v-fe012f956: rgba(232,232,232,0.15);
-  --color-v-f03cfbfe3: rgba(232,232,232,0.2);
-  --color-v-ff396b008: rgba(234,179,8,.2);
-  --color-v-f818ea61f: rgba(239,68,68,.06);
-  --color-v-fdc5f701a: rgba(239,68,68,.2);
-  --color-v-f2ccfd631: rgba(239,68,68,.3);
-  --color-v-ff2b9f694: rgba(24,144,255,0.1);
-  --color-v-f7725100a: rgba(24,144,255,0.20);
-  --color-v-f3addb415: rgba(245,247,250,0.5);
-  --color-v-f2bfbef1e: rgba(245,34,45,0.1);
-  --color-v-f91334b33: rgba(245,34,45,0.15);
-  --color-v-f090980c0: rgba(249, 115, 22, 0.15);
-  --color-v-fd4cfa75a: rgba(249, 115, 22, 0.2);
-  --color-v-fc9f7e555: rgba(25,118,210,0.06);
-  --color-v-f3d8cf7b6: rgba(250,173,20,0.1);
-  --color-v-f2e4fabc3: rgba(250,173,20,0.10);
-  --color-v-fd23db21d: rgba(250,173,20,0.15);
-  --color-v-f6e5bc0e0: rgba(255,255,255,.1);
-  --color-v-f661e9ea7: rgba(255, 255, 255, .10);
-  --color-v-f895780ff: rgba(255,255,255,.12);
-  --color-v-fe65a3569: rgba(255,255,255,.14);
-  --color-v-f9313786c: rgba(255,255,255,.2);
-  --color-v-fc22384a1: rgba(255,255,255,.65);
-  --color-v-f760a9c2b: rgba(255,255,255,.65);
-  --color-v-f8065ebf9: rgba(255,255,255,.5);
-  --color-v-f73a06625: rgba(255,255,255,.7);
-  --color-v-f069d9036: rgba(255,255,255,.9);
-  --color-v-f97cdf199: rgba(255, 255, 255, 0.02);
-  --color-v-f74b76757: rgba(255, 255, 255, 0.03);
-  --color-v-f84da7a19: rgba(255,255,255,0.04);
-  --color-v-f85f89ec1: rgba(255, 255, 255, 0.05);
-  --color-v-fe9ea3e30: rgba(255,255,255,0.06);
-  --color-v-fbfeccfcf: rgba(255,255,255,0.08);
-  --color-v-f274c1329: rgba(255,255,255,0.15);
-  --color-v-fa5a9c1a4: rgba(255,255,255,0.2);
-  --color-v-f338f97ac: rgba(255,255,255,0.3);
-  --color-v-f829bbf7d: rgba(255,255,255,0.5);
-  --color-v-fa7d7499c: rgba(255,255,255,0.55);
-  --color-v-f72c5f11b: rgba(255,255,255,0.62);
-  --color-v-ff0252325: rgba(255,255,255,0.65);
-  --color-v-fb67e9e7e: rgba(255,255,255,0.7);
-  --color-v-f8c3bc205: rgba(255,255,255,0.75);
-  --color-v-fc90ada57: rgba(255,255,255,0.78);
-  --color-v-f425bff1f: rgba(26,43,74,0.06);
-  --color-v-f01873b42: rgba(26,43,74,0.1);
-  --color-v-f293eba74: rgba(26,43,74,0.2);
-  --color-v-fe7440014: rgba(26,43,74,0.25);
-  --color-v-fec9f9974: rgba(26,58,92,.05);
-  --color-v-fd06ee2de: rgba(26,58,92,.2);
-  --color-v-fb2af6f0a: rgba(26,58,92,.3);
-  --color-v-f43dbcf94: rgba(26,58,92,.4);
-  --color-v-f90e16cc5: rgba(26,58,92, 0.03);
-  --color-v-f6a3efd94: rgba(26,58,92,0.04);
-  --color-v-f77bc440b: rgba(26,58,92,0.06);
-  --color-v-f6c3fa215: rgba(26,58,92,0.25);
-  --color-v-fcad925df: rgba(26,58,92,0.5);
-  --color-v-f5855aecd: rgba(34,197,94,.06);
-  --color-v-fc38e33da: rgba(34,197,94,.1);
-  --color-v-f7f8c5eb3: rgba(34,197,94,.15);
-  --color-v-fa3081af6: rgba(34,197,94,.2);
-  --color-v-fd6b6c28f: rgba(36,41,47,0.04);
-  --color-v-f977b68b4: rgba(36,41,47,0.12);
-  --color-v-fa1b6c5d9: rgba(37,99,235,.04);
-  --color-v-f53a4ea84: rgba(37,99,235,.15);
-  --color-v-f840df0bc: rgba(37,99,235,0.05);
-  --color-v-ff28a1764: rgba(37,99,235, 0.1);
-  --color-v-f728664f6: rgba(37,99,235, 0.2);
-  --color-v-f4d7cf53e: rgba(46,204,113,0.15);
-  --color-v-f7a484b0d: rgba(5,150,105,0.15);
-  --color-v-f374e011e: rgba(59,130,246,.15);
-  --color-v-f4eddd383: rgba(59, 130, 246, 0.2);
-  --color-v-fe75a1f38: rgba(62,92,138,0.25);
-  --color-v-f393801dd: rgba(82,196,26,0.04);
-  --color-v-fc3981b2a: rgba(82,196,26,0.08);
-  --color-v-f645ec907: rgba(82,196,26,0.1);
-  --color-v-f2eceb63f: rgba(82,196,26,0.10);
-  --color-v-f30bd60ce: rgba(82,196,26,0.12);
-  --color-v-fcaa932b9: rgba(82,196,26,0.15);
-  --color-v-fa7786ae4: rgba(82,196,26,0.30);
-  --color-v-fc84988b8: rgba(99, 102, 241, 0.06);
-  --color-v-fa5a6f8d9: rgba(99,102,241,0.1);
-  --color-v-f33555321: rgba(99, 102, 241, 0.2);
-  --color-v-f42e96660: rgba(99, 210, 195, .5);
-  --color-v-f74f10740: rgba(99, 210, 195, .75);
+  --color-v-a3430a: #A3430A;
+  --color-v-1db484: #1DB484;
+  --color-v-d4560e: #D4560E;
+  --color-v-18956e: #18956E;
+  --color-v-0f5f46: #0F5F46;
+  --color-v-17130f: #17130F;
+  --color-v-1a1612: #1A1612;
+  --color-v-f27934: #F27934;
+  --color-v-1b1713: #1B1713;
+  --color-v-1f1b17: #1F1B17;
+  --color-v-1eb887: #1EB887;
+  --color-v-20c691: #20C691;
+  --color-v-201c18: #201C18;
+  --color-v-0d523d: #0D523D;
+  --color-v-24201c: #24201C;
+  --color-v-25211d: #25211D;
+  --color-v-10644a: #10644A;
+  --color-v-1aa176: #1AA176;
+  --color-v-211d19: #211D19;
+  --color-v-c6510d: #C6510D;
+  --color-v-1c1814: #1C1814;
+  --color-v-1d1915: #1D1915;
+  --color-v-27231f: #27231F;
+  --color-v-2d2925: #2D2925;
+  --color-v-373430: #373430;
+  --color-v-3c3834: #3C3834;
+  --color-v-3c383420: #3C383420;
+  --color-v-147d5c: #147D5C;
+  --color-v-199870: #199870;
+  --color-v-26221e: #26221E;
+  --color-v-9c3f0a: #9C3F0A;
+  --color-v-2c2824: #2C2824;
+  --color-v-43403c: #43403C;
+  --color-v-803408: #803408;
+  --color-v-f06819: #F06819;
+  --color-v-20c28f: #20C28F;
+  --color-v-20c28f20: #20C28F20;
+  --color-v-20c28f30: #20C28F30;
+  --color-v-20c28f40: #20C28F40;
+  --color-v-b84b0c: #B84B0C;
+  --color-v-1cad7f: #1CAD7F;
+  --color-v-37332f: #37332F;
+  --color-v-383430: #383430;
+  --color-v-403c38: #403C38;
+  --color-v-1aa075: #1AA075;
+  --color-v-7e3308: #7E3308;
+  --color-v-893809: #893809;
+  --color-v-1aa378: #1AA378;
+  --color-v-bb4c0c: #BB4C0C;
+  --color-v-36322e: #36322E;
+  --color-v-4a4743: #4A4743;
+  --color-v-22d49c: #22D49C;
+  --color-v-46423e: #46423E;
+  --color-v-423e3a: #423E3A;
+  --color-v-4c4844: #4C4844;
+  --color-v-e15b0e: #E15B0E;
+  --color-v-8b3909: #8B3909;
+  --color-v-57534f: #57534F;
+  --color-v-514e4a: #514E4A;
+  --color-v-524f4b: #524F4B;
+  --color-v-575450: #575450;
+  --color-v-dc5a0e: #DC5A0E;
+  --color-v-d6570e: #D6570E;
+  --color-v-1db081: #1DB081;
+  --color-v-5d5a56: #5D5A56;
+  --color-v-127153: #127153;
+  --color-v-ee610f: #EE610F;
+  --color-v-585551: #585551;
+  --color-v-625f5b: #625F5B;
+  --color-v-64605c: #64605C;
+  --color-v-6a6763: #6A6763;
+  --color-v-cc530d: #CC530D;
+  --color-v-d1550d: #D1550D;
+  --color-v-f06312: #F06312;
+  --color-v-f38545: #F38545;
+  --color-v-c9520d: #C9520D;
+  --color-v-23d9a0: #23D9A0;
+  --color-v-76726e: #76726E;
+  --color-v-696662: #696662;
+  --color-v-605c58: #605C58;
+  --color-v-662521: #662521;
+  --color-v-74716d: #74716D;
+  --color-v-7c7874: #7C7874;
+  --color-v-77736f: #77736F;
+  --color-v-9c351c: #9C351C;
+  --color-v-7e7b77: #7E7B77;
+  --color-v-7a7773: #7A7773;
+  --color-v-f3803e: #F3803E;
+  --color-v-b53e20: #B53E20;
+  --color-v-f8bb98: #F8BB98;
+  --color-v-8d8a86: #8D8A86;
+  --color-v-94928e: #94928E;
+  --color-v-908d89: #908D89;
+  --color-v-abe6d3: #ABE6D3;
+  --color-v-8b8884: #8B8884;
+  --color-v-96938f: #96938F;
+  --color-v-999793: #999793;
+  --color-v-f48a4d: #F48A4D;
+  --color-v-1fc18e: #1FC18E;
+  --color-v-f7b189: #F7B189;
+  --color-v-a4a29e: #A4A29E;
+  --color-v-962118: #962118;
+  --color-v-9c9995: #9C9995;
+  --color-v-989591: #989591;
+  --color-v-a6a39f: #A6A39F;
+  --color-v-aa3a1e: #AA3A1E;
+  --color-v-a5a29e: #A5A29E;
+  --color-v-a31212: #A31212;
+  --color-v-acaaa6: #ACAAA6;
+  --color-v-b3b0ac: #B3B0AC;
+  --color-v-bebcb8: #BEBCB8;
+  --color-v-b6b4b0: #B6B4B0;
+  --color-v-bab8b4: #BAB8B4;
+  --color-v-bebbb7: #BEBBB7;
+  --color-v-bc291f: #BC291F;
+  --color-v-b9281e: #B9281E;
+  --color-v-f6c8ae: #F6C8AE;
+  --color-v-b4271d: #B4271D;
+  --color-v-c8c5c1: #C8C5C1;
+  --color-v-bdbbb7: #BDBBB7;
+  --color-v-dcede8: #DCEDE8;
+  --color-v-c4c2be: #C4C2BE;
+  --color-v-f3d2bf: #F3D2BF;
+  --color-v-c92c21: #C92C21;
+  --color-v-c9c7c3: #C9C7C3;
+  --color-v-cf2d22: #CF2D22;
+  --color-v-cccac6: #CCCAC6;
+  --color-v-d3d1cd: #D3D1CD;
+  --color-v-d6d4d0: #D6D4D0;
+  --color-v-bf2a1f: #BF2A1F;
+  --color-v-ceccc8: #CECCC8;
+  --color-v-c62b20: #C62B20;
+  --color-v-dd3d31: #DD3D31;
+  --color-v-d7d4d0: #D7D4D0;
+  --color-v-ebf2f0: #EBF2F0;
+  --color-v-d82f23: #D82F23;
+  --color-v-dfddd9: #DFDDD9;
+  --color-v-e5e3df: #E5E3DF;
+  --color-v-eae8e4: #EAE8E4;
+  --color-v-e4e2de: #E4E2DE;
+  --color-v-e6e4e0: #E6E4E0;
+  --color-v-f6f4f0: #F6F4F0;
+  --color-v-e2e0dc: #E2E0DC;
+  --color-v-e9e7e3: #E9E7E3;
+  --color-v-e9e6e2: #E9E6E2;
+  --color-v-df463b: #DF463B;
+  --color-v-e35a50: #E35A50;
+  --color-v-e8e6e2: #E8E6E2;
+  --color-v-eceae6: #ECEAE6;
+  --color-v-edebe7: #EDEBE7;
+  --color-v-eeece8: #EEECE8;
+  --color-v-f5f3ef: #F5F3EF;
+  --color-v-e15247: #E15247;
+  --color-v-e35f55: #E35F55;
+  --color-v-efede9: #EFEDE9;
+  --color-v-f1efeb: #F1EFEB;
+  --color-v-f3f1ed: #F3F1ED;
+  --color-v-eeebe7: #EEEBE7;
+  --color-v-f3f0ec: #F3F0EC;
+  --color-v-f0eeea: #F0EEEA;
+  --color-v-f4f2ee: #F4F2EE;
+  --color-v-e1544a: #E1544A;
+  --color-v-e1544a20: #E1544A20;
+  --color-v-e1544a30: #E1544A30;
+  --color-v-e1544a40: #E1544A40;
+  --color-v-f7f5f1: #F7F5F1;
+  --color-v-f2f0ec: #F2F0EC;
+  --color-v-f9f7f3: #F9F7F3;
+  --color-v-fcfaf6: #FCFAF6;
+  --color-v-f59e06: #F59E06;
+  --color-v-faf8f4: #FAF8F4;
+  --color-v-f8f6f2: #F8F6F2;
+  --color-v-fbf9f5: #FBF9F5;
+  --color-v-e87c74: #E87C74;
+  --color-v-fdfbf7: #FDFBF7;
+  --color-v-fefcf8: #FEFCF8;
+  --color-v-f2752d: #F2752D;
+  --color-v-f0aba6: #F0ABA6;
+  --color-v-efece8: #EFECE8;
+  --color-v-f2efeb: #F2EFEB;
+  --color-v-f1cfcc: #F1CFCC;
+  --color-v-f7f4f0: #F7F4F0;
+  --color-v-e46158: #E46158;
+  --color-v-f17127: #F17127;
+  --color-v-f69f6d: #F69F6D;
+  --color-v-f2d8c9: #F2D8C9;
+  --color-v-f1d9d7: #F1D9D7;
+  --color-v-f6f3ef: #F6F3EF;
+  --color-v-rgba-17130f-22: rgba(23,19,15,0.22);
+  --color-v-7d3308: #7D3308;
+  --color-v-rgba-ca520d-10: rgba(202,82,13,0.10);
+  --color-v-rgba-ca520d-30: rgba(202,82,13,0.30);
+  --color-v-rgba-e0493f-10: rgba(224,73,63,0.10);
+  --color-v-rgba-e0493f-30: rgba(224,73,63,0.30);
+  --color-v-rgba-e93939-04: rgba(233,57,57,0.04);
+  --color-v-rgba-f9a411-04: rgba(249,164,17,0.04);
+  --color-v-rgba-f9a411-08: rgba(249,164,17,0.08);
+  --color-v-rgba-f9a411-30: rgba(249,164,17,0.30);
+  --color-v-f46b78eeb: #FFFDF9;
+  --color-v-rgba-fffdf9-02: rgba(255,253,249,0.02);
+  --color-v-rgba-2b2622-02: rgba(43,38,34,.02);
+  --color-v-rgba-2b2622-08: rgba(43,38,34,.08);
+  --color-v-rgba-2b2622-12: rgba(43,38,34,.12);
+  --color-v-rgba-2b2622-15: rgba(43,38,34,.15);
+  --color-v-rgba-2b2622-20: rgba(43,38,34,.2);
+  --color-v-rgba-2b2622-25: rgba(43,38,34,.25);
+  --color-v-rgba-2b2622-30: rgba(43,38,34,.3);
+  --color-v-rgba-2b2622-45: rgba(43,38,34,.45);
+  --color-v-rgba-2b2622-50: rgba(43,38,34,.5);
+  --color-v-rgba-2b2622-60: rgba(43,38,34,.6);
+  --color-v-rgba-2b2622-00: rgba(43,38,34,0);
+  --color-v-rgba-2b2622-04: rgba(43,38,34,0.04);
+  --color-v-rgba-2b2622-05: rgba(43,38,34,0.05);
+  --color-v-rgba-2b2622-10: rgba(43,38,34,0.1);
+  --color-v-rgba-2b2622-14: rgba(43,38,34,0.14);
+  --color-v-rgba-2b2622-32: rgba(43,38,34,0.32);
+  --color-v-rgba-2b2622-40: rgba(43,38,34,0.4);
+  --color-v-rgba-2b2622-70: rgba(43,38,34,0.7);
+  --color-v-rgba-2b2622-80: rgba(43,38,34,0.8);
+  --color-v-rgba-76726e-15: rgba(118,114,110,0.15);
+  --color-v-rgba-76726e-28: rgba(118,114,110,0.28);
+  --color-v-rgba-21cd96-70: rgba(33,205,150,0.7);
+  --color-v-rgba-9f361c-06: rgba(159,54,28,0.06);
+  --color-v-rgba-1f1b17-97: rgba(31,27,23,.97);
+  --color-v-rgba-f3803e-18: rgba(243,128,62,.18);
+  --color-v-rgba-f3803e-00: rgba(243,128,62,0);
+  --color-v-rgba-f27934-05: rgba(242,121,52,.05);
+  --color-v-rgba-f27934-15: rgba(242,121,52,.15);
+  --color-v-rgba-f27934-30: rgba(242,121,52,.3);
+  --color-v-rgba-f27934-08: rgba(242,121,52,0.08);
+  --color-v-rgba-a4a19d-04: rgba(164,161,157,.04);
+  --color-v-rgba-a4a19d-15: rgba(164,161,157,.15);
+  --color-v-rgba-a4a19d-14: rgba(164,161,157,0.14);
+  --color-v-rgba-a4a19d-22: rgba(164,161,157,0.22);
+  --color-v-rgba-a5a29e-06: rgba(165,162,158,0.06);
+  --color-v-rgba-1eb887-08: rgba(30,184,135,0.08);
+  --color-v-rgba-1eb887-10: rgba(30,184,135,0.1);
+  --color-v-rgba-1eb887-20: rgba(30,184,135,0.2);
+  --color-v-rgba-d82f23-08: rgba(216,47,35,0.08);
+  --color-v-rgba-f2762e-12: rgba(242,118,46,0.12);
+  --color-v-rgba-eae8e4-03: rgba(234,232,228,0.03);
+  --color-v-rgba-eae8e4-10: rgba(234,232,228,0.1);
+  --color-v-rgba-eae8e4-15: rgba(234,232,228,0.15);
+  --color-v-rgba-eae8e4-20: rgba(234,232,228,0.2);
+  --color-v-rgba-f9ac25-20: rgba(249,172,37,.2);
+  --color-v-rgba-e1544a-06: rgba(225,84,74,.06);
+  --color-v-rgba-e1544a-20: rgba(225,84,74,.2);
+  --color-v-rgba-e1544a-30: rgba(225,84,74,.3);
+  --color-v-rgba-f06311-10: rgba(240,99,17,0.1);
+  --color-v-rgba-f06311-20: rgba(240,99,17,0.20);
+  --color-v-rgba-f9f7f3-50: rgba(249,247,243,0.5);
+  --color-v-rgba-df483d-10: rgba(223,72,61,0.1);
+  --color-v-rgba-df483d-15: rgba(223,72,61,0.15);
+  --color-v-rgba-f27831-15: rgba(242,120,49,0.15);
+  --color-v-rgba-f27831-20: rgba(242,120,49,0.2);
+  --color-v-rgba-c6510d-06: rgba(198,81,13,0.06);
+  --color-v-rgba-faad29-10: rgba(250,173,41,0.1);
+  --color-v-rgba-faad29-15: rgba(250,173,41,0.15);
+  --color-v-rgba-fffdf9-10: rgba(255,253,249,.1);
+  --color-v-rgba-fffdf9-12: rgba(255,253,249,.12);
+  --color-v-rgba-fffdf9-14: rgba(255,253,249,.14);
+  --color-v-rgba-fffdf9-20: rgba(255,253,249,.2);
+  --color-v-rgba-fffdf9-65: rgba(255,253,249,.65);
+  --color-v-rgba-fffdf9-50: rgba(255,253,249,.5);
+  --color-v-rgba-fffdf9-70: rgba(255,253,249,.7);
+  --color-v-rgba-fffdf9-90: rgba(255,253,249,.9);
+  --color-v-rgba-fffdf9-03: rgba(255,253,249,0.03);
+  --color-v-rgba-fffdf9-04: rgba(255,253,249,0.04);
+  --color-v-rgba-fffdf9-05: rgba(255,253,249,0.05);
+  --color-v-rgba-fffdf9-06: rgba(255,253,249,0.06);
+  --color-v-rgba-fffdf9-08: rgba(255,253,249,0.08);
+  --color-v-rgba-fffdf9-15: rgba(255,253,249,0.15);
+  --color-v-rgba-fffdf9-30: rgba(255,253,249,0.3);
+  --color-v-rgba-fffdf9-55: rgba(255,253,249,0.55);
+  --color-v-rgba-fffdf9-62: rgba(255,253,249,0.62);
+  --color-v-rgba-fffdf9-75: rgba(255,253,249,0.75);
+  --color-v-rgba-fffdf9-78: rgba(255,253,249,0.78);
+  --color-v-rgba-2e2b27-06: rgba(46,43,39,0.06);
+  --color-v-rgba-2e2b27-10: rgba(46,43,39,0.1);
+  --color-v-rgba-2e2b27-20: rgba(46,43,39,0.2);
+  --color-v-rgba-2e2b27-25: rgba(46,43,39,0.25);
+  --color-v-rgba-3c3834-05: rgba(60,56,52,.05);
+  --color-v-rgba-3c3834-20: rgba(60,56,52,.2);
+  --color-v-rgba-3c3834-30: rgba(60,56,52,.3);
+  --color-v-rgba-3c3834-40: rgba(60,56,52,.4);
+  --color-v-rgba-3c3834-03: rgba(60,56,52,0.03);
+  --color-v-rgba-3c3834-04: rgba(60,56,52,0.04);
+  --color-v-rgba-3c3834-06: rgba(60,56,52,0.06);
+  --color-v-rgba-3c3834-25: rgba(60,56,52,0.25);
+  --color-v-rgba-3c3834-50: rgba(60,56,52,0.5);
+  --color-v-rgba-20c28f-06: rgba(32,194,143,.06);
+  --color-v-rgba-20c28f-10: rgba(32,194,143,.1);
+  --color-v-rgba-20c28f-15: rgba(32,194,143,.15);
+  --color-v-rgba-20c28f-20: rgba(32,194,143,.2);
+  --color-v-rgba-2c2824-04: rgba(44,40,36,0.04);
+  --color-v-rgba-2c2824-12: rgba(44,40,36,0.12);
+  --color-v-rgba-b84b0c-04: rgba(184,75,12,.04);
+  --color-v-rgba-b84b0c-15: rgba(184,75,12,.15);
+  --color-v-rgba-b84b0c-05: rgba(184,75,12,0.05);
+  --color-v-rgba-b84b0c-10: rgba(184,75,12,0.1);
+  --color-v-rgba-b84b0c-20: rgba(184,75,12,0.2);
+  --color-v-rgba-21ca95-15: rgba(33,202,149,0.15);
+  --color-v-rgba-18956e-15: rgba(24,149,110,0.15);
+  --color-v-rgba-e15b0e-15: rgba(225,91,14,.15);
+  --color-v-rgba-e15b0e-20: rgba(225,91,14,0.2);
+  --color-v-rgba-9b3f0a-25: rgba(155,63,10,0.25);
+  --color-v-rgba-20c38f-04: rgba(32,195,143,0.04);
+  --color-v-rgba-20c38f-08: rgba(32,195,143,0.08);
+  --color-v-rgba-20c38f-10: rgba(32,195,143,0.1);
+  --color-v-rgba-20c38f-12: rgba(32,195,143,0.12);
+  --color-v-rgba-20c38f-15: rgba(32,195,143,0.15);
+  --color-v-rgba-20c38f-30: rgba(32,195,143,0.30);
+  --color-v-rgba-c9520d-06: rgba(201,82,13,0.06);
+  --color-v-rgba-c9520d-10: rgba(201,82,13,0.1);
+  --color-v-rgba-c9520d-20: rgba(201,82,13,0.2);
+  --color-v-rgba-23d9a0-50: rgba(35,217,160,.5);
+  --color-v-rgba-23d9a0-75: rgba(35,217,160,.75);
     /* Typography - 语义名。旧的字面量字体变量按「一个值一个变量」生成，
        名字带随机后缀（--font-v-segoe-ui-cdf606 之类），新页面不要再用；
        需要正文字体用 --font-sans，等宽用 --font-mono。 */
@@ -702,45 +623,107 @@
     /* === Cool ambience（2026-11-08 冷光质感层，装饰只用冷色）===
        五行口径：藏青属水、白银蓝属金（金生水）；忌红橙（火克金）、忌土黄（土克水）。
        装饰用色一律从这里取，守卫 tests/verify_cool_palette.py 会判暖色。 */
-    --color-cool-page: #F7FAFD;
-    --color-cool-surface: #EEF4FA;
-    --color-cool-edge: rgba(62,92,138,0.22);
-    --color-cool-edge-soft: rgba(62,92,138,0.12);
-    --color-cool-grid: rgba(62,92,138,0.05);
-    --color-cool-glow: rgba(62,92,138,0.55);
-    --color-cool-sheen: rgba(255,255,255,0.28);
-    --color-cool-ink: #0B1830;
-    --color-cool-screen: #0D1729;
-    --color-cool-beam: #7FA9D8;
-    --color-cool-line: rgba(255,255,255,0.08);
-    --shadow-cool-soft: 0 2px 10px rgba(26,43,74,0.06);
-    --shadow-cool-raised: 0 10px 28px rgba(26,43,74,0.12);
+    --color-cool-page: var(--color-warm-page);
+    --color-cool-surface: var(--color-warm-surface);
+    --color-cool-edge: var(--color-warm-edge);
+    --color-cool-edge-soft: var(--color-warm-edge-soft);
+    --color-cool-grid: var(--color-warm-grid);
+    --color-cool-glow: var(--color-warm-glow);
+    --color-cool-sheen: var(--color-warm-sheen);
+    --color-cool-ink: var(--color-warm-ink);
+    --color-cool-screen: var(--color-warm-screen);
+    --color-cool-beam: var(--color-warm-beam);
+    --color-cool-line: var(--color-warm-line);
+    --shadow-cool-soft: var(--shadow-warm-soft);
+    --shadow-cool-raised: var(--shadow-warm-raised);
     /* 补齐历史遗留的变量闭环：部分内页一直引用 --border-light 却没人定义，
        浏览器按无效处理。统一由色板给出冷色边框值，不改任何页面。 */
     --border-light: var(--color-border-subtle);
 
-  --color-v-ffffff: #FFFFFF;
-  --color-v-1a2b4a: #1A2B4A;
-  --color-v-6b7b94: #6B7B94;
-  --color-v-eef1f6: #EEF1F6;
-  --color-v-rgba-1a2b4a-08: rgba(26,43,74,0.08);
-  --color-v-rgba-ffffff-78: rgba(255,255,255,0.78);
-  --color-v-rgba-ffffff-75: rgba(255,255,255,0.75);
-  --color-v-rgba-ffffff-70: rgba(255,255,255,0.70);
-  --color-v-rgba-ffffff-62: rgba(255,255,255,0.62);
-  --color-v-rgba-ffffff-55: rgba(255,255,255,0.55);
+  --color-v-2e2b27: #2E2B27;
+  --color-v-7d7a76: #7D7A76;
+  --color-v-rgba-2e2b27-08: rgba(46,43,39,0.08);
 
   /* === 全站导航条（2026-11-22 三套导航合一）===
      唯一使用方是 static/css/nav.css，被 templates/_nav.html 渲染出的导航引用。
      这些值以前散在 nav.css 里写字面量，被 UI 门禁（gate 48）判红：
      颜色一律收在 tokens 里，页面和样式表只许引用变量。 */
-  --color-nav-surface: rgba(12,28,52,0.97);        /* 深藏青导航底，沿用原首页那一档 */
-  --color-nav-hairline: rgba(255,255,255,0.08);    /* 导航与页面内容之间的发丝线 */
-  --color-nav-text: rgba(255,255,255,0.76);        /* 导航项常态字 */
-  --color-nav-ghost-text: rgba(255,255,255,0.86);  /* 右侧描边按钮常态字 */
-  --color-nav-item-hover: rgba(255,255,255,0.08);  /* 悬停底色 */
-  --color-nav-outline: rgba(255,255,255,0.22);     /* 描边按钮边框 */
-  --color-nav-outline-hover: rgba(255,255,255,0.42);
+  --color-nav-surface: rgba(43,38,34,0.97);        /* 深藏青导航底，沿用原首页那一档 */
+  --color-nav-hairline: rgba(250,247,242,0.10);    /* 导航与页面内容之间的发丝线 */
+  --color-nav-text: rgba(250,247,242,0.78);        /* 导航项常态字 */
+  --color-nav-ghost-text: rgba(250,247,242,0.88);  /* 右侧描边按钮常态字 */
+  --color-nav-item-hover: rgba(250,247,242,0.10);  /* 悬停底色 */
+  --color-nav-outline: rgba(250,247,242,0.24);     /* 描边按钮边框 */
+  --color-nav-outline-hover: rgba(250,247,242,0.44);
   /* 粘在视口底部的操作条（免费试扫页）：往上打一层淡影，和下面的内容分开 */
-  --shadow-actionbar-lift: 0 -8px 16px -12px rgba(0,0,0,0.45);
+  --shadow-actionbar-lift: 0 -8px 16px -12px rgba(43,38,34,0.45);
+
+  /* === 品牌与 CTA（2027-01-01 老板拍板的暖色板）===
+     品牌主色 #E8590C 呼应「煋」字火星；CTA 用朱红 #F03E3E。
+     亮色填充上的字一律用 --color-cta-ink（暖墨 #1A1411）：
+     #F03E3E 上暖白字只有 3.6:1，达不到 4.5:1，暖墨是 4.75:1。 */
+  --color-brand: #E8590C;
+  --color-brand-hover: #C94A08;
+  --color-brand-ink: #A63D06;          /* 浅底上的品牌文字 / 深档填充（暖白字 6.0:1） */
+  --color-brand-ink-hover: #8F3505;
+  --color-brand-tint: #FCE9DC;
+  --color-brand-tint-2: #F8D5BC;
+  --color-brand-alpha-08: rgba(232,89,12,0.08);
+  --color-brand-alpha-15: rgba(232,89,12,0.15);
+  --color-brand-alpha-30: rgba(232,89,12,0.30);
+  --color-cta: #F03E3E;
+  --color-cta-hover: #D42F2F;
+  --color-cta-ink: #1A1411;
+  --color-cta-tint: #FDE8E4;
+  --color-cta-alpha-30: rgba(240,62,62,0.30);
+  /* 语义色的「浅底文字档」：亮色本身在浅底上只有 2~2.5:1，文字必须用深档 */
+  --color-success-ink: #0B7A5A;
+  --color-warning-ink: #8A5A00;
+  --color-danger-ink: #A32A2A;
+
+  /* === 暖光质感层（2027-01-01 由冷光层改暖；旧 --color-cool-* 保留为别名）=== */
+  --color-warm-page: #FBF8F3;
+  --color-warm-surface: #F6EFE5;
+  --color-warm-edge: rgba(166,61,6,0.22);
+  --color-warm-edge-soft: rgba(166,61,6,0.12);
+  --color-warm-grid: rgba(166,61,6,0.05);
+  --color-warm-glow: rgba(232,89,12,0.55);
+  --color-warm-sheen: rgba(255,253,249,0.28);
+  --color-warm-ink: #1F1A16;
+  --color-warm-screen: #241F1B;
+  --color-warm-beam: #F0A868;
+  --color-warm-line: rgba(250,247,242,0.08);
+  --shadow-warm-soft: 0 2px 10px rgba(43,38,34,0.06);
+  --shadow-warm-raised: 0 10px 28px rgba(43,38,34,0.12);
+
+  /* === 2027-01-01 换色板：由裸字面量收敛进来的暖色值 === */
+  --color-v-191511: #191511;
+  --color-v-20c38f: #20C38F;
+  --color-v-21ca95: #21CA95;
+  --color-v-23201c: #23201C;
+  --color-v-2c2925: #2C2925;
+  --color-v-44413d: #44413D;
+  --color-v-65615d: #65615D;
+  --color-v-7f3408: #7F3408;
+  --color-v-999692: #999692;
+  --color-v-9b3f0a: #9B3F0A;
+  --color-v-cf540d: #CF540D;
+  --color-v-ebe9e5: #EBE9E5;
+  --color-v-f27a35: #F27A35;
+  --color-v-f8f5f1: #F8F5F1;
+  --color-v-faad29: #FAAD29;
+  --color-v-fffdf9: #FFFDF9;
+  --color-v-rgba-2b2622-06: rgba(43,38,34,0.06);
+  --color-v-rgba-9b3f0a-55: rgba(155,63,10,.55);
+
+  /* === 图表色板（2027-01-01）：全暖色，按序列区分度排序，图表一律用 xpColor() 读这里 === */
+  --chart-1: #E8590C;   /* 品牌橙 */
+  --chart-2: #2B2622;   /* 暖炭：总量 / 基线 */
+  --chart-3: #12B886;   /* 通过绿 */
+  --chart-4: #F59F00;   /* 警示琥珀 */
+  --chart-5: #F03E3E;   /* 朱红 */
+  --chart-6: #C9A24A;   /* 金 */
+  --chart-7: #A63D06;   /* 深橙 */
+  --chart-8: #8A8178;   /* 暖灰 */
+  --chart-9: #7A5A2E;   /* 铜 */
 }

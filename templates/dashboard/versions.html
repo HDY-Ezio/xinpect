@@ -27,7 +27,7 @@
                 <li><strong>跨方法污点追踪：</strong>调用函数时自动追踪实参到形参的污染传播</li>
                 <li><strong>Sanitizer 智能识别：</strong>通过语言特定的净化函数赋值的新变量自动排除污染</li>
                 <li><strong>批量扫描 5 层防御：</strong>资源监控 / 文件数上限(50000) / 大文件过滤(>5MB) / 自适应分片 / 总超时保护(600s)</li>
-                <li><strong>基准表现：</strong>OWASP Benchmark（Java 题库，2740 用例）精确率 100%、F1=91.9%<span style="color: var(--color-warning);"> — 题库内成绩，含按题库补规则成分，不代表真实项目表现，不得对外引用</span></li>
+                <li><strong>基准表现：</strong>OWASP Benchmark（Java 题库，2740 用例）精确率 100%、F1=91.9%<span style="color: var(--color-warning-ink);"> — 题库内成绩，含按题库补规则成分，不代表真实项目表现，不得对外引用</span></li>
             </ul>
         </div>
     </div>
@@ -170,19 +170,19 @@
     top: 0;
     bottom: 0;
     width: 2px;
-    background: var(--border, var(--color-v-e0e0e0));
+    background: var(--border, var(--color-v-e2e0dc));
 }
 .version-card {
     position: relative;
     margin-bottom: 28px;
     background: var(--bg-card, var(--color-bg-primary));
-    border: 1px solid var(--border, var(--color-v-e5e7eb));
+    border: 1px solid var(--border, var(--color-v-e9e7e3));
     border-radius: 12px;
     overflow: hidden;
     transition: box-shadow 0.2s;
 }
 .version-card:hover {
-    box-shadow: 0 4px 16px var(--color-v-f348c9372);
+    box-shadow: 0 4px 16px var(--color-v-rgba-2b2622-08);
 }
 .version-card::before {
     content: '';
@@ -192,21 +192,21 @@
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    background: var(--primary, var(--color-v-1a3a5c));
+    background: var(--primary, var(--color-v-3c3834));
     border: 2px solid var(--bg-card, var(--color-bg-primary));
-    box-shadow: 0 0 0 2px var(--primary, var(--color-v-1a3a5c));
+    box-shadow: 0 0 0 2px var(--primary, var(--color-v-3c3834));
 }
 .version-badge {
     display: inline-flex;
     align-items: center;
     gap: 10px;
     padding: 10px 18px;
-    background: linear-gradient(135deg, var(--primary, var(--color-v-1a3a5c)), var(--color-v-60a5fa));
+    background: linear-gradient(135deg, var(--primary, var(--color-v-3c3834)), var(--color-v-f38545));
     color: var(--color-text-inverse);
     border-radius: 12px 12px 0 0;
 }
 .version-badge.major {
-    background: linear-gradient(135deg, var(--color-v-1e40af), var(--color-v-60a5fa));
+    background: linear-gradient(135deg, var(--color-v-803408), var(--color-v-f38545));
 }
 .version-number {
     font-size: 1.2em;
@@ -223,7 +223,7 @@
 .version-body h3 {
     margin: 0 0 10px 0;
     font-size: 1.05em;
-    color: var(--text-primary, var(--color-v-1a1a1a));
+    color: var(--text-primary, var(--color-v-1d1915));
 }
 .version-tags {
     display: flex;
@@ -238,17 +238,17 @@
     font-size: 0.75em;
     font-weight: 600;
 }
-.tag-security { background: var(--color-v-fee2e2); color: var(--color-danger); }
-.tag-arch { background: var(--color-v-dbeafe); color: var(--color-info); }
-.tag-perf { background: var(--color-v-dbeafe); color: var(--color-warning); }
-.tag-ai { background: var(--color-v-ede9fe); color: var(--color-v-6d28d9); }
-.tag-core { background: var(--color-v-d1fae5); color: var(--color-success); }
-.tag-feature { background: var(--color-v-fce7f3); color: var(--color-v-9d174d); }
-.tag-product { background: var(--color-v-e0e7ff); color: var(--color-v-3730a3); }
+.tag-security { background: var(--color-v-eae8e4); color: var(--color-danger-ink); }
+.tag-arch { background: var(--color-v-eae8e4); color: var(--color-info); }
+.tag-perf { background: var(--color-v-eae8e4); color: var(--color-warning-ink); }
+.tag-ai { background: var(--color-v-edebe7); color: var(--color-v-9c351c); }
+.tag-core { background: var(--color-v-ebf2f0); color: var(--color-success-ink); }
+.tag-feature { background: var(--color-v-efece8); color: var(--color-v-a31212); }
+.tag-product { background: var(--color-v-e9e7e3); color: var(--color-v-46423e); }
 .version-body ul {
     margin: 0;
     padding-left: 18px;
-    color: var(--text-secondary, var(--color-v-555555));
+    color: var(--text-secondary, var(--color-v-585551));
     font-size: 0.92em;
     line-height: 1.7;
 }

@@ -10,16 +10,16 @@
 <style>
 /* 3D 按压按钮 */
 .btn3d { position:relative; border:none; background:transparent; padding:0; cursor:pointer; border-radius:8px; }
-.btn3d-edge { position:absolute; inset:0; border-radius:8px; background:linear-gradient(180deg, var(--color-bg-secondary), var(--color-v-b03a1e)); }
-.btn3d-front { position:relative; display:flex; align-items:center; justify-content:center; height:44px; padding:0 24px; border-radius:8px; background:var(--accent-steel,var(--color-v-1a3a5c)); color: var(--color-text-inverse); font-size:15px; font-weight:600; transform:translateY(-4px); box-shadow:0 3px 8px var(--color-steel-alpha-15); transition:transform 450ms cubic-bezier(0.34,1.3,0.64,1), box-shadow 450ms cubic-bezier(0.34,1.3,0.64,1); }
+.btn3d-edge { position:absolute; inset:0; border-radius:8px; background:linear-gradient(180deg, var(--color-danger), var(--color-danger-ink)); }
+.btn3d-front { position:relative; display:flex; align-items:center; justify-content:center; height:44px; padding:0 24px; border-radius:8px; background:var(--color-cta); color: var(--color-cta-ink); font-size:15px; font-weight:600; transform:translateY(-4px); box-shadow:0 3px 8px var(--color-steel-alpha-15); transition:transform 450ms cubic-bezier(0.34,1.3,0.64,1), box-shadow 450ms cubic-bezier(0.34,1.3,0.64,1); }
 .btn3d:active .btn3d-front { transform:translateY(-1px); box-shadow:0 1px 2px var(--color-steel-alpha-15); transition-duration:60ms; }
-.btn3d:disabled .btn3d-front { transform:translateY(0); box-shadow:none; background:var(--color-v-e5e2dc); color:var(--color-v-9a958d); cursor:not-allowed; }
+.btn3d:disabled .btn3d-front { transform:translateY(0); box-shadow:none; background:var(--color-v-e4e2de); color:var(--color-text-secondary); cursor:not-allowed; }
 .btn3d:disabled .btn3d-edge { display:none; }
 /* 模式卡片hover效果 */
-.tier-card:not(.tier-locked):hover { border-color:var(--color-v-ffb899) !important; background:var(--color-v-fffaf7) !important; }
-.tier-card:not(.tier-locked):hover .mode-desc { color:var(--color-v-777777); }
+.tier-card:not(.tier-locked):hover { border-color:var(--color-v-f8bb98) !important; background:var(--color-v-fdfbf7) !important; }
+.tier-card:not(.tier-locked):hover .mode-desc { color:var(--color-v-7a7773); }
 /* 文件已就位：拖拽框锁定态（实线边框 + 轻微底色，提示"文件已固定在此，检测前不能换"） */
-.upload-area.has-file { border-style: solid; border-color: var(--accent-steel, var(--color-accent-steel)); background: var(--color-v-f7fafd); cursor: default; }
+.upload-area.has-file { border-style: solid; border-color: var(--accent-steel, var(--color-accent-steel)); background: var(--color-v-fbf9f5); cursor: default; }
 .upload-area.has-file.dragover { border-color: var(--accent-steel, var(--color-accent-steel)); }
 </style>
 {% endblock %}
@@ -44,16 +44,16 @@
         {% else %}
         <div class="daily-remaining-bar">
             <span class="dr-label">免费版</span>
-            <span class="dr-amount" style="color: var(--success);">
+            <span class="dr-amount" style="color: var(--color-success-ink);">
                 ✓ 基础检查无限次免费
             </span>
         </div>
         {% endif %}
 
         <!-- 使用引导 -->
-        <div style="margin-bottom:20px;padding:16px 20px;background:var(--color-v-f6a3efd94);border:1px solid var(--color-metal-gold);border-radius:12px;">
-            <div style="font-size:13px;color:var(--text-secondary,var(--color-v-666666));line-height:1.8;">
-                <strong style="color:var(--accent-steel,var(--color-v-1a3a5c));">🎯 三种扫描方式</strong><br>
+        <div style="margin-bottom:20px;padding:16px 20px;background:var(--color-v-rgba-3c3834-04);border:1px solid var(--color-metal-gold);border-radius:12px;">
+            <div style="font-size:13px;color:var(--text-secondary,var(--color-v-696662));line-height:1.8;">
+                <strong style="color:var(--accent-steel,var(--color-v-3c3834));">🎯 三种扫描方式</strong><br>
                 <span style="display:inline-block;margin-right:16px;">📁 <strong>上传文件</strong> — 拖拽代码文件或压缩包</span>
                 <span style="display:inline-block;margin-right:16px;">📝 <strong>粘贴代码</strong> — 直接粘贴单文件代码</span>
                 <span style="display:inline-block;">🔗 <strong>GitHub 仓库</strong> — 粘贴仓库地址扫描整个项目</span>
@@ -62,20 +62,20 @@
 
 <style>
 .tab-faq { margin-top:16px; }
-.tab-faq details { border:1px solid var(--color-metal-gold);border-radius:8px;padding:12px 16px;background:var(--color-v-f02c4d9ff);margin-bottom:8px;transition:background 0.2s; }
-.tab-faq details:hover { background:var(--color-v-f6a3efd94); }
-.tab-faq summary { font-weight:600;cursor:pointer;font-size:13px;color:var(--text-primary,var(--color-v-333333));list-style:none;display:flex;align-items:center;gap:6px; }
+.tab-faq details { border:1px solid var(--color-metal-gold);border-radius:8px;padding:12px 16px;background:var(--color-v-rgba-2b2622-02);margin-bottom:8px;transition:background 0.2s; }
+.tab-faq details:hover { background:var(--color-v-rgba-3c3834-04); }
+.tab-faq summary { font-weight:600;cursor:pointer;font-size:13px;color:var(--text-primary,var(--color-v-36322e));list-style:none;display:flex;align-items:center;gap:6px; }
 .tab-faq summary::-webkit-details-marker { display:none; }
-.tab-faq summary::before { content:"▸";font-size:11px;color:var(--accent-steel,var(--color-v-1a3a5c));transition:transform 0.2s; }
+.tab-faq summary::before { content:"▸";font-size:11px;color:var(--accent-steel,var(--color-v-3c3834));transition:transform 0.2s; }
 .tab-faq details[open] summary::before { transform:rotate(90deg); }
-.tab-faq details p { margin-top:8px;font-size:12px;color:var(--text-secondary,var(--color-v-666666));line-height:1.7;padding-left:16px; }
+.tab-faq details p { margin-top:8px;font-size:12px;color:var(--text-secondary,var(--color-v-696662));line-height:1.7;padding-left:16px; }
 </style>
 
 
         <!-- 源码安全承诺 -->
-        <div style="margin-bottom:20px;padding:14px 20px;background:var(--color-metal-gold-tint);border:1px solid var(--color-v-f7a484b0d);border-radius:12px;">
-            <div style="font-size:13px;color:var(--text-secondary,var(--color-v-555555));line-height:1.8;">
-                <strong style="color: var(--color-success);">🔒 源码安全承诺</strong><br>
+        <div style="margin-bottom:20px;padding:14px 20px;background:var(--color-metal-gold-tint);border:1px solid var(--color-v-rgba-18956e-15);border-radius:12px;">
+            <div style="font-size:13px;color:var(--text-secondary,var(--color-v-585551));line-height:1.8;">
+                <strong style="color: var(--color-success-ink);">🔒 源码安全承诺</strong><br>
                 <span style="display:inline-block;margin-right:20px;">✅ <strong>代码仅用于检测</strong> — 不会用于模型训练或任何第三方用途</span><br>
                 <span style="display:inline-block;margin-right:20px;">✅ <strong>扫描后自动清理</strong> — 上传代码在扫描完成后 24 小时内自动删除</span><br>
                 <span style="display:inline-block;margin-right:20px;">✅ <strong>一键删除</strong> — 可随时在报告页手动删除已上传的全部代码</span><br>
@@ -120,58 +120,58 @@
             <!-- GitHub 仓库扫描 -->
             <div class="upload-tab-content" id="tab-content-github">
                 <!-- GitHub OAuth 连接状态 -->
-                <div id="github-oauth-section" style="margin-bottom:16px;padding:14px 18px;background:var(--color-v-fd6b6c28f);border:1px solid var(--color-v-f977b68b4);border-radius:10px;">
+                <div id="github-oauth-section" style="margin-bottom:16px;padding:14px 18px;background:var(--color-v-rgba-2c2824-04);border:1px solid var(--color-v-rgba-2c2824-12);border-radius:10px;">
                     <div id="github-not-connected">
                         <div style="display:flex;align-items:center;gap:12px;">
-                            <svg width="24" height="24" viewBox="0 0 16 16" fill="#24292f"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+                            <svg width="24" height="24" viewBox="0 0 16 16" fill="#2C2824"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
                             <div style="flex:1;">
-                                <div style="font-size:13px;font-weight:600;color:var(--color-v-24292f);">连接 GitHub 账号</div>
-                                <div style="font-size:11px;color:var(--color-v-666666);margin-top:2px;">一键授权后可选择仓库、扫描私有仓库、无需手动粘贴 Token</div>
+                                <div style="font-size:13px;font-weight:600;color:var(--color-v-2c2824);">连接 GitHub 账号</div>
+                                <div style="font-size:11px;color:var(--color-v-696662);margin-top:2px;">一键授权后可选择仓库、扫描私有仓库、无需手动粘贴 Token</div>
                             </div>
                             <a href="/api/github/authorize" class="btn3d" style="flex-shrink:0;">
-                                <span class="btn3d-edge" style="background:linear-gradient(180deg,var(--color-v-2da44e),var(--color-v-1a7f37));"></span>
-                                <span class="btn3d-front" style="background:var(--color-v-2da44e);font-size:13px;padding:0 16px;height:36px;">授权连接</span>
+                                <span class="btn3d-edge" style="background:linear-gradient(180deg,var(--color-v-1aa378),var(--color-v-147d5c));"></span>
+                                <span class="btn3d-front" style="background:var(--color-v-1aa378);font-size:13px;padding:0 16px;height:36px;">授权连接</span>
                             </a>
                         </div>
                     </div>
                     <div id="github-connected" style="display:none;">
                         <div style="display:flex;align-items:center;gap:10px;">
-                            <svg width="20" height="20" viewBox="0 0 16 16" fill="#24292f"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+                            <svg width="20" height="20" viewBox="0 0 16 16" fill="#2C2824"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
                             <span style="font-size:13px;font-weight:600;">已连接：<span id="github-username">-</span></span>
-                            <select id="github-repo-select" style="flex:1;padding:6px 10px;border:1px solid var(--color-v-dddddd);border-radius:6px;font-size:12px;">
+                            <select id="github-repo-select" style="flex:1;padding:6px 10px;border:1px solid var(--color-v-dfddd9);border-radius:6px;font-size:12px;">
                                 <option value="">- 选择仓库 -</option>
                             </select>
-                            <button onclick="fetchGitHubRepos()" style="padding:4px 10px;border:1px solid var(--color-v-dddddd);border-radius:6px;background:white;font-size:11px;cursor:pointer;">刷新</button>
-                            <button onclick="disconnectGitHub()" style="padding:4px 10px;border:1px solid var(--color-v-e74c3c);border-radius:6px;background:white;color: var(--color-danger);font-size:11px;cursor:pointer;margin-left:4px;">断开连接</button>
+                            <button onclick="fetchGitHubRepos()" style="padding:4px 10px;border:1px solid var(--color-v-dfddd9);border-radius:6px;background: var(--color-bg-primary);font-size:11px;cursor:pointer;">刷新</button>
+                            <button onclick="disconnectGitHub()" style="padding:4px 10px;border:1px solid var(--color-v-e15247);border-radius:6px;background: var(--color-bg-primary);color: var(--color-danger);font-size:11px;cursor:pointer;margin-left:4px;">断开连接</button>
                         </div>
                     </div>
                 </div>
-                <div style="text-align:center;margin:8px 0;font-size:11px;color:var(--color-v-aaaaaa);">- 或直接粘贴仓库地址 -</div>
+                <div style="text-align:center;margin:8px 0;font-size:11px;color:var(--color-v-acaaa6);">- 或直接粘贴仓库地址 -</div>
                 <div class="form-group">
                     <label class="form-label">GitHub 仓库地址</label>
                     <input type="text" class="form-input" id="github-repo-url" placeholder="https://github.com/username/repo" style="font-size:14px;padding:12px 16px;">
                 </div>
                 <div class="form-group" style="margin-top:12px;">
-                    <label class="form-label">分支名称 <span style="color:var(--color-v-aaaaaa);font-weight:400;font-size:12px;">（可选，默认使用默认分支）</span></label>
+                    <label class="form-label">分支名称 <span style="color:var(--color-v-acaaa6);font-weight:400;font-size:12px;">（可选，默认使用默认分支）</span></label>
                     <input type="text" class="form-input" id="github-branch" placeholder="例如：main、develop" style="font-size:14px;padding:12px 16px;">
 
                 <!-- PR 内联评论选项 -->
                 <div style="display:flex;gap:12px;margin-top:12px;flex-wrap:wrap;">
                     <div style="flex:1;min-width:150px;">
-                        <label class="form-label" style="font-size:13px;">PR 编号 <span style="color:var(--color-v-aaaaaa);font-weight:400;font-size:11px;">（可选，自动评论到PR）</span></label>
+                        <label class="form-label" style="font-size:13px;">PR 编号 <span style="color:var(--color-v-acaaa6);font-weight:400;font-size:11px;">（可选，自动评论到PR）</span></label>
                         <input type="number" class="form-input" id="github-pr-number" placeholder="例如：42" min="1" style="font-size:14px;padding:10px 14px;">
                     </div>
                     <div style="flex:1;min-width:200px;display:flex;align-items:flex-end;">
-                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--color-v-57606a);">
-                            <input type="checkbox" id="github-post-comment" style="width:16px;height:16px;accent-color:var(--color-v-1a3a5c);">
+                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--color-v-625f5b);">
+                            <input type="checkbox" id="github-post-comment" style="width:16px;height:16px;accent-color:var(--color-v-3c3834);">
                             扫描后自动在 PR 发布质检评论
                         </label>
                     </div>
                 </div>
                 </div>
-                <div style="margin-top:12px;padding:12px 16px;background:var(--color-v-f77bc440b);border:1px solid var(--color-metal-gold);border-radius:10px;">
-                    <div style="font-size:12px;color:var(--text-secondary,var(--color-v-888888));line-height:1.8;">
-                        <span style="color:var(--accent-steel,var(--color-v-1a3a5c));font-weight:600;">💡 使用说明</span><br>
+                <div style="margin-top:12px;padding:12px 16px;background:var(--color-v-rgba-3c3834-06);border:1px solid var(--color-metal-gold);border-radius:10px;">
+                    <div style="font-size:12px;color:var(--text-secondary,var(--color-v-8b8884));line-height:1.8;">
+                        <span style="color:var(--accent-steel,var(--color-v-3c3834));font-weight:600;">💡 使用说明</span><br>
                         • 支持公开 GitHub 仓库，私有仓库需提供 Personal Access Token<br>
                         • 自动过滤 node_modules、.git、dist、build 等目录<br>
                         • 最多扫描 200 个代码文件，单文件不超过 500KB<br>
@@ -179,11 +179,11 @@
                     </div>
                 </div>
                 <div class="form-group" id="github-token-group" style="margin-top:12px;display:none;">
-                    <label class="form-label">GitHub Token <span style="color:var(--color-v-aaaaaa);font-weight:400;font-size:12px;">（私有仓库需要）</span></label>
+                    <label class="form-label">GitHub Token <span style="color:var(--color-v-acaaa6);font-weight:400;font-size:12px;">（私有仓库需要）</span></label>
                     <input type="password" class="form-input" id="github-token" placeholder="ghp_xxxxxxxxxxxx" style="font-size:14px;padding:12px 16px;">
                 </div>
                 <div style="margin-top:8px;">
-                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--text-secondary,var(--color-v-888888));">
+                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--text-secondary,var(--color-v-8b8884));">
                         <input type="checkbox" id="github-private-check" onchange="document.getElementById('github-token-group').style.display=this.checked?'block':'none'">
                         这是私有仓库
                     </label>
@@ -220,29 +220,29 @@
                     检测方式
                 </div>
                 <div id="tier-list" style="display:flex;gap:6px;">
-                    <div class="tier-card" id="tier-free" onclick="selectScanMode('free')" style="flex:1;border:1.5px solid var(--border-color,var(--color-v-e5e6eb));border-radius:8px;padding:10px 8px 8px;text-align:center;cursor:pointer;transition:background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1);background:var(--bg-card,var(--color-bg-primary));min-width:0;position:relative;overflow:hidden;">
+                    <div class="tier-card" id="tier-free" onclick="selectScanMode('free')" style="flex:1;border:1.5px solid var(--border-color,var(--color-v-e8e6e2));border-radius:8px;padding:10px 8px 8px;text-align:center;cursor:pointer;transition:background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1);background:var(--bg-card,var(--color-bg-primary));min-width:0;position:relative;overflow:hidden;">
                         <div style="font-size:13px;font-weight:700;margin-bottom:3px;">免费检查</div>
-                        <div style="font-size:10px;color:var(--color-v-999999);line-height:1.4;">基础体检<br>免费体验</div>
+                        <div style="font-size:10px;color:var(--color-v-9c9995);line-height:1.4;">基础体检<br>免费体验</div>
                     </div>
-                    <div class="tier-card" id="tier-quick" onclick="selectScanMode('quick')" style="flex:1;border:1.5px solid var(--border-color,var(--color-v-e5e6eb));border-radius:8px;padding:10px 8px 8px;text-align:center;cursor:pointer;transition:background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1);background:var(--bg-card,var(--color-bg-primary));min-width:0;position:relative;overflow:hidden;">
+                    <div class="tier-card" id="tier-quick" onclick="selectScanMode('quick')" style="flex:1;border:1.5px solid var(--border-color,var(--color-v-e8e6e2));border-radius:8px;padding:10px 8px 8px;text-align:center;cursor:pointer;transition:background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1);background:var(--bg-card,var(--color-bg-primary));min-width:0;position:relative;overflow:hidden;">
                         <div style="font-size:13px;font-weight:700;margin-bottom:3px;">快速检查</div>
-                        <div style="font-size:10px;color:var(--color-v-999999);line-height:1.4;">几秒出结果<br>快速扫一遍</div>
+                        <div style="font-size:10px;color:var(--color-v-9c9995);line-height:1.4;">几秒出结果<br>快速扫一遍</div>
                     </div>
-                    <div class="tier-card" id="tier-smart" onclick="selectScanMode('smart')" style="flex:1;border:1.5px solid var(--border-color,var(--color-v-e5e6eb));border-radius:8px;padding:10px 8px 8px;text-align:center;cursor:pointer;transition:background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1);background:var(--bg-card,var(--color-bg-primary));min-width:0;position:relative;overflow:hidden;">
+                    <div class="tier-card" id="tier-smart" onclick="selectScanMode('smart')" style="flex:1;border:1.5px solid var(--border-color,var(--color-v-e8e6e2));border-radius:8px;padding:10px 8px 8px;text-align:center;cursor:pointer;transition:background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1);background:var(--bg-card,var(--color-bg-primary));min-width:0;position:relative;overflow:hidden;">
                         <div style="font-size:13px;font-weight:700;margin-bottom:3px;">智能检查</div>
-                        <div style="font-size:10px;color:var(--color-v-999999);line-height:1.4;">查得更深更细<br>多花一点时间</div>
+                        <div style="font-size:10px;color:var(--color-v-9c9995);line-height:1.4;">查得更深更细<br>多花一点时间</div>
                     </div>
-                    <div class="tier-card" id="tier-deep" onclick="selectScanMode('deep')" style="flex:1;border:1.5px solid var(--border-color,var(--color-v-e5e6eb));border-radius:8px;padding:10px 8px 8px;text-align:center;cursor:pointer;transition:background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1);background:var(--bg-card,var(--color-bg-primary));min-width:0;position:relative;overflow:hidden;">
+                    <div class="tier-card" id="tier-deep" onclick="selectScanMode('deep')" style="flex:1;border:1.5px solid var(--border-color,var(--color-v-e8e6e2));border-radius:8px;padding:10px 8px 8px;text-align:center;cursor:pointer;transition:background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1);background:var(--bg-card,var(--color-bg-primary));min-width:0;position:relative;overflow:hidden;">
                         <div style="font-size:13px;font-weight:700;margin-bottom:3px;">深度检查</div>
-                        <div style="font-size:10px;color:var(--color-v-999999);line-height:1.4;">AI深度+PoC实弹验证<br>最全面最仔细</div>
+                        <div style="font-size:10px;color:var(--color-v-9c9995);line-height:1.4;">AI深度+PoC实弹验证<br>最全面最仔细</div>
                     </div>
                 </div>
-                <div id="tier-time-bar" style="margin-top:8px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color: var(--color-info);background:var(--color-v-fc9f7e555);border-radius:6px;padding:5px 0;">
+                <div id="tier-time-bar" style="margin-top:8px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color: var(--color-info);background:var(--color-v-rgba-c6510d-06);border-radius:6px;padding:5px 0;">
                     ⏱ 预计时间：<span id="tier-time-value" style="font-weight:700;">2-3 秒</span>
-                    <span style="color:var(--text-tertiary,var(--color-v-aaaaaa));">·</span>
+                    <span style="color:var(--text-tertiary,var(--color-v-acaaa6));">·</span>
                     <span id="tier-price-value" style="font-weight:600;color:var(--accent-steel);">按档位计费</span>
                 </div>
-                <div style="font-size:11px;color:var(--text-tertiary,var(--color-v-aaaaaa));text-align:center;margin-top:5px;" id="mode-hint">适合日常写完代码随手查一下，速度快，几秒钟出结果</div>
+                <div style="font-size:11px;color:var(--text-tertiary,var(--color-v-acaaa6));text-align:center;margin-top:5px;" id="mode-hint">适合日常写完代码随手查一下，速度快，几秒钟出结果</div>
             </div>
             </div>
 
@@ -282,7 +282,7 @@
         
         <!-- 常见问题 (统一移至底部) -->
         <div class="tab-faq" style="margin-top:40px;max-width:640px;margin-left:auto;margin-right:auto;">
-            <h3 style="font-size:16px;font-weight:700;margin-bottom:16px;color:var(--text-primary,var(--color-v-333333));">常见问题</h3>
+            <h3 style="font-size:16px;font-weight:700;margin-bottom:16px;color:var(--text-primary,var(--color-v-36322e));">常见问题</h3>
             <details>
                 <summary>支持哪些文件格式？</summary>
                 <p>支持 Python、JavaScript、TypeScript、Java、Go、C/C++、PHP、Ruby、Swift、Kotlin、Rust、Shell、SQL、HTML/CSS 等 40+ 种代码文件，也支持 ZIP/TAR.GZ 压缩包上传。</p>
@@ -384,10 +384,10 @@
         // 简易提示
         var div = document.createElement('div');
         div.textContent = msg;
-        div.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:8px;color:#fff;z-index:10000;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,0.2);';
-        if (type === 'error') div.style.background = '#ff4d4f';
-        else if (type === 'success') div.style.background = '#00b578';
-        else div.style.background = '#333';
+        div.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:8px;color:#FFFDF9;z-index:10000;font-size:14px;box-shadow:0 4px 20px rgba(43,38,34,0.2);';
+        if (type === 'error') div.style.background = '#E5675E';
+        else if (type === 'success') div.style.background = '#1DB484';
+        else div.style.background = '#36322E';
         document.body.appendChild(div);
         setTimeout(function() { div.style.opacity = '0'; div.style.transition = 'opacity .3s'; }, 2000);
         setTimeout(function() { div.remove(); }, 2500);
@@ -427,7 +427,7 @@
                     '<span style="font-size:20px;">📄</span>' +
                     '<span style="font-size:15px;color:var(--text-primary,var(--color-bg-secondary));font-weight:600;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + escapeHtml(f.name) + '">' + escapeHtml(f.name) + '</span>' +
                     '<span style="font-size:12px;color:var(--text-secondary,var(--color-text-secondary));flex-shrink:0;">' + sizeText + '</span>' +
-                    '<button onclick="event.stopPropagation();window.__uploadRemoveFile(0)" style="border:none;background:var(--color-v-fff1f0);color:var(--color-danger);cursor:pointer;font-size:13px;padding:4px 10px;border-radius:6px;flex-shrink:0;" title="移除文件">✕ 移除</button>' +
+                    '<button onclick="event.stopPropagation();window.__uploadRemoveFile(0)" style="border:none;background:var(--color-v-f6f4f0);color:var(--color-danger);cursor:pointer;font-size:13px;padding:4px 10px;border-radius:6px;flex-shrink:0;" title="移除文件">✕ 移除</button>' +
                 '</div>';
         }
     }
@@ -640,32 +640,32 @@
             c.style.padding = '10px 8px 8px';
             c.style.textAlign = 'center';
             c.style.cursor = 'pointer';
-            c.style.transition = 'all 0.2s cubic-bezier(0.34,1.3,0.64,1)';
+            c.style.transition = 'background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1)';
             c.style.minWidth = '0';
             c.style.position = 'relative';
             c.style.overflow = 'hidden';
             // 默认边框和背景
-            c.style.borderColor = '#E2E8F0';
-            c.style.background = '#FFFFFF';
+            c.style.borderColor = '#E9E7E3';
+            c.style.background = '#FFFDF9';
             c.style.boxShadow = 'none';
             c.style.opacity = '1';
             // 文字恢复默认色
             var titleEl = c.querySelector('div:first-child');
             var descEl = c.querySelector('div:last-child');
-            if (titleEl) titleEl.style.color = '#1A2B4A';
-            if (descEl) descEl.style.color = '#6B7B94';
+            if (titleEl) titleEl.style.color = '#2E2B27';
+            if (descEl) descEl.style.color = '#7D7A76';
         });
         
         // 选中态：品牌橙色背景+白色文字
         if (card) {
-            card.style.borderColor = '#1A3A5C';
-            card.style.background = '#1A2B4A';
-            card.style.boxShadow = '0 4px 12px rgba(26,58,92,0.3)';
+            card.style.borderColor = '#3C3834';
+            card.style.background = '#2E2B27';
+            card.style.boxShadow = '0 4px 12px rgba(60,56,52,0.3)';
             // 文字变白色
             var titleEl = card.querySelector('div:first-child');
             var descEl = card.querySelector('div:last-child');
-            if (titleEl) titleEl.style.color = '#fff';
-            if (descEl) descEl.style.color = 'rgba(255,255,255,0.9)';
+            if (titleEl) titleEl.style.color = '#FFFDF9';
+            if (descEl) descEl.style.color = 'rgba(255,253,249,0.9)';
         }
         
         // 更新时间条
@@ -708,7 +708,7 @@
                     card.style.cursor = 'not-allowed';
                     var lock = document.createElement('div');
                     lock.style.cssText = 'position:absolute;top:0;left:0;right:0;bottom:0;background:var(--color-surface-veil);display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:6px;';
-                    lock.innerHTML = '<div style="font-size:14px;">🔒</div><div style="font-size:9px;color:var(--color-v-1a3a5c);font-weight:600;margin-top:2px;">管理员未开放</div>';
+                    lock.innerHTML = '<div style="font-size:14px;">🔒</div><div style="font-size:9px;color:var(--color-v-3c3834);font-weight:600;margin-top:2px;">管理员未开放</div>';
                     card.appendChild(lock);
                 }
             });
@@ -728,7 +728,7 @@
                     // 添加锁定遮罩
                     var lock = document.createElement('div');
                     lock.style.cssText = 'position:absolute;top:0;left:0;right:0;bottom:0;background:var(--color-surface-veil);display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:6px;';
-                    lock.innerHTML = '<div style="font-size:14px;">🔒</div><div style="font-size:9px;color:var(--color-v-1a3a5c);font-weight:600;cursor:pointer;margin-top:2px;" onclick="event.stopPropagation();window.location.href=\'/pricing\'">开通会员</div>';
+                    lock.innerHTML = '<div style="font-size:14px;">🔒</div><div style="font-size:9px;color:var(--color-v-3c3834);font-weight:600;cursor:pointer;margin-top:2px;" onclick="event.stopPropagation();window.location.href=\'/pricing\'">开通会员</div>';
                     card.appendChild(lock);
                 }
             });
@@ -1170,16 +1170,16 @@
 
 <!-- 积分不足弹窗v2 -->
 <div id="credit-insufficient-modal-v2" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:var(--color-overlay);z-index:9999;align-items:center;justify-content:center;">
-    <div style="background:var(--bg-card,var(--color-bg-primary));border-radius:14px;padding:28px 24px;width:360px;max-width:90%;text-align:center;box-shadow:0 20px 60px var(--color-v-f86967987);">
+    <div style="background:var(--bg-card,var(--color-bg-primary));border-radius:14px;padding:28px 24px;width:360px;max-width:90%;text-align:center;box-shadow:0 20px 60px var(--color-v-rgba-2b2622-30);">
         <div style="font-size:40px;margin-bottom:10px;">⚠️</div>
         <div style="font-size:18px;font-weight:700;margin-bottom:6px;">积分不足</div>
-        <div style="font-size:13px;color:var(--text-secondary,var(--color-v-888888));margin-bottom:20px;">当前积分不足以完成本次扫描</div>
-        <div style="background:var(--color-v-eff6ff);border:1px solid var(--color-v-ffe0cc);border-radius:10px;padding:14px;margin-bottom:20px;">
-            <div style="font-size:28px;font-weight:800;color:var(--accent-steel);"><span id="modal-need-cost">15</span><span style="font-size:13px;color:var(--color-v-888888);font-weight:400;margin-left:2px;">积分</span></div>
-            <div style="font-size:11px;color:var(--color-v-aaaaaa);margin-top:4px;">当前余额：<span id="modal-current-balance">0</span> 积分</div>
+        <div style="font-size:13px;color:var(--text-secondary,var(--color-v-8b8884));margin-bottom:20px;">当前积分不足以完成本次扫描</div>
+        <div style="background:var(--color-v-f7f5f1);border:1px solid var(--color-v-e8e6e2);border-radius:10px;padding:14px;margin-bottom:20px;">
+            <div style="font-size:28px;font-weight:800;color:var(--accent-steel);"><span id="modal-need-cost">15</span><span style="font-size:13px;color:var(--color-v-8b8884);font-weight:400;margin-left:2px;">积分</span></div>
+            <div style="font-size:11px;color:var(--color-v-acaaa6);margin-top:4px;">当前余额：<span id="modal-current-balance">0</span> 积分</div>
         </div>
         <div style="display:flex;gap:10px;">
-            <button onclick="modalSwitchToFree()" style="flex:1;padding:10px;border:1px solid var(--border-color,var(--color-v-dddddd));background:var(--color-bg-primary);color:var(--color-v-666666);border-radius:7px;font-size:13px;cursor:pointer;">切换扫描模式</button>
+            <button onclick="modalSwitchToFree()" style="flex:1;padding:10px;border:1px solid var(--border-color,var(--color-v-dfddd9));background:var(--color-bg-primary);color:var(--color-v-696662);border-radius:7px;font-size:13px;cursor:pointer;">切换扫描模式</button>
             <button onclick="modalGoRecharge()" style="flex:1;padding:10px;border:none;background:var(--accent-steel);color: var(--color-text-inverse);border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;">充值积分包</button>
         </div>
     </div>

@@ -29,7 +29,7 @@
 <section style="background:var(--color-metal-gold-tint);padding:12px 0;border-bottom:1px solid var(--color-metal-gold);">
     <div class="container-md" style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;">
         <span style="color:var(--accent-steel);font-size:14px;font-weight:500;">🔔 登录后即可免费使用组件契约检测，无限次，不限量</span>
-        <a href="/login?next=/component-check" style="background:var(--accent-steel);color:white;padding:6px 16px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;">立即登录</a>
+        <a href="/login?next=/component-check" style="background:var(--accent-steel);color: var(--color-text-inverse);padding:6px 16px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;">立即登录</a>
         <span style="color:var(--text-muted);font-size:13px;">|</span>
         <a href="/register?next=/component-check" style="color:var(--accent-steel);font-size:13px;font-weight:500;text-decoration:none;">没有账号？免费注册</a>
     </div>
@@ -301,7 +301,7 @@
     justify-content: space-between;
     padding: 14px 20px;
     border-bottom: 1px solid var(--border-color);
-    background: var(--color-v-f97cdf199);
+    background: var(--color-v-rgba-fffdf9-02);
 }
 .cc-panel-title {
     font-size: 15px;
@@ -328,9 +328,9 @@
     flex: 1;
     width: 100%;
     padding: 16px 20px;
-    background: var(--color-v-0d1117);
+    background: var(--color-v-17130f);
     border: none;
-    color: var(--color-v-e6edf3);
+    color: var(--color-v-eeece8);
     font-family: var(--font-v-sf-mono-f1ccdd);
     font-size: 13px;
     line-height: 1.7;
@@ -340,7 +340,7 @@
     tab-size: 2;
 }
 .cc-code-textarea::placeholder {
-    color: var(--color-v-484f58);
+    color: var(--color-v-514e4a);
 }
 .cc-editor-footer {
     display: flex;
@@ -348,7 +348,7 @@
     justify-content: space-between;
     padding: 12px 20px;
     border-top: 1px solid var(--border-color);
-    background: var(--color-v-f391df974);
+    background: var(--color-v-rgba-2b2622-20);
 }
 .cc-line-count {
     font-size: 13px;
@@ -476,7 +476,7 @@
     align-items: center;
     justify-content: center;
     padding: 8px;
-    background: var(--color-v-f74b76757);
+    background: var(--color-v-rgba-fffdf9-03);
     border-radius: 8px;
     border: 1px solid var(--border-color);
 }
@@ -490,10 +490,10 @@
     color: var(--text-muted);
     margin-top: 2px;
 }
-.cc-stat-high .cc-stat-num { color: var(--color-warning); }
-.cc-stat-medium .cc-stat-num { color: var(--warning); }
+.cc-stat-high .cc-stat-num { color: var(--color-warning-ink); }
+.cc-stat-medium .cc-stat-num { color: var(--color-warning-ink); }
 .cc-stat-low .cc-stat-num { color: var(--info); }
-.cc-stat-time .cc-stat-num { color: var(--success); font-size: 16px; }
+.cc-stat-time .cc-stat-num { color: var(--color-success-ink); font-size: 16px; }
 
 /* 筛选 Tab */
 .cc-filter-tabs {
@@ -518,7 +518,7 @@
     white-space: nowrap;
 }
 .cc-filter-tab:hover {
-    background: var(--color-v-f85f89ec1);
+    background: var(--color-v-rgba-fffdf9-05);
     color: var(--text-primary);
 }
 .cc-filter-tab.active {
@@ -544,7 +544,7 @@
     padding: 12px 20px 20px;
 }
 .cc-issue-card {
-    background: var(--color-v-f97cdf199);
+    background: var(--color-v-rgba-fffdf9-02);
     border: 1px solid var(--border-color);
     border-radius: 10px;
     margin-bottom: 10px;
@@ -553,7 +553,7 @@
 }
 .cc-issue-card:hover {
     border-color: var(--color-metal-gold);
-    background: var(--color-v-f90e16cc5);
+    background: var(--color-v-rgba-3c3834-03);
 }
 .cc-issue-header {
     display: flex;
@@ -571,15 +571,15 @@
     line-height: 1.6;
 }
 .cc-severity-tag.high {
-    background: var(--color-v-fd4cfa75a);
-    color: var(--color-warning);
+    background: var(--color-v-rgba-f27831-20);
+    color: var(--color-warning-ink);
 }
 .cc-severity-tag.medium {
-    background: var(--color-v-f728664f6);
+    background: var(--color-v-rgba-b84b0c-20);
     color: var(--warning);
 }
 .cc-severity-tag.low {
-    background: var(--color-v-f4eddd383);
+    background: var(--color-v-rgba-e15b0e-20);
     color: var(--info);
 }
 .cc-issue-main {
@@ -635,19 +635,19 @@
     margin-bottom: 10px;
 }
 .cc-issue-code {
-    background: var(--color-v-0d1117);
+    background: var(--color-v-17130f);
     border-radius: 6px;
     padding: 10px 12px;
     font-family: var(--font-v-sf-mono-1df394);
     font-size: 12px;
     line-height: 1.6;
-    color: var(--color-v-e6edf3);
+    color: var(--color-v-eeece8);
     overflow-x: auto;
     margin-bottom: 10px;
 }
 .cc-issue-code .cc-line-current {
-    background: var(--color-v-f090980c0);
-    color: var(--color-warning);
+    background: var(--color-v-rgba-f27831-15);
+    color: var(--color-warning-ink);
     display: block;
     margin: 0 -12px;
     padding: 0 12px;
@@ -658,7 +658,7 @@
 .cc-suggestion-label {
     font-size: 12px;
     font-weight: 600;
-    color: var(--success);
+    color: var(--color-success-ink);
     margin-bottom: 6px;
 }
 .cc-suggestion-content {
@@ -666,8 +666,8 @@
     color: var(--text-secondary);
     line-height: 1.7;
     padding: 10px 12px;
-    background: var(--color-v-f816f09b1);
-    border: 1px solid var(--color-v-fe3697202);
+    background: var(--color-v-rgba-1eb887-08);
+    border: 1px solid var(--color-v-rgba-1eb887-20);
     border-radius: 6px;
 }
 /* 免费版遮罩 */
@@ -720,7 +720,7 @@
 .cc-clear-title {
     font-size: 18px;
     font-weight: 700;
-    color: var(--success);
+    color: var(--color-success-ink);
     margin-bottom: 6px;
 }
 .cc-clear-desc {
@@ -738,7 +738,7 @@
     justify-content: space-between;
     gap: 24px;
     padding: 28px 32px;
-    background: linear-gradient(135deg, var(--color-metal-gold-tint-2) 0%, var(--color-v-f90e16cc5) 100%);
+    background: linear-gradient(135deg, var(--color-metal-gold-tint-2) 0%, var(--color-v-rgba-3c3834-03) 100%);
     border: 1px solid var(--color-metal-gold);
     border-radius: var(--radius-lg);
 }
@@ -796,7 +796,7 @@
 .cc-rule-card:hover {
     border-color: var(--color-metal-gold);
     transform: translateY(-2px);
-    box-shadow: 0 8px 24px var(--color-v-f86967987);
+    box-shadow: 0 8px 24px var(--color-v-rgba-2b2622-30);
 }
 .cc-rule-icon {
     font-size: 28px;
@@ -1122,10 +1122,10 @@
     function flash(msg, type) {
         var div = document.createElement('div');
         div.textContent = msg;
-        div.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:8px;color:#fff;z-index:10000;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,0.3);';
-        if (type === 'error') div.style.background = '#ef4444';
+        div.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:8px;color:#FFFDF9;z-index:10000;font-size:14px;box-shadow:0 4px 20px rgba(43,38,34,0.3);';
+        if (type === 'error') div.style.background = '#E1544A';
         else if (type === 'success') div.style.background = xpColor('--color-success');
-        else div.style.background = '#374151';
+        else div.style.background = '#43403C';
         document.body.appendChild(div);
         setTimeout(function() {
             div.style.opacity = '0';

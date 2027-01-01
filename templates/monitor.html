@@ -9,16 +9,16 @@
 <title>煋鉴 · 总控监视器（只读）</title>
 <style>
 :root {
-  --bg: #0e1621;
-  --panel: #16212e;
-  --panel2: #1c2a3a;
-  --border: #263646;
-  --text: #e6edf3;
-  --muted: #8b98a5;
-  --green: #2ecc71;
-  --red: #e74c3c;
+  --bg: var(--color-v-191511);
+  --panel: var(--color-v-23201c);
+  --panel2: var(--color-v-2c2824);
+  --border: var(--color-v-383430);
+  --text: var(--color-v-eeece8);
+  --muted: var(--color-v-999692);
+  --green: var(--color-v-21ca95);
+  --red: var(--color-v-e15247);
   --yellow: var(--color-sev-medium);
-  --blue: #4a9eff;
+  --blue: var(--color-v-f27a35);
   /* 2026-11-09：强调色由橙改冷（深底信息蓝，6.4:1）。红黄绿仅作风险等级状态灯，不算装饰 */
   --accent: var(--color-info-on-dark);
 }
@@ -37,7 +37,7 @@ body {
 }
 .banner h1 { font-size: 20px; font-weight: 600; }
 .banner .badge {
-  background: var(--color-v-f4d7cf53e); color: var(--green);
+  background: var(--color-v-rgba-21ca95-15); color: var(--green);
   padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;
 }
 .banner .readonly {
@@ -135,12 +135,12 @@ function dot(cls) { return '<span class="dot ' + cls + '"></span>'; }
 function fmtSec(s) { return (s == null ? '—' : (Number(s).toFixed(1) + 's')); }
 
 function renderSev(sev) {
-  const colorMap = { critical:'#e74c3c', high:xpColor('--color-sev-high'), medium:xpColor('--color-sev-medium'), low:'#3498db', info:'#95a5a6', warning:xpColor('--color-warning'), error:'#c0392b', S1:'#e74c3c', S2:xpColor('--color-sev-high'), S3:xpColor('--color-sev-medium') };
+  const colorMap = { critical:xpColor('--color-danger-on-dark'), high:xpColor('--color-warning'), medium:xpColor('--color-metal-gold-bright'), low:'#F06717', info:'#A4A29E', warning:xpColor('--color-warning'), error:xpColor('--color-danger-on-dark'), S1:xpColor('--color-danger-on-dark'), S2:xpColor('--color-warning'), S3:xpColor('--color-metal-gold-bright') };
   let total = 0; for (const k in sev) total += sev[k];
   let html = '<div class="sev-bar">';
   for (const k in sev) {
     const pct = (sev[k] / total * 100).toFixed(1);
-    const c = colorMap[k] || '#888';
+    const c = colorMap[k] || '#8B8884';
     html += '<span style="width:' + pct + '%;background:' + c + ';" title="' + k + ': ' + sev[k] + '条"></span>';
   }
   html += '</div>';
@@ -213,7 +213,7 @@ load();
 setInterval(load, 30000);
 </script>
 
-<div style="padding:16px 24px 24px;text-align:center;font-size:12px;line-height:1.8;color:var(--color-v-9aa3ad);">
+<div style="padding:16px 24px 24px;text-align:center;font-size:12px;line-height:1.8;color:var(--color-v-a4a29e);">
   &copy; 2026 长沙煋旺智能科技有限公司 &middot; {% include "_beian.html" %}
 </div>
 </body>

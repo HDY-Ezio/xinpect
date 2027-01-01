@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-/* 本页以前自带一套 AntD 调色板（--success #52C41A 在白底只有 2.4、
-   --warn #FAAD14 是橙黄），和全站对不上。现在只留变量名，值全部指向 tokens.css。 */
+/* 本页以前自带一套 AntD 调色板（--success var(--color-v-20c38f) 在白底只有 2.4、
+   --warn var(--color-v-faad29) 是橙黄），和全站对不上。现在只留变量名，值全部指向 tokens.css。 */
 :root{
   --primary:var(--color-accent-blue);
   --accent:var(--color-accent-steel);
@@ -32,7 +32,7 @@ a{text-decoration:none;color:inherit}
 .nav-logo{color: var(--color-text-inverse);font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
 .nav-logo i{color:var(--accent)}
 .nav-links{display:flex;gap:24px}
-.nav-links a{color:var(--color-v-fb67e9e7e);font-size:14px;transition:color .2s}
+.nav-links a{color:var(--color-v-rgba-fffdf9-70);font-size:14px;transition:color .2s}
 .nav-links a:hover{color: var(--color-text-inverse)}
 .nav-links a.active{color: var(--color-text-inverse)}
 .nav-right{display:flex;align-items:center;gap:12px}
@@ -43,7 +43,7 @@ a{text-decoration:none;color:inherit}
 .page-title{margin-bottom:32px}
 .page-title h1{font-size:28px;color:var(--primary);font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:12px}
 .page-title h1 i{color:var(--primary)}
-.deploy-badge{display:inline-flex;align-items:center;gap:6px;background:var(--color-v-f645ec907);color:var(--success);font-size:14px;font-weight:500;padding:6px 16px;border-radius:20px}
+.deploy-badge{display:inline-flex;align-items:center;gap:6px;background:var(--color-v-rgba-20c38f-10);color: var(--color-success-ink);font-size:14px;font-weight:500;padding:6px 16px;border-radius:20px}
 .deploy-badge i{font-size:14px}
 /* VERSION PANEL */
 .version-panel{background:var(--bg-alt);border-radius:8px;padding:28px 32px;margin-bottom:24px}
@@ -51,7 +51,7 @@ a{text-decoration:none;color:inherit}
 .version-item{display:flex;flex-direction:column;gap:4px}
 .version-label{font-size:12px;color:var(--text-sec);font-weight:500}
 .version-value{font-size:16px;color:var(--primary);font-weight:600}
-.version-value.latest{color:var(--success)}
+.version-value.latest{color: var(--color-success-ink)}
 /* PLAN CARDS */
 .plan-section{margin-bottom:32px}
 .plan-section-title{font-size:18px;color:var(--primary);font-weight:600;margin-bottom:20px}
@@ -65,7 +65,7 @@ a{text-decoration:none;color:inherit}
 .plan-desc{font-size:13px;color:var(--text-sec);margin-bottom:16px}
 .plan-price{font-size:32px;font-weight:800;color:var(--primary);margin-bottom:4px}
 .plan-price span{font-size:14px;font-weight:400;color:var(--text-sec)}
-.plan-price.free-price{color:var(--success)}
+.plan-price.free-price{color: var(--color-success-ink)}
 .plan-features{list-style:none;margin:16px 0;padding:0}
 .plan-features li{font-size:14px;color:var(--text);padding:6px 0;display:flex;align-items:center;gap:8px}
 .plan-features li i{font-size:12px;color:var(--accent)}
@@ -78,7 +78,7 @@ a{text-decoration:none;color:inherit}
 .plan-btn-accent:hover{background:var(--color-accent-steel-hover)}
 /* CREDITS */
 .credits-card{background:var(--color-bg-primary);border:2px solid var(--accent);border-radius:8px;padding:28px 32px;margin-bottom:32px;position:relative;overflow:hidden;box-shadow:var(--shadow-card)}
-.credits-card::after{content:'';position:absolute;top:0;right:0;width:120px;height:120px;background:radial-gradient(circle,var(--color-v-f77bc440b) 0%,transparent 70%);pointer-events:none}
+.credits-card::after{content:'';position:absolute;top:0;right:0;width:120px;height:120px;background:radial-gradient(circle,var(--color-v-rgba-3c3834-06) 0%,transparent 70%);pointer-events:none}
 .credits-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
 .credits-title{font-size:18px;font-weight:600;color:var(--primary);display:flex;align-items:center;gap:8px}
 .credits-title i{color:var(--accent)}
@@ -112,9 +112,9 @@ th{text-align:left;padding:12px 24px;font-size:12px;color:var(--text-sec);font-w
 td{padding:14px 24px;font-size:14px;border-bottom:1px solid var(--border)}
 tr:last-child td{border-bottom:none}
 .tag{display:inline-flex;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:500}
-.tag-success{background:var(--color-v-f645ec907);color:var(--success)}
-.tag-warn{background:var(--color-v-f3d8cf7b6);color:var(--warn)}
-.tag-info{background:var(--color-v-ff2b9f694);color:var(--info)}
+.tag-success{background:var(--color-v-rgba-20c38f-10);color: var(--color-success-ink)}
+.tag-warn{background:var(--color-v-rgba-faad29-10);color:var(--warn)}
+.tag-info{background:var(--color-v-rgba-f06311-10);color:var(--info)}
 /* MOBILE */
 @media(max-width:768px){
 .version-grid{grid-template-columns:1fr}
@@ -285,7 +285,7 @@ tr:last-child td{border-bottom:none}
 <tr>
 <td>2026-10-01</td>
 <td><span class="tag tag-success">月度重置</span></td>
-<td style="color:var(--success)">+4,000</td>
+<td style="color: var(--color-success-ink)">+4,000</td>
 <td>3,089</td>
 <td>10月免费积分发放</td>
 </tr>
@@ -299,7 +299,7 @@ tr:last-child td{border-bottom:none}
 <tr>
 <td>2026-09-25</td>
 <td><span class="tag tag-warn">充值</span></td>
-<td style="color:var(--success)">+2,000</td>
+<td style="color: var(--color-success-ink)">+2,000</td>
 <td>-644</td>
 <td>积分充值</td>
 </tr>
@@ -307,7 +307,7 @@ tr:last-child td{border-bottom:none}
 </table>
 </div>
 </div>
-<footer style="margin-top:40px;padding:20px 24px;text-align:center;font-size:12px;line-height:1.8;color:var(--color-v-9fabbd);background:var(--primary);">
+<footer style="margin-top:40px;padding:20px 24px;text-align:center;font-size:12px;line-height:1.8;color:var(--color-text-inverse);background:var(--primary);">
   &copy; 2026 长沙煋旺智能科技有限公司 &middot; {% include "_beian.html" %}
 </footer>
 </body>

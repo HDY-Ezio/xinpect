@@ -150,9 +150,9 @@
 .team-page .tag-member { background: var(--color-surface-inset); color: var(--color-text-on-subtle); }
 .team-page .tag-neutral { background: var(--color-surface-inset); color: var(--color-text-on-subtle); }
 .team-page .tag-info { background: var(--color-surface-inset); color: var(--color-accent-steel); }
-.team-page .tag-success { background: var(--color-surface-inset); color: var(--color-success); }
+.team-page .tag-success { background: var(--color-surface-inset); color: var(--color-success-ink); }
 .team-page .tag-warning { background: var(--color-sev-medium-tint); color: var(--color-sev-medium); }
-.team-page .tag-danger { background: var(--color-danger-tint); color: var(--color-danger); }
+.team-page .tag-danger { background: var(--color-danger-tint); color: var(--color-danger-ink); }
 
 /* ---------- 头像 / 列表行 ---------- */
 .team-page .avatar {
