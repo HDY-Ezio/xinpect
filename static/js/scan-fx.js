@@ -75,10 +75,10 @@
     '<button type="button" class="xp-sfx-btn" data-xp="sound" aria-pressed="true">音效：开</button>' +
     '<button type="button" class="xp-sfx-btn" data-xp="test">试听三声</button>' +
     '</div></div>' +
-    '<div class="xp-sfx-screen" aria-hidden="true">' +
+    '<div class="xp-sfx-screen" data-xp="screen" aria-hidden="true">' +
     '<div class="xp-sfx-codeflow"><i></i><i></i><i></i><i></i><i></i></div>' +
     '<div class="xp-sfx-beam"></div>' +
-    '<div class="xp-sfx-particles"><span></span><span></span><span></span><span></span><span></span><span></span></div>' +
+    '<div class="xp-sfx-particles"><span></span><span></span><span></span></div>' +
     '<div class="xp-sfx-screen-label">XINSPECT / LIVE SCAN</div>' +
     '<div class="xp-sfx-caret"></div>' +
     '</div>' +
@@ -106,6 +106,16 @@
     if (!S.n.sound) return;
     S.n.sound.textContent = '音效：' + (S.sound ? '开' : '关');
     S.n.sound.setAttribute('aria-pressed', S.sound ? 'true' : 'false');
+  }
+
+  /* 火线掠过：只在挂载与「拿到新的真实事件」时扫一次（220ms，只动 transform / opacity），
+     扫完余温留在屏上。纯装饰，不表达进度；减弱动效下不扫。 */
+  function strike() {
+    var el = S.n.screen;
+    if (!el || S.reduced || S.finished) return;
+    el.classList.remove('is-striking');
+    void el.offsetWidth;            // 读一次布局让动画能重新起播，不写任何布局属性
+    el.classList.add('is-striking');
   }
 
   function mount(el, opts) {
@@ -137,6 +147,7 @@
     }
     if (opts.title && S.n.title) S.n.title.textContent = opts.title;
     if (S.sound) AudioFX.start();
+    strike();
     return api;
   }
 
@@ -189,6 +200,7 @@
     if (evs.length > S.eventCount) {
       if (S.sound && !S.finished && S.eventCount > 0) AudioFX.tick();
       S.eventCount = evs.length;
+      strike();                     // 有新的真实事件才扫一次，没事件就什么都不动
     }
 
     var files = Array.isArray(d.files) ? d.files : [];

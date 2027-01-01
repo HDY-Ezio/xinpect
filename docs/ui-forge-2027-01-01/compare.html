@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>煋鉴首页 · 火 / 锻造 视觉语言前后对比（2027-01-01）</title>
+<style>
+  :root{
+    --base:#2B2622; --surface:#352F2A; --raised:#3F3832; --edge:#4A423B;
+    --head:#FAF7F2; --text:#E0D8CC; --muted:#B8ADA0; --faint:#A39787;
+    --brand:#E8590C; --brand-light:#F0A868; --cta:#F03E3E;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--base);color:var(--text);font:15px/1.75 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;padding:56px 24px 96px}
+  .wrap{max-width:1280px;margin:0 auto}
+  h1{font-size:30px;line-height:1.3;color:var(--head);margin-bottom:12px}
+  h2{font-size:20px;color:var(--head);margin:56px 0 8px}
+  h3{font-size:15px;color:var(--brand-light);margin:24px 0 8px;font-weight:600}
+  p{color:var(--muted);max-width:60em}
+  p.note{font-size:13px;color:var(--faint);margin-top:8px}
+  .tag{display:inline-block;font-size:12px;letter-spacing:.06em;color:var(--brand-light);border:1px solid var(--edge);border-radius:4px;padding:2px 8px;margin-bottom:16px}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  .pair.one{grid-template-columns:1fr}
+  figure{background:var(--surface);border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+  figcaption{font-size:13px;color:var(--muted);padding:10px 14px;border-bottom:1px solid var(--edge)}
+  figure img{display:block;width:100%;height:auto}
+  .phones{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  .phones .pair{grid-template-columns:1fr 1fr}
+  .thumbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:16px}
+  figure.phone img{width:390px;max-width:100%;margin:0 auto}
+  ul{margin:8px 0 0 1.2em;color:var(--muted)}
+  li{margin:2px 0}
+  a{color:var(--head);text-underline-offset:3px}
+  @media(max-width:900px){.pair,.phones,.phones .pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="tag">首页原型 + 共用特效层</span>
+  <h1>煋鉴首页 · 「火 / 锻造」视觉语言前后对比</h1>
+  <p>分支 <code>feat/forge-visual-language</code>（基于 <code>deploy/warm-palette-on-64a7376</code>）。改动前 = 该分支上的现状（暖色板 + 冷光霓虹特效层）；改动后 = 本轮重做。截图由本机 Chrome 1440×900 / 390×844 真渲染，页面文案与数字口径未改。</p>
+
+  <h2>桌面首屏（1440×900）</h2>
+  <div class="pair">
+    <figure><figcaption>改动前：代码墙 + 冷白扫描线 + 3D 倾斜光泽 + 脉冲点</figcaption><img loading="lazy" src="before/index-desktop-fold.png" alt="改动前桌面首屏"></figure>
+    <figure><figcaption>改动后：暖炭打底 + 细颗粒 + 一处橙色光晕 + 锻造台</figcaption><img loading="lazy" src="after/index-desktop-fold.png" alt="改动后桌面首屏"></figure>
+  </div>
+
+  <h2>桌面整页（1440 宽）</h2>
+  <div class="pair one">
+    <figure><figcaption>改动前</figcaption><img loading="lazy" src="before/index-desktop.png" alt="改动前桌面整页"></figure>
+    <figure><figcaption>改动后</figcaption><img loading="lazy" src="after/index-desktop.png" alt="改动后桌面整页"></figure>
+  </div>
+
+  <h2>移动首屏与整页（390×844）</h2>
+  <div class="phones">
+    <div class="pair">
+      <figure><figcaption>改动前 · 首屏</figcaption><img loading="lazy" src="before/index-mobile-fold.png" alt="改动前移动首屏"></figure>
+      <figure><figcaption>改动后 · 首屏</figcaption><img loading="lazy" src="after/index-mobile-fold.png" alt="改动后移动首屏"></figure>
+    </div>
+  </div>
+  <div class="pair one">
+    <figure class="phone"><figcaption>改动前 · 整页</figcaption><img loading="lazy" src="before/index-mobile.png" alt="改动前移动整页"></figure>
+    <figure class="phone"><figcaption>改动后 · 整页</figcaption><img loading="lazy" src="after/index-mobile.png" alt="改动后移动整页"></figure>
+  </div>
+  <p class="note">移动端整页图按 390px 原宽显示；要看清细节请打开原图。</p>
+
+  <h2>特效细节（改动后）</h2>
+  <div class="thumbs">
+    <figure><figcaption>锻造台 2x：光晕、暖炭磨砂颗粒、火线、余温</figcaption><img loading="lazy" src="after/hero-2x-desktop.png" alt="锻造台 2x 特写"></figure>
+    <figure><figcaption>火线掠过中（1px 渐变线跟着扫描位置走）</figcaption><img loading="lazy" src="after/forge-scan-desktop.png" alt="火线掠过中"></figure>
+    <figure><figcaption>扫完：余温留在每一行，火线收起</figcaption><img loading="lazy" src="after/forge-afterglow-desktop.png" alt="余温停留"></figure>
+    <figure><figcaption>证据块 hover：上沿 1px 火线从 0 扫到 1</figcaption><img loading="lazy" src="after/evidence-hover-desktop.png" alt="证据块 hover"></figure>
+    <figure><figcaption>prefers-reduced-motion：火线、余烬、渐显全部关闭，直接显示命中结果</figcaption><img loading="lazy" src="after/reduced-motion-desktop-fold.png" alt="减弱动效首屏"></figure>
+  </div>
+
+  <h2>共用扫描等待层（/try，自检截图，数据为测试用假数据）</h2>
+  <div class="thumbs">
+    <figure><figcaption>火线掠过中（冻结在 110ms）+ 余烬上浮</figcaption><img loading="lazy" src="scanfx/scanfx-strike.png" alt="扫描层火线掠过"></figure>
+    <figure><figcaption>扫完：余温留在扫描屏上</figcaption><img loading="lazy" src="scanfx/scanfx-afterglow.png" alt="扫描层余温"></figure>
+    <figure><figcaption>完成：进度条与屏框转通过绿（状态语义）</figcaption><img loading="lazy" src="scanfx/scanfx-finished.png" alt="扫描层完成态"></figure>
+  </div>
+
+  <h2>这一轮改了什么</h2>
+  <ul>
+    <li>打底：暖炭 #2B2622 + 1–2% 细颗粒；橙色径向光晕只在 hero 一处，直径 38vw。</li>
+    <li>拿掉：蓝紫网格、玻璃拟态 blur、冷白高光、霓虹描边、彩色渐变标题、鼠标跟随光斑；首页的代码墙、扫描线、3D 倾斜与光泽、脉冲点、数字滚动、CTA 光晕一并停用。</li>
+    <li>卡片：上沿 1px 渐变火线，hover / 聚焦时从 0 扫到 1；材质是暖炭磨砂加颗粒，不是玻璃。</li>
+    <li>扫描：冷白扫描线改成「火线掠过 + 余温停留」；余烬上浮只放在扫描区，每处最多 3 粒。</li>
+    <li>动效：150–220ms，只动 transform / opacity；prefers-reduced-motion 下全部关闭；不做视差。</li>
+    <li>hero：一个主视觉（左文右锻造台）+ 三个证据块（2740 全量、1415 / 1292 / 123 / 0、测评可复算）。</li>
+    <li>颜色：橙只用于品牌与主 CTA；通过绿与警示琥珀只做状态语义；正文与次要文字走暖灰深档。</li>
+  </ul>
+  <p class="note">规范同步写在 <code>design.md</code> 第十一节；校验结果见交付说明。</p>
+</div>
+</body>
+</html>

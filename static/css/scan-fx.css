@@ -1,12 +1,12 @@
 /* 煋鉴扫描等待界面 · 全站唯一一份（2026-11-05）
+   2027-01-01：扫描动效从冷白扫描线改成「火线掠过 + 余温停留」，材质改暖炭磨砂 + 细颗粒。
    只在 .xp-scanfx 容器内生效，首页原有特效不受影响。
-   进度数字只由 JS 按后端真实事件写入；这里的动画全是装饰，不表达进度。 */
+   进度数字只由 JS 按后端真实事件写入；这里的动画全是装饰，不表达进度。
+   动效只动 transform / opacity，时长 150–220ms；prefers-reduced-motion 下全部关闭。 */
 .xp-scanfx {
   --xp-ink: var(--color-v-f1efeb);
-  --xp-dim: var(--color-v-b3b0ac);
-  --xp-accent: var(--color-v-23d9a0);
-  --xp-blue: var(--color-v-ee610f);
-  --xp-screen: var(--color-v-1a1612);
+  --xp-dim: var(--color-forge-muted);
+  --xp-screen: var(--color-forge-base);
   --xp-line: var(--color-v-rgba-fffdf9-10);
   /* 等待界面自带配色：次要文字按 WCAG AA 4.5:1 定标，var(--color-text-on-subtle) 在浅底上 5.6:1 */
   --xp-text: var(--color-text-on-subtle);
@@ -34,68 +34,62 @@
   cursor: pointer;
   line-height: 1.5;
 }
-.xp-sfx-btn[aria-pressed="true"] { border-color: var(--xp-blue); color: var(--xp-blue); }
+/* 按下态用墨色，不用橙：橙只留给品牌与主 CTA */
+.xp-sfx-btn[aria-pressed="true"] { border-color: var(--color-text-primary); color: var(--color-text-primary); }
 
-/* 自带配色的「扫描屏」——不依赖页面主题 */
+/* 自带配色的「扫描屏」——炉口：暖炭磨砂 + 颗粒，不依赖页面主题 */
 .xp-sfx-screen {
   position: relative;
   height: 118px;
   /* 扫描线行程基准，与 height 同一事实来源；移动端在下方媒体查询同步 */
   --xp-travel: 118px;
   border-radius: 10px;
-  background: var(--xp-screen);
+  background: var(--xp-grain) 0 0 / 160px 160px, var(--xp-screen);
   overflow: hidden;
-  border: 1px solid var(--color-metal-gold-bright);
+  border: 1px solid var(--color-forge-edge);
 }
-.xp-sfx-codeflow { position: absolute; inset: 0; opacity: .55; }
-.xp-sfx-codeflow i {
-  position: absolute; left: 0; display: block; height: 1px;
-  background: linear-gradient(90deg, transparent, var(--color-v-rgba-23d9a0-75), transparent);
-  animation: xp-sfx-flow 3.2s linear infinite;
+/* 余温：火线扫过之后留在屏上的一层暖色，扫完不退场 */
+.xp-sfx-screen::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: var(--color-brand-alpha-08);
+  opacity: 0; transition: opacity 200ms var(--ease-out);
 }
-.xp-sfx-codeflow i:nth-child(1) { top: 14%; width: 46%; animation-delay: 0s; }
-.xp-sfx-codeflow i:nth-child(2) { top: 30%; width: 68%; animation-delay: .5s; }
-.xp-sfx-codeflow i:nth-child(3) { top: 46%; width: 32%; animation-delay: 1.1s; }
-.xp-sfx-codeflow i:nth-child(4) { top: 62%; width: 78%; animation-delay: 1.6s; }
-.xp-sfx-codeflow i:nth-child(5) { top: 78%; width: 52%; animation-delay: 2.2s; }
-@keyframes xp-sfx-flow { 0% { transform: translateX(-110%); } 100% { transform: translateX(240%); } }
+.xp-sfx-screen.is-striking::after { opacity: 1; }
 
+/* 冷光时代留下的流动光束线与闪烁光标：停用 */
+.xp-sfx-codeflow, .xp-sfx-caret { display: none; }
+
+/* 火线：1px 渐变线自上而下掠过，只动 transform；每来一条真实事件扫一次 */
 .xp-sfx-beam {
-  position: absolute; left: 0; right: 0; top: 0; height: 2px;
-  background: linear-gradient(90deg, transparent, var(--xp-accent), transparent);
-  box-shadow: 0 0 18px 3px var(--color-metal-gold-alpha-08);
-  transform: translateY(calc(var(--xp-travel, 118px) * .08));
-  animation: xp-sfx-beam 2.6s ease-in-out infinite alternate;
+  position: absolute; left: 0; right: 0; top: 0; height: 1px; z-index: 1;
+  background: var(--gradient-forge-line);
+  opacity: 0; pointer-events: none;
 }
-/* 只动合成层 transform，不动 top；行程取容器高度变量 */
-@keyframes xp-sfx-beam {
-  from { transform: translateY(calc(var(--xp-travel, 118px) * .08)); }
-  to   { transform: translateY(calc(var(--xp-travel, 118px) * .90)); }
+.xp-sfx-screen.is-striking .xp-sfx-beam { animation: xp-forge-sweep 220ms var(--ease-out) 1 both; }
+@keyframes xp-forge-sweep {
+  from { transform: translateY(0); opacity: 1; }
+  to   { transform: translateY(var(--xp-travel, 118px)); opacity: 1; }
 }
 
+/* 余烬：只在扫描屏里放 3 粒，随火线扫过上浮一次就灭，不循环 */
 .xp-sfx-particles span {
-  position: absolute; width: 3px; height: 3px; border-radius: 50%;
-  background: var(--xp-accent); opacity: .7;
-  animation: xp-sfx-float 4s ease-in-out infinite alternate;
+  position: absolute; width: 3px; height: 3px; border-radius: 50%; z-index: 1;
+  background: var(--color-warm-beam); opacity: 0;
 }
-.xp-sfx-particles span:nth-child(1) { left: 12%; top: 22%; animation-delay: .1s; }
-.xp-sfx-particles span:nth-child(2) { left: 27%; top: 68%; animation-delay: .8s; }
-.xp-sfx-particles span:nth-child(3) { left: 44%; top: 35%; animation-delay: 1.4s; }
-.xp-sfx-particles span:nth-child(4) { left: 61%; top: 76%; animation-delay: .4s; }
-.xp-sfx-particles span:nth-child(5) { left: 78%; top: 28%; animation-delay: 1.9s; }
-.xp-sfx-particles span:nth-child(6) { left: 90%; top: 60%; animation-delay: 2.5s; }
-@keyframes xp-sfx-float { from { transform: translateY(0); opacity: .25; } to { transform: translateY(-14px); opacity: .9; } }
+.xp-sfx-particles span:nth-child(1) { left: 22%; top: 62%; }
+.xp-sfx-particles span:nth-child(2) { left: 52%; top: 48%; }
+.xp-sfx-particles span:nth-child(3) { left: 78%; top: 70%; }
+.xp-sfx-screen.is-striking .xp-sfx-particles span { animation: xp-forge-ember 200ms var(--ease-out) 1 both; }
+@keyframes xp-forge-ember {
+  from { transform: translateY(0); opacity: .9; }
+  to   { transform: translateY(-14px); opacity: 0; }
+}
 
 .xp-sfx-screen-label {
-  position: absolute; left: 12px; bottom: 9px;
+  position: absolute; left: 12px; bottom: 9px; z-index: 1;
   font: 11px/1.4 "JetBrains Mono", Consolas, monospace;
   color: var(--xp-dim); letter-spacing: .14em;
 }
-.xp-sfx-caret {
-  position: absolute; right: 14px; bottom: 9px; width: 7px; height: 13px;
-  background: var(--xp-accent); animation: xp-sfx-blink 1s steps(1) infinite;
-}
-@keyframes xp-sfx-blink { 50% { opacity: 0; } }
 
 .xp-sfx-current {
   margin-top: 16px; min-height: 22px;
@@ -109,11 +103,13 @@
 }
 .xp-sfx-fill {
   height: 100%; width: 100%; border-radius: 99px;
-  background: linear-gradient(90deg, var(--color-v-ee610f), var(--color-v-23d9a0));
+  background: var(--gradient-forge-line);
   transform: scaleX(0); transform-origin: left center;
   /* 进度值仍只来自后端真实事件，JS 写 scaleX；不动画 width，避免重排 */
-  transition: transform .35s ease;
+  transition: transform 200ms var(--ease-out);
 }
+/* 扫完：通过绿是状态语义，只在这一个时刻出现 */
+.xp-scanfx.is-finished .xp-sfx-fill { background: var(--color-success); }
 .xp-sfx-pct { text-align: right; font: 12px/1.8 "JetBrains Mono", Consolas, monospace; color: var(--xp-text); }
 
 .xp-sfx-log { margin-top: 14px; border-top: 1px solid var(--border-color, var(--color-v-eceae6)); padding-top: 12px; }
@@ -122,14 +118,15 @@
   display: flex; gap: 9px; align-items: baseline;
   font: 12px/1.9 "JetBrains Mono", Consolas, monospace;
   color: var(--xp-text);
-  animation: xp-sfx-in .28s ease both;
+  animation: xp-sfx-in 200ms var(--ease-out) both;
   word-break: break-all;
 }
 .xp-sfx-line:first-child { color: var(--text-primary, var(--color-v-27231f)); font-weight: 600; }
-.xp-sfx-line[data-kind="engine"] .xp-sfx-kind { color: var(--color-v-1aa075); }
-.xp-sfx-line[data-kind="file"] .xp-sfx-kind { color: var(--xp-blue); }
-.xp-sfx-line[data-kind="stage"] .xp-sfx-kind { color: var(--color-metal-gold-bright); }
-.xp-sfx-line[data-kind="done"] .xp-sfx-kind { color: var(--color-v-1aa075); }
+/* 状态语义：引擎 / 完成走通过绿，阶段走琥珀深档，文件走墨色 */
+.xp-sfx-line[data-kind="engine"] .xp-sfx-kind { color: var(--color-success-ink); }
+.xp-sfx-line[data-kind="file"] .xp-sfx-kind { color: var(--color-text-primary); }
+.xp-sfx-line[data-kind="stage"] .xp-sfx-kind { color: var(--color-metal-gold-deep); }
+.xp-sfx-line[data-kind="done"] .xp-sfx-kind { color: var(--color-success-ink); }
 .xp-sfx-kind { flex: 0 0 46px; font-size: 10px; opacity: .85; }
 .xp-sfx-time { flex: 0 0 58px; text-align: right; opacity: .6; }
 @keyframes xp-sfx-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -142,23 +139,21 @@
   border: 1px solid var(--border-color, var(--color-v-e9e7e3));
   border-radius: 6px; padding: 2px 8px; max-width: 100%; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap;
-  transition: border-color .3s ease, color .3s ease;
 }
-.xp-sfx-file.is-active { border-color: var(--color-v-ee610f); color: var(--color-v-bb4c0c); }
+.xp-sfx-file.is-active { border-color: var(--color-text-primary); color: var(--color-text-primary); }
 .xp-sfx-note { margin-top: 12px; font-size: 11px; color: var(--xp-text); opacity: .8; }
 
 .xp-scanfx.is-finished .xp-sfx-beam,
-.xp-scanfx.is-finished .xp-sfx-codeflow,
-.xp-scanfx.is-finished .xp-sfx-particles { opacity: 0; transition: opacity .6s ease; }
+.xp-scanfx.is-finished .xp-sfx-particles { opacity: 0; }
 .xp-scanfx.is-finished .xp-sfx-screen { border-color: var(--color-v-rgba-23d9a0-50); }
 
 /* 系统要求减弱动效：全部装饰停掉，进度文字照常更新 */
-.xp-scanfx.is-reduced .xp-sfx-codeflow i,
 .xp-scanfx.is-reduced .xp-sfx-beam,
 .xp-scanfx.is-reduced .xp-sfx-particles span,
-.xp-scanfx.is-reduced .xp-sfx-caret,
 .xp-scanfx.is-reduced .xp-sfx-line { animation: none; }
-.xp-scanfx.is-reduced .xp-sfx-fill { transition: none; }
+.xp-scanfx.is-reduced .xp-sfx-fill,
+.xp-scanfx.is-reduced .xp-sfx-screen::after { transition: none; }
+.xp-scanfx.is-reduced .xp-sfx-screen::after { opacity: 1; }
 
 @media (max-width: 640px) {
   .xp-scanfx { padding: 14px; }
@@ -166,8 +161,8 @@
   .xp-sfx-time { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .xp-scanfx .xp-sfx-codeflow i,
   .xp-scanfx .xp-sfx-beam,
   .xp-scanfx .xp-sfx-particles span,
-  .xp-scanfx .xp-sfx-caret { animation: none; }
+  .xp-scanfx .xp-sfx-line { animation: none; }
+  .xp-scanfx .xp-sfx-screen::after { transition: none; opacity: 1; }
 }

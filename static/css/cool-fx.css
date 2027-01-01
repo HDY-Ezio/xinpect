@@ -1,47 +1,64 @@
-/* 煋鉴官网冷光质感层 · 全站唯一一份（2026-11-08）
-   2027-01-01：冷光层改暖光层，颜色取 --color-warm-*；文件名保留（多处 <link> 与守卫按名引用）。
-   颜色一律取 tokens.css，装饰只用藏青 / 白银蓝 / 冰蓝，不碰红橙土黄。
-   动画只动 transform / opacity；持续动效只出现在门面氛围层，后台保持安静。
-   进度数字仍只来自扫描器真实事件，本文件所有动画纯装饰，不表达进度。 */
+/* 煋鉴官网氛围层 · 全站唯一一份（2027-01-01 起改「火 / 锻造」语言）
+   文件名沿用 cool-fx.css：多处 <link> 与守卫按名引用，改名的收益低于风险。
+   颜色一律取 tokens.css 的 --color-warm-* / --color-forge-* / --xp-grain，不回写裸 hex / rgba。
+   禁用（口径见 design.md 第十一节）：蓝紫网格、玻璃拟态 blur、冷白高光、霓虹描边、
+   彩色渐变标题、鼠标跟随光斑、持续循环动效、视差。
+   动效只动 transform / opacity，时长 150–220ms；prefers-reduced-motion 下全部关闭。
+   本文件所有动画都是装饰，不表达进度。 */
 
-/* 1. 页面底：一层极淡冷光，不覆盖原有背景色 */
+/* 1. 浅底页顶的暖色渐隐：其余页面在用，保持不动 */
 body {
   background-image: linear-gradient(180deg, var(--color-warm-page) 0%,
                                             var(--color-bg-primary) 340px);
 }
 
-/* 2. 导航下缘一道银蓝细光（inset 阴影不动布局、不破坏 sticky） */
+/* 2. 导航下缘一道发丝线（inset 阴影不动布局、不破坏 sticky） */
 .navbar { box-shadow: inset 0 -1px 0 var(--color-warm-edge); }
 
-/* 3. 卡片：银蓝细边 + 淡冷光阴影；鼠标划过轻轻抬起 */
+/* 3. 存量卡片：悬停只抬 2px。投影不再跟着换 —— 换投影要动 box-shadow，不在 transform / opacity 里 */
 .info-card, .card, .feature-card, .stat-card, .plan-card, .report-header {
-  box-shadow: var(--shadow-cool-soft);
-  transition: transform 220ms ease, box-shadow 220ms ease;
+  box-shadow: var(--shadow-warm-soft);
+  transition: transform 200ms var(--ease-out);
 }
 .info-card:hover, .card:hover, .feature-card:hover,
 .stat-card:hover, .plan-card:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow-cool-raised);
 }
 .info-card, .card, .feature-card, .stat-card, .plan-card {
   border-color: var(--color-warm-edge-soft);
 }
 
-/* 4. 主按钮：悬停时一道冷白光掠过，只动 transform / opacity */
+/* 4. 主按钮：冷白高光停用。悬停时上沿 1px 火线从 0 扫到 1 */
 .btn-primary { position: relative; overflow: hidden; }
 .btn-primary::after {
-  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
-  background: var(--color-warm-sheen);
-  transform: skewX(-20deg) translateX(0);
-  opacity: 0; pointer-events: none;
-  transition: transform 520ms ease, opacity 520ms ease;
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: var(--gradient-forge-line);
+  transform: scaleX(0); transform-origin: left center; opacity: 0;
+  transition: transform 200ms var(--ease-out), opacity 200ms var(--ease-out);
+  pointer-events: none;
 }
-.btn-primary:hover::after {
-  opacity: 1;
-  transform: skewX(-20deg) translateX(420%);
-}
+.btn-primary:hover::after { transform: scaleX(1); opacity: 1; }
 
-/* 5. 门面氛围层：绝对定位不占高度，纯装饰，不挡内容也不挡点击 */
+/* 5. 锻造卡片（首页原型在用，后续页面按需挂）：暖炭磨砂 + 细颗粒 + 上沿火线 */
+.xp-forge-card {
+  position: relative;
+  background: var(--xp-grain) 0 0 / 160px 160px, var(--color-forge-surface);
+  border: 1px solid var(--color-forge-edge);
+  color: var(--color-forge-text);
+  transition: transform 200ms var(--ease-out);
+}
+.xp-forge-card::before {
+  content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 1px;
+  background: var(--gradient-forge-line);
+  transform: scaleX(0); transform-origin: left center; opacity: 0;
+  transition: transform 200ms var(--ease-out), opacity 200ms var(--ease-out);
+  pointer-events: none;
+}
+.xp-forge-card:hover::before,
+.xp-forge-card:focus-within::before { transform: scaleX(1); opacity: 1; }
+
+/* 6. 门面氛围层（试扫页顶部）：网格 / 流动光束 / 粒子全部停用，只留一层暖色渐隐。
+   绝对定位不占文档流高度，纯装饰，不挡内容也不挡点击。 */
 .xp-has-ambient { position: relative; }
 .xp-has-ambient > *:not(.xp-ambient) { position: relative; z-index: 1; }
 .xp-ambient {
@@ -51,63 +68,34 @@ body {
                                       var(--color-warm-surface) 38%,
                                       var(--color-bg-primary) 100%);
 }
-.xp-ambient-grid {
-  position: absolute; inset: 0 0 88px 0;
-  background-image: linear-gradient(var(--color-warm-grid) 1px, transparent 1px),
-                    linear-gradient(90deg, var(--color-warm-grid) 1px, transparent 1px);
-  background-size: 32px 32px;
-}
-.xp-ambient-code i {
-  position: absolute; left: 0; display: block; height: 1px;
-  background: linear-gradient(90deg, transparent, var(--color-warm-beam), transparent);
-  opacity: .5;
-  animation: xp-sfx-flow 3.2s linear infinite;
-}
-.xp-ambient-code i:nth-child(1) { top: 14%; width: 46%; animation-delay: 0s; }
-.xp-ambient-code i:nth-child(2) { top: 30%; width: 68%; animation-delay: .5s; }
-.xp-ambient-code i:nth-child(3) { top: 46%; width: 32%; animation-delay: 1.1s; }
-.xp-ambient-code i:nth-child(4) { top: 62%; width: 78%; animation-delay: 1.6s; }
-.xp-ambient-code i:nth-child(5) { top: 78%; width: 52%; animation-delay: 2.2s; }
-.xp-ambient-beam {
-  --xp-travel: 340px;
-  position: absolute; left: 0; right: 0; top: 0; height: 2px;
-  background: linear-gradient(90deg, transparent, var(--color-warm-beam), transparent);
-  animation: xp-sfx-beam 2.6s ease-in-out infinite alternate;
-}
-.xp-ambient-particles span {
-  position: absolute; width: 3px; height: 3px; border-radius: 50%;
-  background: var(--color-warm-beam); opacity: .7;
-  animation: xp-sfx-float 4s ease-in-out infinite alternate;
-}
-.xp-ambient-particles span:nth-child(1) { left: 12%; top: 22%; animation-delay: .1s; }
-.xp-ambient-particles span:nth-child(2) { left: 27%; top: 68%; animation-delay: .8s; }
-.xp-ambient-particles span:nth-child(3) { left: 44%; top: 35%; animation-delay: 1.4s; }
-.xp-ambient-particles span:nth-child(4) { left: 61%; top: 76%; animation-delay: .4s; }
-.xp-ambient-particles span:nth-child(5) { left: 78%; top: 28%; animation-delay: 1.9s; }
-.xp-ambient-particles span:nth-child(6) { left: 90%; top: 60%; animation-delay: 2.5s; }
+.xp-ambient-grid, .xp-ambient-code, .xp-ambient-beam, .xp-ambient-particles { display: none; }
 
-/* 6. 报告门面：深色横幅版的同一套光效（报告页不怕占高度） */
+/* 7. 报告门面横幅：暖炭磨砂 + 颗粒 + 上沿一道静态火线，不做持续动效 */
 .xp-ambient-banner {
   position: relative; height: 72px; margin-bottom: 20px;
   overflow: hidden; pointer-events: none; border-radius: 12px;
-  background: var(--color-warm-screen);
-  border: 1px solid var(--color-warm-edge-soft);
+  background: var(--xp-grain) 0 0 / 160px 160px, var(--color-warm-screen);
+  border: 1px solid var(--color-forge-edge);
 }
-.xp-ambient-banner .xp-ambient-grid { opacity: .8; }
-.xp-ambient-banner .xp-ambient-beam { --xp-travel: 72px; }
-.xp-ambient-banner .xp-ambient-code i { opacity: .75; }
+.xp-ambient-banner::before {
+  content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 1px;
+  background: var(--gradient-forge-line); opacity: .9;
+}
+.xp-ambient-banner .xp-ambient-grid,
+.xp-ambient-banner .xp-ambient-code,
+.xp-ambient-banner .xp-ambient-beam,
+.xp-ambient-banner .xp-ambient-particles { display: none; }
 .xp-ambient-banner .xp-ambient-note {
   position: absolute; left: 16px; bottom: 10px;
   font: 11px/1.4 var(--font-v-jetbrains-mono-64a8d5);
   letter-spacing: .14em; color: var(--color-warm-beam); opacity: .85;
 }
 
-/* 7. 系统要求减弱动效：装饰全停，进度文字照常更新 */
+/* 8. 系统要求减弱动效：装饰全停 */
 @media (prefers-reduced-motion: reduce) {
   body { background-image: none; }
-  .info-card, .card, .feature-card, .stat-card, .plan-card { transition: none; }
+  .info-card, .card, .feature-card, .stat-card, .plan-card, .xp-forge-card { transition: none; }
   .info-card:hover, .card:hover, .feature-card:hover,
-  .stat-card:hover, .plan-card:hover { transform: none; }
-  .btn-primary::after { display: none; }
-  .xp-ambient-code i, .xp-ambient-beam, .xp-ambient-particles span { animation: none; }
+  .stat-card:hover, .plan-card:hover, .xp-forge-card:hover { transform: none; }
+  .btn-primary::after, .xp-forge-card::before { display: none; }
 }

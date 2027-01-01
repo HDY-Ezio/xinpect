@@ -695,6 +695,24 @@
   --shadow-warm-soft: 0 2px 10px rgba(43,38,34,0.06);
   --shadow-warm-raised: 0 10px 28px rgba(43,38,34,0.12);
 
+  /* === 火 / 锻造 质感层（2027-01-01 首页原型 + 共用特效层，口径见 design.md 第十一节）===
+     暖炭打底 + 1–2% 细颗粒；材质是暖炭磨砂，不是玻璃。
+     下面这组只是既有暖色值的语义别名，不新造颜色；深底上的品牌文字 / 强调直接用
+     --color-warm-beam #F0A868（对打底 7.5:1；#E8590C 压暖炭只有 4.18:1，达不到 4.5:1，
+     不许直接当深底文字）。
+     颗粒图是内联 SVG（feTurbulence），不联网、不新增二进制资源；平均不透明度约 1%，峰值约 3%。 */
+  --color-forge-base: var(--color-dark-bg);            /* 打底暖炭 #2B2622 */
+  --color-forge-surface: var(--color-dark-surface);    /* 卡片磨砂面 #352F2A */
+  --color-forge-raised: var(--color-dark-surface-2);   /* 悬停 / 选中面 #3F3832 */
+  --color-forge-inset: var(--color-dark-bg);           /* 内嵌面：比卡片深一档，陷进去，不投影 */
+  --color-forge-edge: var(--color-dark-border);        /* 边 #4A423B */
+  --color-forge-head: var(--color-dark-text);          /* 标题暖白 #FAF7F2（对打底 14.0:1） */
+  --color-forge-text: var(--color-dark-text-2);        /* 正文暖灰 #E0D8CC（对打底 10.6:1） */
+  --color-forge-muted: var(--color-dark-muted);        /* 次要暖灰 #B8ADA0（对打底 6.8:1、对卡片面 6.0:1） */
+  --color-forge-faint: var(--color-dark-faint);        /* 辅助标注 #A39787（对打底 5.2:1，只许压在打底层） */
+  --gradient-forge-line: var(--gradient-bar-steel);    /* 1px 火线：品牌深档 → 品牌橙 */
+  --xp-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.98 0 0 0 0 0.97 0 0 0 0 0.95 0.05 0 0 0 -0.012'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+
   /* === 2027-01-01 换色板：由裸字面量收敛进来的暖色值 === */
   --color-v-191511: #191511;
   --color-v-20c38f: #20C38F;
