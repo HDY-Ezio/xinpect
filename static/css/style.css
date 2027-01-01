@@ -102,7 +102,7 @@ img {
     border: 1px solid transparent;
 }
 
-/* 主 CTA：朱红 #F03E3E + 暖墨字 #1A1411（4.75:1）。
+/* 主 CTA：朱红 var(--color-v-e15147) + 暖墨字 var(--color-v-191511)（4.75:1）。
    悬停只动 transform 与光晕，不改底色——加深底色会把暖墨字压到 4.5:1 以下 */
 .btn-primary {
     background: var(--color-cta);

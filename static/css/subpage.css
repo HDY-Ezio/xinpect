@@ -11,13 +11,13 @@
 /* ---------- 深色 Hero：与首页同一套（代码墙当夜景） ---------- */
 .sub-hero{
   position:relative;overflow:hidden;
-  background:radial-gradient(120% 90% at 70% 30%, var(--color-v-141d2b) 0%, var(--color-v-0a0f18) 55%, var(--color-v-070b12) 100%);
-  color:var(--color-v-e6ecf5);border-bottom:1px solid var(--color-v-1a2434);
+  background:radial-gradient(120% 90% at 70% 30%, var(--color-v-201c18) 0%, var(--color-v-17130f) 55%, var(--color-v-17130f) 100%);
+  color:var(--color-v-edebe7);border-bottom:1px solid var(--color-v-27231f);
 }
 /* 代码墙：这两页 Hero 比首页矮（430px vs 740px）、右侧也没有演示台提亮，
    沿用首页的 0.26 实测几乎看不见（右侧区域像素标准差仅 4.9，等于纯色）。
    提到 0.42 并把行色调亮一档，量到有纹理为止。 */
-.sub-hero-code{position:absolute;inset:0;z-index:0;display:flex;font-family:var(--mono);font-size:12px;line-height:2.05;color:var(--color-v-7aa2d6);overflow:hidden;opacity:.42;pointer-events:none;padding:28px 0}
+.sub-hero-code{position:absolute;inset:0;z-index:0;display:flex;font-family:var(--mono);font-size:12px;line-height:2.05;color:var(--color-v-f3803e);overflow:hidden;opacity:.42;pointer-events:none;padding:28px 0}
 /* 结构：.sub-hero-code(flex) > .codeflow(flex:1) > #flowwrap(flex 容器，脚本填 5 个 .cfcol)
    每列内部靠 .cfcol 自身的 overflow:hidden 裁切，整面墙由 #flowwrap 做无限上滚。
    注意：#flowwrap 必须保持 display:flex —— 它是 5 个 .cfcol 的 flex 容器，
@@ -30,7 +30,7 @@
 .cfcol:nth-child(4){padding-left:60px}
 .cfcol:nth-child(5){padding-left:30px}
 @keyframes subflow{0%{transform:translateY(0)}100%{transform:translateY(-50%)}}
-.cfline{display:block;color:var(--color-v-5b7ba6)}
+.cfline{display:block;color:var(--color-v-cc530d)}
 /* 遮罩：首页那条曲线是为「左标题 + 右演示台」调的（右侧 58% 之后才透出代码墙）。
    这两页右侧没有演示台，沿用首页曲线会把整片代码墙压到看不见（实测 0.97 压满）。
    改为只压左侧文字区，右侧放开。 */
@@ -42,20 +42,20 @@
 }
 .scanline{
   position:absolute;left:0;right:0;top:0;height:100%;z-index:1;pointer-events:none;
-  background:linear-gradient(180deg, transparent 0%, var(--color-v-f61ddfec6) 50%, transparent 100%);
+  background:linear-gradient(180deg, transparent 0%, var(--color-v-rgba-f3803e-18) 50%, transparent 100%);
   background-size:100% 180px;background-repeat:no-repeat;
   transform:translateY(2%);animation:subscan 11s ease-in-out infinite;
 }
 @keyframes subscan{0%,100%{transform:translateY(2%)}50%{transform:translateY(84%)}}
 
 .sub-hero-inner{position:relative;z-index:2;padding:104px 40px 108px;max-width:1160px}
-.kicker{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--color-cool-beam);letter-spacing:.04em;margin-bottom:22px}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--color-warm-beam);letter-spacing:.04em;margin-bottom:22px}
 .kicker .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent-glow)}
 .sub-hero h1{
   text-wrap:balance;font-family:var(--display);font-size:48px;line-height:1.2;
-  font-weight:900;letter-spacing:-.02em;margin-bottom:20px;color:var(--color-v-f4f7fb);
+  font-weight:900;letter-spacing:-.02em;margin-bottom:20px;color:var(--color-v-f9f7f3);
 }
-.sub-hero p.lede{font-size:17px;color:var(--color-v-aeb9c9);max-width:38em;margin:0;line-height:1.75}
+.sub-hero p.lede{font-size:17px;color:var(--color-v-bab8b4);max-width:38em;margin:0;line-height:1.75}
 
 /* ---------- 章节标题：首页 .sec-head 同源 ---------- */
 .sec-head{margin-top:64px;margin-bottom:28px}
@@ -85,7 +85,7 @@
 .sub-idx{
   display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.06em;
   /* 直接引 tokens 变量：--accent-ink 是页面内联别名，守卫调色板解析不出 */
-  color:var(--color-accent-steel-hover);background:var(--color-v-eef2f9);
+  color:var(--color-brand-ink-hover);background:var(--color-v-f4f2ee);
   border:1px solid var(--color-border-subtle);border-radius:5px;
   padding:3px 8px;margin-bottom:12px;
 }
@@ -112,7 +112,7 @@
 .sub-cta{margin-top:56px;display:flex;justify-content:center}
 
 /* ---------- 页脚：首页同色系深色 ---------- */
-.sub-footer{background:var(--color-v-0a0f18);border-top:1px solid var(--color-v-1a2434);color:var(--color-v-8fa8c8)}
+.sub-footer{background:var(--color-v-17130f);border-top:1px solid var(--color-v-27231f);color:var(--color-v-f48a4d)}
 .sub-footer-inner{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding-top:26px;padding-bottom:26px;font-size:13px}
 
 /* ---------- 入场：默认可见，脚本确认后才启用隐藏（失败不能整块空白） ---------- */

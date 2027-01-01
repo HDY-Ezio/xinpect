@@ -125,7 +125,7 @@
   background: var(--color-nav-item-hover);
   text-decoration: none;
 }
-/* 主 CTA：朱红 #F03E3E + 暖墨字（4.75:1）。悬停只做位移与光晕，底色不变以守住对比度 */
+/* 主 CTA：朱红 var(--color-v-e15147) + 暖墨字（4.75:1）。悬停只做位移与光晕，底色不变以守住对比度 */
 .xp-nav-solid {
   color: var(--color-cta-ink);
   background: var(--color-cta);
