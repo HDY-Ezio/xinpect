@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>煋鉴首页 · 仪表台改版前后对比（2027-01-01）</title>
+<style>
+  :root{
+    --ink:#2B2622; --muted:#5A5047; --paper:#FAF7F2; --card:#FFFDF9;
+    --line:#E6DDD0; --line-soft:#EFE7DB; --brand:#E8590C; --brand-ink:#A63D06;
+    --ok:#12B886; --warn:#F59F00;
+    --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    --sans:'Inter','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:var(--sans);color:var(--ink);background:var(--paper);line-height:1.7;font-size:15px}
+  .wrap{max-width:1240px;margin:0 auto;padding:48px 32px 72px}
+  h1{font-size:28px;font-weight:800;letter-spacing:-.01em;margin-bottom:8px}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:28px}
+  .meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden;margin-bottom:40px}
+  .meta div{padding:16px 20px;border-left:1px solid var(--line-soft)}
+  .meta div:first-child{border-left:0}
+  .meta .k{font-family:var(--mono);font-size:12px;color:var(--brand-ink);letter-spacing:.06em}
+  .meta .v{font-family:var(--mono);font-size:20px;font-variant-numeric:tabular-nums;margin-top:4px}
+  h2{font-size:18px;font-weight:700;margin:40px 0 12px;padding-top:20px;border-top:1px solid var(--line)}
+  h2 .tag{font-family:var(--mono);font-size:12px;color:var(--brand-ink);letter-spacing:.06em;margin-right:10px}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  .shot{border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+  .shot figcaption{font-family:var(--mono);font-size:12px;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--line-soft);letter-spacing:.04em}
+  .shot img{display:block;width:100%;height:auto}
+  .shot.after figcaption{color:var(--brand-ink)}
+  .pair.mobile{grid-template-columns:340px 340px;justify-content:start}
+  ul.notes{margin:12px 0 0 18px;color:var(--muted);font-size:14px}
+  ul.notes li{margin-bottom:4px}
+  @media(max-width:900px){
+    .meta{grid-template-columns:1fr 1fr}
+    .pair,.pair.mobile{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>煋鉴首页 · 仪表台改版前后对比</h1>
+  <p class="sub">2027-01-01 · 分支 <code>feat/console-visual-language</code>（起点 <code>deploy/warm-palette-on-64a7376</code> @ b58d9f4）· 截图取自本地 127.0.0.1:8621，桌面 1440×900 / 移动 390×844</p>
+
+  <div class="meta">
+    <div><div class="k">基准读数</div><div class="v">2,740 个项目</div></div>
+    <div><div class="k">真实问题 / 检出</div><div class="v">1,415 / 1,292</div></div>
+    <div><div class="k">漏报 / 误报</div><div class="v">123 / 0</div></div>
+    <div><div class="k">动效</div><div class="v">180–200ms</div></div>
+  </div>
+
+  <h2><span class="tag">桌面首屏</span>1440×900</h2>
+  <div class="pair">
+    <figure class="shot before"><figcaption>改动前 · 暖炭整页 + 代码墙 + 扫描光带</figcaption><img src="before/desktop-first.png" alt="改动前桌面首屏"></figure>
+    <figure class="shot after"><figcaption>改动后 · 暖米白底 + 扫描面板 + 基准读数</figcaption><img src="after/desktop-first.png" alt="改动后桌面首屏"></figure>
+  </div>
+  <ul class="notes">
+    <li>暖炭 #2B2622 只留在顶栏、右侧扫描面板、页脚；内容区改成暖米白 #FAF7F2 + 深墨字。</li>
+    <li>右侧扫描面板：1px 细网格只当结构线、等宽读数、进度行；状态灯扫描中琥珀、扫完转绿。</li>
+    <li>首屏底部露出基准读数：2,740 用亮橙，1,415 / 1,292 / 123 / 0 用深墨，单位小字靠后。</li>
+  </ul>
+
+  <h2><span class="tag">桌面整页</span>1440 宽</h2>
+  <div class="pair">
+    <figure class="shot before"><figcaption>改动前</figcaption><img src="before/desktop-full.png" alt="改动前桌面整页"></figure>
+    <figure class="shot after"><figcaption>改动后</figcaption><img src="after/desktop-full.png" alt="改动后桌面整页"></figure>
+  </div>
+  <ul class="notes">
+    <li>内容区用卡槽 + 1px 分隔线组织：读数区、数据条、能力区、语言区、流程区、CTA。</li>
+    <li>去掉：代码墙、扫描光带、视差、3D 倾斜 + 光泽跟随、按钮掠过光、数字滚动、滚动渐显、毛玻璃。</li>
+    <li>文案、信息架构、数字口径一律未动；只新增「基准读数」一块（口径取自 design.md 第二节）。</li>
+  </ul>
+
+  <h2><span class="tag">移动首屏</span>390×844</h2>
+  <div class="pair mobile">
+    <figure class="shot before"><figcaption>改动前</figcaption><img src="before/mobile-first.png" alt="改动前移动首屏"></figure>
+    <figure class="shot after"><figcaption>改动后</figcaption><img src="after/mobile-first.png" alt="改动后移动首屏"></figure>
+  </div>
+
+  <h2><span class="tag">移动整页</span>390 宽</h2>
+  <div class="pair mobile">
+    <figure class="shot before"><figcaption>改动前</figcaption><img src="before/mobile-full.png" alt="改动前移动整页"></figure>
+    <figure class="shot after"><figcaption>改动后</figcaption><img src="after/mobile-full.png" alt="改动后移动整页"></figure>
+  </div>
+  <ul class="notes">
+    <li>窄屏读数区改成两列卡槽（基准格跨两列），无横向溢出（真渲染 scrollWidth = 390）。</li>
+    <li>扫描面板代码行按 pre-wrap 折行，命中标签保留；减弱动效下直接给最终结果。</li>
+  </ul>
+</div>
+</body>
+</html>
