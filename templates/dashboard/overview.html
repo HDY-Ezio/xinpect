@@ -109,7 +109,7 @@
             </div>
         </div>
         <canvas id="scoreTrendChart" height="180"></canvas>
-        <div id="trend-empty" style="display:none;text-align:center;padding:40px 0;color:var(--color-v-a5a29e);">
+        <div id="trend-empty" style="display:none;text-align:center;padding:40px 0;color:var(--color-text-on-subtle);">
             <div style="font-size:32px;margin-bottom:8px;">📊</div>
             <div>暂无趋势数据，多扫几次就有了</div>
         </div>
@@ -120,14 +120,14 @@
         <div id="compliance-card" style="background:var(--color-bg-primary);border:1px solid var(--color-v-e9e7e3);border-radius:16px;padding:24px;">
             <h3 style="margin:0 0 16px;font-size:16px;font-weight:600;color:var(--color-v-2c2824);">🛡️ 合规状态</h3>
             <div id="compliance-content" style="text-align:center;padding:12px 0;">
-                <div style="font-size:14px;color:var(--color-v-a5a29e);">加载中...</div>
+                <div style="font-size:14px;color:var(--color-text-on-subtle);">加载中...</div>
             </div>
         </div>
         <!-- 来源分布 -->
         <div style="background:var(--color-bg-primary);border:1px solid var(--color-v-e9e7e3);border-radius:16px;padding:24px;flex:1;">
             <h3 style="margin:0 0 12px;font-size:16px;font-weight:600;color:var(--color-v-2c2824);">📡 扫描来源</h3>
             <div id="source-content">
-                <div style="font-size:14px;color:var(--color-v-a5a29e);text-align:center;padding:12px 0;">加载中...</div>
+                <div style="font-size:14px;color:var(--color-text-on-subtle);text-align:center;padding:12px 0;">加载中...</div>
             </div>
         </div>
     </div>
@@ -153,7 +153,7 @@
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;">
         <!-- 会员积分池 -->
-        <div style="background:linear-gradient(135deg,var(--color-v-f7f5f1),var(--color-v-eae8e4));border:1px solid var(--color-v-f7b189);border-radius:12px;padding:18px 20px;">
+        <div style="background:var(--color-surface-card);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:18px 20px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                 <span style="font-size:13px;color: var(--color-danger);font-weight:500;">🎫 会员积分（当月）</span>
                 <span style="font-size:20px;font-weight:700;color:var(--color-v-3c3834);">{{ credit_info.subscription_balance }}</span>
@@ -166,12 +166,12 @@
                 {% endif %}
             </div>
             {% else %}
-            <div style="font-size:12px;color:var(--color-metal-gold-bright);">暂无会员积分池</div>
+            <div style="font-size:12px;color:var(--color-text-on-subtle);">暂无会员积分池</div>
             {% endif %}
         </div>
 
         <!-- 积分包池 -->
-        <div style="background:linear-gradient(135deg,var(--color-v-fdfbf7),var(--color-v-eae8e4));border:1px solid var(--color-metal-gold-tint-2);border-radius:12px;padding:18px 20px;">
+        <div style="background:var(--color-surface-card);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:18px 20px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                 <span style="font-size:13px;color: var(--color-warning-ink);font-weight:500;">📦 积分包</span>
                 <span style="font-size:20px;font-weight:700;color: var(--color-warning-ink);">{{ credit_info.pack_balance }}</span>
@@ -190,7 +190,7 @@
     </div>
 
     {% if credit_info.total_balance < 50 %}
-    <div style="margin-top:14px;padding:10px 16px;background:var(--color-v-eae8e4);border:1px solid var(--color-sev-high-tint-2);border-radius:8px;font-size:13px;color: var(--color-warning-ink);">
+    <div style="margin-top:14px;padding:10px 16px;background:var(--color-surface-inset);border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:13px;color: var(--color-warning-ink);">
         ⚠️ 积分余额不足50，建议<a href="{{ url_for('dashboard_page', page='recharge') }}" style="color: var(--color-warning-ink);font-weight:600;text-decoration:underline;">充值积分包</a>以确保服务不中断
     </div>
     {% endif %}
@@ -434,9 +434,9 @@
                 <td>{{ scan.title }}</td>
                 <td>{{ scan.file_count }}</td>
                 {% if is_vip %}<td style="text-align:center;color:var(--accent-steel);font-weight:600;">−{{ scan.credits_spent or 0 }}</td>{% endif %}
-                <td><span style="color:{% if scan.issue_count > 0 %}var(--danger){% else %}var(--success){% endif %};">{{ scan.issue_count }}</span></td>
+                <td><span style="color:{% if scan.issue_count > 0 %}var(--color-danger){% else %}var(--color-success-ink){% endif %};">{{ scan.issue_count }}</span></td>
                 <td>
-                    <span style="color:{% if scan.score >= 85 %}var(--color-success){% elif scan.score >= 65 %}var(--color-info){% elif scan.score >= 50 %}var(--color-accent-steel){% elif scan.score >= 30 %}var(--color-sev-medium){% else %}var(--color-danger){% endif %};font-weight:600;">
+                    <span style="color:{% if scan.score >= 85 %}var(--color-success-ink){% elif scan.score >= 65 %}var(--color-info){% elif scan.score >= 50 %}var(--color-brand-ink){% elif scan.score >= 30 %}var(--color-warning-ink){% else %}var(--color-danger){% endif %};font-weight:600;">
                         {{ scan.score }}
                     </span>
                 </td>
@@ -543,7 +543,7 @@ function renderTrend(trend) {
 function renderCompliance(c) {
     var el = document.getElementById('compliance-content');
     if (!c || c.latest_score === null) {
-        el.innerHTML = '<div style="color:var(--color-v-a5a29e);">暂无数据</div>';
+        el.innerHTML = '<div style="color:var(--color-text-on-subtle);">暂无数据</div>';
         return;
     }
     var statusColors = { pass: xpColor('--color-success-ink'), warn: xpColor('--color-warning-ink'), fail: xpColor('--color-danger-ink') };
@@ -567,7 +567,7 @@ function renderCompliance(c) {
 function renderSources(sources) {
     var el = document.getElementById('source-content');
     if (!sources || sources.length === 0) {
-        el.innerHTML = '<div style="color:var(--color-v-a5a29e);text-align:center;font-size:13px;">暂无数据</div>';
+        el.innerHTML = '<div style="color:var(--color-text-on-subtle);text-align:center;font-size:13px;">暂无数据</div>';
         return;
     }
     var total = sources.reduce(function(s, x) { return s + x.count; }, 0);

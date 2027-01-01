@@ -5,31 +5,20 @@
 {% block meta_keywords %}免费代码检测,在线代码扫描,代码审查工具,免费静态分析,上传代码检测,GitHub代码扫描{% endblock %}
 {% block og_title %}免费在线代码检测 - 上传/粘贴/GitHub仓库 即刻扫描 | 煋鉴{% endblock %}
 
-
-{% block extra_css %}
-<style>
-/* 3D 按压按钮 */
-.btn3d { position:relative; border:none; background:transparent; padding:0; cursor:pointer; border-radius:8px; }
-.btn3d-edge { position:absolute; inset:0; border-radius:8px; background:linear-gradient(180deg, var(--color-danger), var(--color-danger-ink)); }
-.btn3d-front { position:relative; display:flex; align-items:center; justify-content:center; height:44px; padding:0 24px; border-radius:8px; background:var(--color-cta); color: var(--color-cta-ink); font-size:15px; font-weight:600; transform:translateY(-4px); box-shadow:0 3px 8px var(--color-steel-alpha-15); transition:transform 450ms cubic-bezier(0.34,1.3,0.64,1), box-shadow 450ms cubic-bezier(0.34,1.3,0.64,1); }
-.btn3d:active .btn3d-front { transform:translateY(-1px); box-shadow:0 1px 2px var(--color-steel-alpha-15); transition-duration:60ms; }
-.btn3d:disabled .btn3d-front { transform:translateY(0); box-shadow:none; background:var(--color-v-e4e2de); color:var(--color-text-secondary); cursor:not-allowed; }
-.btn3d:disabled .btn3d-edge { display:none; }
-/* 模式卡片hover效果 */
-.tier-card:not(.tier-locked):hover { border-color:var(--color-v-f8bb98) !important; background:var(--color-v-fdfbf7) !important; }
-.tier-card:not(.tier-locked):hover .mode-desc { color:var(--color-v-7a7773); }
-/* 文件已就位：拖拽框锁定态（实线边框 + 轻微底色，提示"文件已固定在此，检测前不能换"） */
-.upload-area.has-file { border-style: solid; border-color: var(--accent-steel, var(--color-accent-steel)); background: var(--color-v-fbf9f5); cursor: default; }
-.upload-area.has-file.dragover { border-color: var(--accent-steel, var(--color-accent-steel)); }
-</style>
+{# 仪表台视觉语言（design.md 第十一节）：本页挂 .xp-console，只加载 console.css。
+   页面私有的按钮/卡片/档位卡样式全部收进 console.css 的「上传页」一节，
+   模板里不再留 <style> 块与带颜色的行内 style。 #}
+{% block body_attr %} class="xp-console page-upload"{% endblock %}
+{% block console_css %}
+<link rel="stylesheet" href="/static/css/console.css?v={{ asset_v }}">
 {% endblock %}
 
 {% block content %}
 <section class="upload-section">
     <div class="container-md">
-        <div style="text-align:center;margin-bottom:32px;">
-            <h1 style="font-size:28px;font-weight:700;margin-bottom:8px;">代码质量检测</h1>
-            <p style="color:var(--text-secondary);">上传代码文件或粘贴代码，获取专业检测报告</p>
+        <div class="xp-page-head">
+            <h1>代码质量检测</h1>
+            <p>上传代码文件或粘贴代码，获取专业检测报告</p>
         </div>
 
         <!-- 顶部积分/次数展示 -->
@@ -44,42 +33,31 @@
         {% else %}
         <div class="daily-remaining-bar">
             <span class="dr-label">免费版</span>
-            <span class="dr-amount" style="color: var(--color-success-ink);">
+            <span class="dr-amount">
                 ✓ 基础检查无限次免费
             </span>
         </div>
         {% endif %}
 
         <!-- 使用引导 -->
-        <div style="margin-bottom:20px;padding:16px 20px;background:var(--color-v-rgba-3c3834-04);border:1px solid var(--color-metal-gold);border-radius:12px;">
-            <div style="font-size:13px;color:var(--text-secondary,var(--color-v-696662));line-height:1.8;">
-                <strong style="color:var(--accent-steel,var(--color-v-3c3834));">🎯 三种扫描方式</strong><br>
-                <span style="display:inline-block;margin-right:16px;">📁 <strong>上传文件</strong> — 拖拽代码文件或压缩包</span>
-                <span style="display:inline-block;margin-right:16px;">📝 <strong>粘贴代码</strong> — 直接粘贴单文件代码</span>
-                <span style="display:inline-block;">🔗 <strong>GitHub 仓库</strong> — 粘贴仓库地址扫描整个项目</span>
+        <div class="xp-note">
+            <div class="xp-note-body">
+                <strong class="xp-note-title">🎯 三种扫描方式</strong><br>
+                <span class="xp-note-item">📁 <strong>上传文件</strong> — 拖拽代码文件或压缩包</span>
+                <span class="xp-note-item">📝 <strong>粘贴代码</strong> — 直接粘贴单文件代码</span>
+                <span class="xp-note-item">🔗 <strong>GitHub 仓库</strong> — 粘贴仓库地址扫描整个项目</span>
             </div>
         </div>
 
-<style>
-.tab-faq { margin-top:16px; }
-.tab-faq details { border:1px solid var(--color-metal-gold);border-radius:8px;padding:12px 16px;background:var(--color-v-rgba-2b2622-02);margin-bottom:8px;transition:background 0.2s; }
-.tab-faq details:hover { background:var(--color-v-rgba-3c3834-04); }
-.tab-faq summary { font-weight:600;cursor:pointer;font-size:13px;color:var(--text-primary,var(--color-v-36322e));list-style:none;display:flex;align-items:center;gap:6px; }
-.tab-faq summary::-webkit-details-marker { display:none; }
-.tab-faq summary::before { content:"▸";font-size:11px;color:var(--accent-steel,var(--color-v-3c3834));transition:transform 0.2s; }
-.tab-faq details[open] summary::before { transform:rotate(90deg); }
-.tab-faq details p { margin-top:8px;font-size:12px;color:var(--text-secondary,var(--color-v-696662));line-height:1.7;padding-left:16px; }
-</style>
-
 
         <!-- 源码安全承诺 -->
-        <div style="margin-bottom:20px;padding:14px 20px;background:var(--color-metal-gold-tint);border:1px solid var(--color-v-rgba-18956e-15);border-radius:12px;">
-            <div style="font-size:13px;color:var(--text-secondary,var(--color-v-585551));line-height:1.8;">
-                <strong style="color: var(--color-success-ink);">🔒 源码安全承诺</strong><br>
-                <span style="display:inline-block;margin-right:20px;">✅ <strong>代码仅用于检测</strong> — 不会用于模型训练或任何第三方用途</span><br>
-                <span style="display:inline-block;margin-right:20px;">✅ <strong>扫描后自动清理</strong> — 上传代码在扫描完成后 24 小时内自动删除</span><br>
-                <span style="display:inline-block;margin-right:20px;">✅ <strong>一键删除</strong> — 可随时在报告页手动删除已上传的全部代码</span><br>
-                <span style="display:inline-block;">✅ <strong>传输加密</strong> — 全站 HTTPS，代码传输过程全程加密</span>
+        <div class="xp-note">
+            <div class="xp-note-body">
+                <strong class="xp-note-title is-ok">🔒 源码安全承诺</strong><br>
+                <span class="xp-note-item">✅ <strong>代码仅用于检测</strong> — 不会用于模型训练或任何第三方用途</span><br>
+                <span class="xp-note-item">✅ <strong>扫描后自动清理</strong> — 上传代码在扫描完成后 24 小时内自动删除</span><br>
+                <span class="xp-note-item">✅ <strong>一键删除</strong> — 可随时在报告页手动删除已上传的全部代码</span><br>
+                <span class="xp-note-item">✅ <strong>传输加密</strong> — 全站 HTTPS，代码传输过程全程加密</span>
             </div>
         </div>
 
@@ -94,12 +72,12 @@
 
             <!-- 文件上传 -->
             <div class="upload-tab-content active" id="tab-content-file">
-                <div class="upload-area" id="upload-area" style="padding:16px;">
+                <div class="upload-area" id="upload-area">
                     <input type="file" id="file-input" accept=".py,.js,.ts,.java,.cpp,.c,.cs,.go,.rs,.php,.rb,.swift,.kt,.html,.css,.scss,.less,.vue,.jsx,.tsx,.json,.xml,.yml,.yaml,.properties,.conf,.md,.zip,.tar,.tar.gz,.tgz" style="display:none;">
                     <div id="upload-prompt">
-                        <div class="upload-title" style="font-size:14px;margin-bottom:3px;">拖拽文件到此处 或 点击上传</div>
-                        <div class="upload-desc" style="font-size:11px;">支持单个文件 / ZIP / TAR.GZ 压缩包，总代码量 ≤ 10MB（最多 500 文件 / 20 万行）</div>
-                        <div style="font-size:10px;color:var(--text-tertiary,var(--color-text-muted));margin-top:3px;font-style:italic;">💡 建议上传关键业务代码，无需上传 node_modules 等依赖目录</div>
+                        <div class="upload-title">拖拽文件到此处 或 点击上传</div>
+                        <div class="upload-desc">支持单个文件 / ZIP / TAR.GZ 压缩包，总代码量 ≤ 10MB（最多 500 文件 / 20 万行）</div>
+                        <div class="upload-hint">💡 建议上传关键业务代码，无需上传 node_modules 等依赖目录</div>
                     </div>
                     <div id="upload-selected" style="display:none;"></div>
                 </div>
@@ -120,58 +98,55 @@
             <!-- GitHub 仓库扫描 -->
             <div class="upload-tab-content" id="tab-content-github">
                 <!-- GitHub OAuth 连接状态 -->
-                <div id="github-oauth-section" style="margin-bottom:16px;padding:14px 18px;background:var(--color-v-rgba-2c2824-04);border:1px solid var(--color-v-rgba-2c2824-12);border-radius:10px;">
+                <div id="github-oauth-section" class="xp-note">
                     <div id="github-not-connected">
-                        <div style="display:flex;align-items:center;gap:12px;">
-                            <svg width="24" height="24" viewBox="0 0 16 16" fill="#2C2824"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-                            <div style="flex:1;">
-                                <div style="font-size:13px;font-weight:600;color:var(--color-v-2c2824);">连接 GitHub 账号</div>
-                                <div style="font-size:11px;color:var(--color-v-696662);margin-top:2px;">一键授权后可选择仓库、扫描私有仓库、无需手动粘贴 Token</div>
+                        <div class="xp-gh-row">
+                            <svg class="xp-gh-mark" width="24" height="24" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+                            <div class="xp-gh-text">
+                                <div class="xp-gh-title">连接 GitHub 账号</div>
+                                <div class="xp-gh-desc">一键授权后可选择仓库、扫描私有仓库、无需手动粘贴 Token</div>
                             </div>
-                            <a href="/api/github/authorize" class="btn3d" style="flex-shrink:0;">
-                                <span class="btn3d-edge" style="background:linear-gradient(180deg,var(--color-v-1aa378),var(--color-v-147d5c));"></span>
-                                <span class="btn3d-front" style="background:var(--color-v-1aa378);font-size:13px;padding:0 16px;height:36px;">授权连接</span>
-                            </a>
+                            <a href="/api/github/authorize" class="btn btn-secondary xp-gh-btn">授权连接</a>
                         </div>
                     </div>
                     <div id="github-connected" style="display:none;">
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <svg width="20" height="20" viewBox="0 0 16 16" fill="#2C2824"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-                            <span style="font-size:13px;font-weight:600;">已连接：<span id="github-username">-</span></span>
-                            <select id="github-repo-select" style="flex:1;padding:6px 10px;border:1px solid var(--color-v-dfddd9);border-radius:6px;font-size:12px;">
+                        <div class="xp-gh-row">
+                            <svg class="xp-gh-mark" width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+                            <span class="xp-gh-title">已连接：<span id="github-username">-</span></span>
+                            <select id="github-repo-select" class="xp-gh-select">
                                 <option value="">- 选择仓库 -</option>
                             </select>
-                            <button onclick="fetchGitHubRepos()" style="padding:4px 10px;border:1px solid var(--color-v-dfddd9);border-radius:6px;background: var(--color-bg-primary);font-size:11px;cursor:pointer;">刷新</button>
-                            <button onclick="disconnectGitHub()" style="padding:4px 10px;border:1px solid var(--color-v-e15247);border-radius:6px;background: var(--color-bg-primary);color: var(--color-danger);font-size:11px;cursor:pointer;margin-left:4px;">断开连接</button>
+                            <button type="button" class="btn btn-ghost xp-gh-mini" onclick="fetchGitHubRepos()">刷新</button>
+                            <button type="button" class="btn btn-ghost xp-gh-mini is-danger" onclick="disconnectGitHub()">断开连接</button>
                         </div>
                     </div>
                 </div>
-                <div style="text-align:center;margin:8px 0;font-size:11px;color:var(--color-v-acaaa6);">- 或直接粘贴仓库地址 -</div>
+                <div class="xp-divider">- 或直接粘贴仓库地址 -</div>
                 <div class="form-group">
                     <label class="form-label">GitHub 仓库地址</label>
-                    <input type="text" class="form-input" id="github-repo-url" placeholder="https://github.com/username/repo" style="font-size:14px;padding:12px 16px;">
+                    <input type="text" class="form-input" id="github-repo-url" placeholder="https://github.com/username/repo">
                 </div>
                 <div class="form-group" style="margin-top:12px;">
-                    <label class="form-label">分支名称 <span style="color:var(--color-v-acaaa6);font-weight:400;font-size:12px;">（可选，默认使用默认分支）</span></label>
-                    <input type="text" class="form-input" id="github-branch" placeholder="例如：main、develop" style="font-size:14px;padding:12px 16px;">
+                    <label class="form-label">分支名称 <span class="form-label-hint">（可选，默认使用默认分支）</span></label>
+                    <input type="text" class="form-input" id="github-branch" placeholder="例如：main、develop">
 
                 <!-- PR 内联评论选项 -->
-                <div style="display:flex;gap:12px;margin-top:12px;flex-wrap:wrap;">
-                    <div style="flex:1;min-width:150px;">
-                        <label class="form-label" style="font-size:13px;">PR 编号 <span style="color:var(--color-v-acaaa6);font-weight:400;font-size:11px;">（可选，自动评论到PR）</span></label>
-                        <input type="number" class="form-input" id="github-pr-number" placeholder="例如：42" min="1" style="font-size:14px;padding:10px 14px;">
+                <div class="xp-field-row">
+                    <div class="xp-field">
+                        <label class="form-label">PR 编号 <span class="form-label-hint">（可选，自动评论到PR）</span></label>
+                        <input type="number" class="form-input" id="github-pr-number" placeholder="例如：42" min="1">
                     </div>
-                    <div style="flex:1;min-width:200px;display:flex;align-items:flex-end;">
-                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--color-v-625f5b);">
-                            <input type="checkbox" id="github-post-comment" style="width:16px;height:16px;accent-color:var(--color-v-3c3834);">
+                    <div class="xp-field xp-field-end">
+                        <label class="xp-check">
+                            <input type="checkbox" id="github-post-comment">
                             扫描后自动在 PR 发布质检评论
                         </label>
                     </div>
                 </div>
                 </div>
-                <div style="margin-top:12px;padding:12px 16px;background:var(--color-v-rgba-3c3834-06);border:1px solid var(--color-metal-gold);border-radius:10px;">
-                    <div style="font-size:12px;color:var(--text-secondary,var(--color-v-8b8884));line-height:1.8;">
-                        <span style="color:var(--accent-steel,var(--color-v-3c3834));font-weight:600;">💡 使用说明</span><br>
+                <div class="xp-note">
+                    <div class="xp-note-body">
+                        <span class="xp-note-title">💡 使用说明</span><br>
                         • 支持公开 GitHub 仓库，私有仓库需提供 Personal Access Token<br>
                         • 自动过滤 node_modules、.git、dist、build 等目录<br>
                         • 最多扫描 200 个代码文件，单文件不超过 500KB<br>
@@ -179,11 +154,11 @@
                     </div>
                 </div>
                 <div class="form-group" id="github-token-group" style="margin-top:12px;display:none;">
-                    <label class="form-label">GitHub Token <span style="color:var(--color-v-acaaa6);font-weight:400;font-size:12px;">（私有仓库需要）</span></label>
-                    <input type="password" class="form-input" id="github-token" placeholder="ghp_xxxxxxxxxxxx" style="font-size:14px;padding:12px 16px;">
+                    <label class="form-label">GitHub Token <span class="form-label-hint">（私有仓库需要）</span></label>
+                    <input type="password" class="form-input" id="github-token" placeholder="ghp_xxxxxxxxxxxx">
                 </div>
                 <div style="margin-top:8px;">
-                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--text-secondary,var(--color-v-8b8884));">
+                    <label class="xp-check">
                         <input type="checkbox" id="github-private-check" onchange="document.getElementById('github-token-group').style.display=this.checked?'block':'none'">
                         这是私有仓库
                     </label>
@@ -191,9 +166,9 @@
             </div>
 
             <!-- 语言选择 -->
-            <div style="margin-top:20px;">
+            <div class="xp-field-block">
                 <label class="form-label">编程语言</label>
-                <select class="form-select" id="language-select" style="max-width:240px;">
+                <select class="form-select" id="language-select">
                     <option value="auto">自动识别</option>
                     <option value="python">Python</option>
                     <option value="javascript">JavaScript</option>
@@ -214,35 +189,32 @@
                 </select>
             </div>
             <!-- 检测模式选择 - 紧凑横排v6 -->
-            <div style="margin-top:14px;">
-                <div style="font-size:12px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:5px;">
-                    <span style="width:3px;height:11px;background:var(--accent-steel);border-radius:2px;display:inline-block;"></span>
-                    检测方式
-                </div>
-                <div id="tier-list" style="display:flex;gap:6px;">
-                    <div class="tier-card" id="tier-free" onclick="selectScanMode('free')" style="flex:1;border:1.5px solid var(--border-color,var(--color-v-e8e6e2));border-radius:8px;padding:10px 8px 8px;text-align:center;cursor:pointer;transition:background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1);background:var(--bg-card,var(--color-bg-primary));min-width:0;position:relative;overflow:hidden;">
-                        <div style="font-size:13px;font-weight:700;margin-bottom:3px;">免费检查</div>
-                        <div style="font-size:10px;color:var(--color-v-9c9995);line-height:1.4;">基础体检<br>免费体验</div>
+            <div class="xp-field-block">
+                <div class="xp-sub-label">检测方式</div>
+                <div id="tier-list" class="tier-list">
+                    <div class="tier-card" id="tier-free" onclick="selectScanMode('free')">
+                        <div class="tier-name">免费检查</div>
+                        <div class="tier-desc">基础体检<br>免费体验</div>
                     </div>
-                    <div class="tier-card" id="tier-quick" onclick="selectScanMode('quick')" style="flex:1;border:1.5px solid var(--border-color,var(--color-v-e8e6e2));border-radius:8px;padding:10px 8px 8px;text-align:center;cursor:pointer;transition:background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1);background:var(--bg-card,var(--color-bg-primary));min-width:0;position:relative;overflow:hidden;">
-                        <div style="font-size:13px;font-weight:700;margin-bottom:3px;">快速检查</div>
-                        <div style="font-size:10px;color:var(--color-v-9c9995);line-height:1.4;">几秒出结果<br>快速扫一遍</div>
+                    <div class="tier-card" id="tier-quick" onclick="selectScanMode('quick')">
+                        <div class="tier-name">快速检查</div>
+                        <div class="tier-desc">几秒出结果<br>快速扫一遍</div>
                     </div>
-                    <div class="tier-card" id="tier-smart" onclick="selectScanMode('smart')" style="flex:1;border:1.5px solid var(--border-color,var(--color-v-e8e6e2));border-radius:8px;padding:10px 8px 8px;text-align:center;cursor:pointer;transition:background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1);background:var(--bg-card,var(--color-bg-primary));min-width:0;position:relative;overflow:hidden;">
-                        <div style="font-size:13px;font-weight:700;margin-bottom:3px;">智能检查</div>
-                        <div style="font-size:10px;color:var(--color-v-9c9995);line-height:1.4;">查得更深更细<br>多花一点时间</div>
+                    <div class="tier-card" id="tier-smart" onclick="selectScanMode('smart')">
+                        <div class="tier-name">智能检查</div>
+                        <div class="tier-desc">查得更深更细<br>多花一点时间</div>
                     </div>
-                    <div class="tier-card" id="tier-deep" onclick="selectScanMode('deep')" style="flex:1;border:1.5px solid var(--border-color,var(--color-v-e8e6e2));border-radius:8px;padding:10px 8px 8px;text-align:center;cursor:pointer;transition:background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1);background:var(--bg-card,var(--color-bg-primary));min-width:0;position:relative;overflow:hidden;">
-                        <div style="font-size:13px;font-weight:700;margin-bottom:3px;">深度检查</div>
-                        <div style="font-size:10px;color:var(--color-v-9c9995);line-height:1.4;">AI深度+PoC实弹验证<br>最全面最仔细</div>
+                    <div class="tier-card" id="tier-deep" onclick="selectScanMode('deep')">
+                        <div class="tier-name">深度检查</div>
+                        <div class="tier-desc">AI深度+PoC实弹验证<br>最全面最仔细</div>
                     </div>
                 </div>
-                <div id="tier-time-bar" style="margin-top:8px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color: var(--color-info);background:var(--color-v-rgba-c6510d-06);border-radius:6px;padding:5px 0;">
-                    ⏱ 预计时间：<span id="tier-time-value" style="font-weight:700;">2-3 秒</span>
-                    <span style="color:var(--text-tertiary,var(--color-v-acaaa6));">·</span>
-                    <span id="tier-price-value" style="font-weight:600;color:var(--accent-steel);">按档位计费</span>
+                <div id="tier-time-bar" class="tier-time-bar">
+                    ⏱ 预计时间：<span id="tier-time-value" class="xp-readout">2-3 秒</span>
+                    <span class="tier-time-sep">·</span>
+                    <span id="tier-price-value" class="xp-readout">按档位计费</span>
                 </div>
-                <div style="font-size:11px;color:var(--text-tertiary,var(--color-v-acaaa6));text-align:center;margin-top:5px;" id="mode-hint">适合日常写完代码随手查一下，速度快，几秒钟出结果</div>
+                <div class="tier-hint" id="mode-hint">适合日常写完代码随手查一下，速度快，几秒钟出结果</div>
             </div>
             </div>
 
@@ -258,14 +230,14 @@
             <div class="scan-actions">
                 <div class="scan-count-info">
                     {% if is_vip %}
-                        <span style="color:var(--accent-steel);">⚡ 专业会员 · 更全面更深入的检查</span>
+                        <span class="is-member">⚡ 专业会员 · 更全面更深入的检查</span>
                     {% else %}
                         <span>基础检查 · 永久免费 · 不限次数</span>
                     {% endif %}
                 </div>
-                <button class="btn3d" id="scan-btn" disabled onclick="window.__uploadScanClick && window.__uploadScanClick()" style="min-width:180px;">
+                <button class="btn3d" id="scan-btn" disabled onclick="window.__uploadScanClick && window.__uploadScanClick()">
                     <span class="btn3d-edge" aria-hidden="true"></span>
-                    <span class="btn3d-front" style="height:48px;padding:0 28px;font-size:16px;">🔍 开始检测</span>
+                    <span class="btn3d-front">🔍 开始检测</span>
                 </button>
             </div>
         </div>
@@ -281,8 +253,8 @@
 
         
         <!-- 常见问题 (统一移至底部) -->
-        <div class="tab-faq" style="margin-top:40px;max-width:640px;margin-left:auto;margin-right:auto;">
-            <h3 style="font-size:16px;font-weight:700;margin-bottom:16px;color:var(--text-primary,var(--color-v-36322e));">常见问题</h3>
+        <div class="tab-faq">
+            <h3>常见问题</h3>
             <details>
                 <summary>支持哪些文件格式？</summary>
                 <p>支持 Python、JavaScript、TypeScript、Java、Go、C/C++、PHP、Ruby、Swift、Kotlin、Rust、Shell、SQL、HTML/CSS 等 40+ 种代码文件，也支持 ZIP/TAR.GZ 压缩包上传。</p>
@@ -319,11 +291,11 @@
 
         <!-- 免费版提示 -->
         {% if not is_vip %}
-        <div style="margin-top:32px;padding:20px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-md);display:flex;align-items:center;gap:16px;">
-            <div style="font-size:32px;">⚡</div>
-            <div style="flex:1;">
-                <div style="font-weight:600;margin-bottom:4px;">升级专业版，解锁更全面更深入的检查</div>
-                <div style="font-size:13px;color:var(--text-secondary);">免费版可以先体验基础检查，升级后能查得更深更细，报告也更完整</div>
+        <div class="xp-upgrade">
+            <div class="xp-upgrade-mark">⚡</div>
+            <div class="xp-upgrade-text">
+                <div class="xp-upgrade-title">升级专业版，解锁更全面更深入的检查</div>
+                <div class="xp-upgrade-desc">免费版可以先体验基础检查，升级后能查得更深更细，报告也更完整</div>
             </div>
             <a href="{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}" class="btn btn-orange">立即升级</a>
         </div>
@@ -381,15 +353,12 @@
     }
 
     function flash(msg, type) {
-        // 简易提示
+        // 简易提示：颜色与形状交给 console.css 的 .xp-flash，这里只切状态类
         var div = document.createElement('div');
         div.textContent = msg;
-        div.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:8px;color:#FFFDF9;z-index:10000;font-size:14px;box-shadow:0 4px 20px rgba(43,38,34,0.2);';
-        if (type === 'error') div.style.background = '#E5675E';
-        else if (type === 'success') div.style.background = '#1DB484';
-        else div.style.background = '#36322E';
+        div.className = 'xp-flash' + (type === 'error' ? ' is-error' : (type === 'success' ? ' is-success' : ''));
         document.body.appendChild(div);
-        setTimeout(function() { div.style.opacity = '0'; div.style.transition = 'opacity .3s'; }, 2000);
+        setTimeout(function() { div.classList.add('is-out'); }, 2000);
         setTimeout(function() { div.remove(); }, 2500);
     }
 
@@ -423,11 +392,11 @@
         if (selectedEl) {
             selectedEl.style.display = 'block';
             selectedEl.innerHTML =
-                '<div style="display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;margin-top:4px;">' +
-                    '<span style="font-size:20px;">📄</span>' +
-                    '<span style="font-size:15px;color:var(--text-primary,var(--color-bg-secondary));font-weight:600;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + escapeHtml(f.name) + '">' + escapeHtml(f.name) + '</span>' +
-                    '<span style="font-size:12px;color:var(--text-secondary,var(--color-text-secondary));flex-shrink:0;">' + sizeText + '</span>' +
-                    '<button onclick="event.stopPropagation();window.__uploadRemoveFile(0)" style="border:none;background:var(--color-v-f6f4f0);color:var(--color-danger);cursor:pointer;font-size:13px;padding:4px 10px;border-radius:6px;flex-shrink:0;" title="移除文件">✕ 移除</button>' +
+                '<div class="xp-file-row">' +
+                    '<span class="xp-file-mark">📄</span>' +
+                    '<span class="xp-file-name" title="' + escapeHtml(f.name) + '">' + escapeHtml(f.name) + '</span>' +
+                    '<span class="xp-file-size">' + sizeText + '</span>' +
+                    '<button type="button" class="xp-file-remove" onclick="event.stopPropagation();window.__uploadRemoveFile(0)" title="移除文件">✕ 移除</button>' +
                 '</div>';
         }
     }
@@ -523,22 +492,21 @@
         if (!bar) return;
         bar.style.display = 'flex';
         var val = $('estimate-value');
-        var label = $('estimate-label');
         if (loading) {
-            val.innerHTML = '<span style="font-size:14px;color:var(--text-secondary);">计算中...</span>';
+            val.innerHTML = '<span class="estimate-loading">计算中...</span>';
             return;
         }
         if (isVip && data.cost > 0) {
             val.innerHTML =
-                '<span style="font-size:20px;font-weight:700;color:var(--accent-steel);">' + fmtNum(data.cost || 0) + '</span>' +
-                '<span style="font-size:13px;color:var(--text-secondary);margin-left:4px;">积分 · ' + (data.scan_mode || 'quick') + '模式</span>';
+                '<span class="estimate-num">' + fmtNum(data.cost || 0) + '</span>' +
+                '<span class="estimate-unit">积分 · ' + (data.scan_mode || 'quick') + '模式</span>';
         } else if (isVip) {
             val.innerHTML =
-                '<span style="font-size:14px;color:var(--text-secondary);">上传文件后自动预估积分</span>';
+                '<span class="estimate-unit">上传文件后自动预估积分</span>';
         } else {
             val.innerHTML =
-                '<span style="font-size:16px;font-weight:600;color:var(--text-primary);">' + (data.file_count || 0) + ' 个文件</span>' +
-                '<span style="font-size:13px;color:var(--text-secondary);margin-left:8px;">约' + fmtNum(data.total_lines || 0) + '行 · 免费</span>';
+                '<span class="estimate-num is-plain">' + (data.file_count || 0) + ' 个文件</span>' +
+                '<span class="estimate-unit">约' + fmtNum(data.total_lines || 0) + '行 · 免费</span>';
         }
     }
 
@@ -622,62 +590,34 @@
 
     // 暴露到全局供onclick使用
     // ===== selectScanMode 函数 =====
+    // 2027-01-02 仪表台改造：选中态不再往行内写裸色值与阴影，改为切 .is-selected，
+    // 颜色/描边/文字色全部由 console.css 的「上传页」一节按 token 给。
     function selectScanMode(mode) {
         // 锁定态不可选
         var card = document.getElementById('tier-' + mode);
         if (card && card.classList.contains('tier-locked')) return;
-        
+
         currentScanMode = mode;
         var d = tierData[mode];
-        
-        // 重置所有卡片（清除所有inline style，恢复CSS默认）
+
+        // 重置所有卡片：只清选中态，其余样式归 CSS
         document.querySelectorAll('.tier-card').forEach(function(c) {
-            // 移除所有inline style，让CSS类控制样式
-            c.removeAttribute('style');
-            // 重新应用基础样式
-            c.style.flex = '1';
-            c.style.borderRadius = '8px';
-            c.style.padding = '10px 8px 8px';
-            c.style.textAlign = 'center';
-            c.style.cursor = 'pointer';
-            c.style.transition = 'background-color 0.2s cubic-bezier(0.34,1.3,0.64,1), color 0.2s cubic-bezier(0.34,1.3,0.64,1), border-color 0.2s cubic-bezier(0.34,1.3,0.64,1), box-shadow 0.2s cubic-bezier(0.34,1.3,0.64,1), opacity 0.2s cubic-bezier(0.34,1.3,0.64,1), transform 0.2s cubic-bezier(0.34,1.3,0.64,1)';
-            c.style.minWidth = '0';
-            c.style.position = 'relative';
-            c.style.overflow = 'hidden';
-            // 默认边框和背景
-            c.style.borderColor = '#E9E7E3';
-            c.style.background = '#FFFDF9';
-            c.style.boxShadow = 'none';
-            c.style.opacity = '1';
-            // 文字恢复默认色
-            var titleEl = c.querySelector('div:first-child');
-            var descEl = c.querySelector('div:last-child');
-            if (titleEl) titleEl.style.color = '#2E2B27';
-            if (descEl) descEl.style.color = '#7D7A76';
+            c.classList.remove('is-selected');
         });
-        
-        // 选中态：品牌橙色背景+白色文字
-        if (card) {
-            card.style.borderColor = '#3C3834';
-            card.style.background = '#2E2B27';
-            card.style.boxShadow = '0 4px 12px rgba(60,56,52,0.3)';
-            // 文字变白色
-            var titleEl = card.querySelector('div:first-child');
-            var descEl = card.querySelector('div:last-child');
-            if (titleEl) titleEl.style.color = '#FFFDF9';
-            if (descEl) descEl.style.color = 'rgba(255,253,249,0.9)';
-        }
-        
+
+        // 选中态：暖炭重音块 + 浅字（CSS 给）
+        if (card) card.classList.add('is-selected');
+
         // 更新时间条
         var timeEl = document.getElementById('tier-time-value');
         var priceEl = document.getElementById('tier-price-value');
         if (timeEl) timeEl.textContent = d.time;
         if (priceEl) priceEl.textContent = d.price;
-        
+
         // 更新提示
         var hint = document.getElementById('mode-hint');
         if (hint) hint.textContent = (isVip && mode === 'free') ? d.vipHint : d.hint;
-        
+
         // 更新预估消耗：切换检测方式后，必须重新请求预估接口（带上新的 scan_mode）
         // 修复 2026-10-27：原先调用不存在的 updateEstimate()，被 typeof 守卫静默跳过，
         // 导致预估积分不随检测方式变化而更新。改为 debounceEstimate()（走 callEstimate → /api/scan/estimate）。
@@ -685,6 +625,15 @@
     }
 
     window.selectScanMode = selectScanMode;
+
+    // 锁定遮罩：结构由 JS 追加，样式走 console.css 的 .tier-lock
+    function addTierLock(card, labelHtml) {
+        card.classList.add('tier-locked');
+        var lock = document.createElement('div');
+        lock.className = 'tier-lock';
+        lock.innerHTML = '<div class="tier-lock-mark">🔒</div>' + labelHtml;
+        card.appendChild(lock);
+    }
 
     // 初始化锁定态
     (function initTierLocks() {
@@ -703,13 +652,7 @@
                 var card = document.getElementById('tier-' + m);
                 if (!card) return;
                 if ((modeRank[m] || 1) > capRank) {
-                    card.classList.add('tier-locked');
-                    card.style.opacity = '0.5';
-                    card.style.cursor = 'not-allowed';
-                    var lock = document.createElement('div');
-                    lock.style.cssText = 'position:absolute;top:0;left:0;right:0;bottom:0;background:var(--color-surface-veil);display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:6px;';
-                    lock.innerHTML = '<div style="font-size:14px;">🔒</div><div style="font-size:9px;color:var(--color-v-3c3834);font-weight:600;margin-top:2px;">管理员未开放</div>';
-                    card.appendChild(lock);
+                    addTierLock(card, '<div class="tier-lock-text">管理员未开放</div>');
                 }
             });
 
@@ -722,14 +665,7 @@
             ['quick','smart','deep'].forEach(function(m) {
                 var card = document.getElementById('tier-' + m);
                 if (card) {
-                    card.classList.add('tier-locked');
-                    card.style.opacity = '0.5';
-                    card.style.cursor = 'not-allowed';
-                    // 添加锁定遮罩
-                    var lock = document.createElement('div');
-                    lock.style.cssText = 'position:absolute;top:0;left:0;right:0;bottom:0;background:var(--color-surface-veil);display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:6px;';
-                    lock.innerHTML = '<div style="font-size:14px;">🔒</div><div style="font-size:9px;color:var(--color-v-3c3834);font-weight:600;cursor:pointer;margin-top:2px;" onclick="event.stopPropagation();window.location.href=\'/pricing\'">开通会员</div>';
-                    card.appendChild(lock);
+                    addTierLock(card, '<div class="tier-lock-text is-link" onclick="event.stopPropagation();window.location.href=\'/pricing\'">开通会员</div>');
                 }
             });
             // 非会员默认免费
@@ -1169,18 +1105,18 @@
 </script>
 
 <!-- 积分不足弹窗v2 -->
-<div id="credit-insufficient-modal-v2" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:var(--color-overlay);z-index:9999;align-items:center;justify-content:center;">
-    <div style="background:var(--bg-card,var(--color-bg-primary));border-radius:14px;padding:28px 24px;width:360px;max-width:90%;text-align:center;box-shadow:0 20px 60px var(--color-v-rgba-2b2622-30);">
-        <div style="font-size:40px;margin-bottom:10px;">⚠️</div>
-        <div style="font-size:18px;font-weight:700;margin-bottom:6px;">积分不足</div>
-        <div style="font-size:13px;color:var(--text-secondary,var(--color-v-8b8884));margin-bottom:20px;">当前积分不足以完成本次扫描</div>
-        <div style="background:var(--color-v-f7f5f1);border:1px solid var(--color-v-e8e6e2);border-radius:10px;padding:14px;margin-bottom:20px;">
-            <div style="font-size:28px;font-weight:800;color:var(--accent-steel);"><span id="modal-need-cost">15</span><span style="font-size:13px;color:var(--color-v-8b8884);font-weight:400;margin-left:2px;">积分</span></div>
-            <div style="font-size:11px;color:var(--color-v-acaaa6);margin-top:4px;">当前余额：<span id="modal-current-balance">0</span> 积分</div>
+<div id="credit-insufficient-modal-v2" class="xp-modal">
+    <div class="xp-modal-card">
+        <div class="xp-modal-mark">⚠️</div>
+        <div class="xp-modal-title">积分不足</div>
+        <div class="xp-modal-desc">当前积分不足以完成本次扫描</div>
+        <div class="xp-modal-readout">
+            <div class="xp-modal-num"><span id="modal-need-cost">15</span><span class="xp-modal-unit">积分</span></div>
+            <div class="xp-modal-balance">当前余额：<span id="modal-current-balance">0</span> 积分</div>
         </div>
-        <div style="display:flex;gap:10px;">
-            <button onclick="modalSwitchToFree()" style="flex:1;padding:10px;border:1px solid var(--border-color,var(--color-v-dfddd9));background:var(--color-bg-primary);color:var(--color-v-696662);border-radius:7px;font-size:13px;cursor:pointer;">切换扫描模式</button>
-            <button onclick="modalGoRecharge()" style="flex:1;padding:10px;border:none;background:var(--accent-steel);color: var(--color-text-inverse);border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;">充值积分包</button>
+        <div class="xp-modal-actions">
+            <button type="button" class="btn btn-secondary" onclick="modalSwitchToFree()">切换扫描模式</button>
+            <button type="button" class="btn btn-primary" onclick="modalGoRecharge()">充值积分包</button>
         </div>
     </div>
 </div>

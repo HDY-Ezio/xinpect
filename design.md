@@ -6,7 +6,7 @@
 > Hallmark 只当尺子用：`audit` / `sloplint`，且只看 `scripts/hallmark_floor_gates.json`
 > 列出的验收门禁，**不看总 FAIL 数**（存量风格项永远红，拿总数当 KPI 会逼人乱改）。
 
-最后更新：2027-01-01（配色正式版本：全站换暖色板 + 五页 UI 优化；首页改仪表台视觉语言，见第十一节）　维护者：煋鉴官网　权威位置：`/opt/xinpect-website/design.md`
+最后更新：2027-01-02（仪表台视觉语言从首页扩到定价 / 上传 / 报告 / dashboard 四个主页面与共用组件，见第十一节）　维护者：煋鉴官网　权威位置：`/opt/xinpect-website/design.md`
 
 ---
 
@@ -310,10 +310,24 @@ A 方案上线时诚实列过一批「还没排到的活」，当天全部做完
 
 ---
 
-## 十一、仪表台视觉语言（2027-01-01，首页）
+## 十一、仪表台视觉语言（2027-01-01 首页定标，2027-01-02 扩到四个主页面）
 
 首页从「营销落地页」改成「控制台 / 仪表盘」：数字是主角，装饰让位给读数与结构线。
-本节只管首页；其余页面先不动。
+2027-01-02 起同一套语言覆盖**定价 / 上传 / 报告 / dashboard** 四个主页面与共用组件
+（按钮、卡片、表格、表单控件、导航）；**try / help / blog / admin / license 不在本节范围，不许跟着改**。
+
+### 加载范围与文件
+
+- 全部覆盖层写在 `static/css/console.css`，规则一律挂在 `.xp-console` 或 `.page-<页>` 之下，
+  四个页面之外的模板不加载这个文件，所以次级页面天然不受影响。
+- 加载方式：`templates/base.html` 的加法式空块 `{% block console_css %}`（在全局 `<style>` 之后、`</head>` 之前），
+  页面在自己的模板里填 `<link rel="stylesheet" href="/static/css/console.css">`。
+- 作用域 class 挂在 body 上（`class="xp-console page-pricing"` 等）。
+  **dashboard 例外**：`body` 的 `class="dashboard-page"` 是 `tests/test_dashboard_mobile.py` 钉死的标记，
+  不许改写，所以 dashboard 的作用域 class 加在 `.dashboard` 上（`class="dashboard page-dashboard"`），
+  console.css 的全局段（按钮 / 卡片 / 表格 / 表单 / 导航）不作用于后台，后台只吃 `.page-dashboard` 一节。
+- console.css 硬约束：不定义 `:root`；除注释外不出现裸 hex / `rgb()` / `rgba()` / `hsl()` / `oklch()`；
+  `font-family` 必须走 `var()` 或通用族；不写 `transition: all` / `transition: width`；不新增 `--*orange*` 变量名。
 
 ### 明暗节奏
 
@@ -368,3 +382,38 @@ A 方案上线时诚实列过一批「还没排到的活」，当天全部做完
 - 新增颜色只进 `static/css/tokens.css`（本节新增 `--color-console-grid` / `--color-console-hit`），
   页面不写裸 hex / rgba / font-family。
 - 字体全部本地（Inter / Noto Sans SC / JetBrains Mono），禁止 CDN。
+
+### 各页层级重组（2027-01-02）
+
+每个页面按自身内容重组层级，**文案、信息架构、业务流程、数字口径一律不动**。
+
+| 页面 | 重组后的层级 |
+| --- | --- |
+| 定价 `/pricing` | 区块头左对齐 + 橙短条等宽标签 → 30 秒看懂三栏（1px 竖线分栏，≤900px 改横线）→ 套餐卡 = 卡槽 + 等宽读数，推荐档只多一条 2px 橙条 → 权益清单发丝线 → 积分包 → 能力对照表 = 数据表 → 留资表单 |
+| 上传 `/upload` | 页头左对齐 → 积分余额 = 暖炭重音块 + 等宽读数（橙色只给这个关键数字）→ 说明卡槽 → Tab = 细边分段，选中项暖炭 + 2px 橙线 → 拖拽区 = 1px 虚线方角平底，文件就位转实线 → 检测方式 = 卡槽 + 暖炭选中块 → 扫描进度 = 暖炭读数面板 |
+| 报告 `/report` | 顶部横幅收成一条 40px 暖炭结构条 → 一句话结论 = 平底卡槽 + 左侧 4px 状态条 → 双栏读数（雷达图 / 代码健康分 + 三个严重度读数）→ 修复路线图（分段条 = 深档色块 + 暖炭读数芯片，优先级行 = 暖炭重音块）→ 维度卡 = 卡槽 + 2px 进度条 → 问题卡 = 1px 结构线，代码块与修复建议压一档底 |
+| dashboard `/dashboard` | 侧栏 = 暖炭 + 1px 发丝线，选中项暖炭深一档 + 左侧 2px 橙条 → 公告横幅去渐变，改左侧 4px 状态条 → 统计卡 = 卡槽 + 等宽读数 → 配额 / 积分池 / 推广卡全部平底 → 最近检测 = 数据表（等宽表头、1px 横线、去斑马纹） |
+
+### 遗留变量与行内样式处理口径（2027-01-02）
+
+- 四个页面里历史遗留的 `--color-v-*` 中性色与行内 `style=` 按三条口径收口，**不新增颜色**：
+  1. 文字用的浅灰（`--color-v-8d8a86` / `--color-v-b6b4b0` / `--color-v-9c9995` / `--color-v-a5a29e` 等）
+     一律换成 `--color-text-on-subtle`；`--success` / `--color-success` 这类亮绿文字换成 `--color-success-ink`。
+  2. 渐变底、投影、悬停脚本（`onmouseover` 里写裸 hex）一律删掉，状态与形状交给 console.css 的 class。
+  3. 后端直出的状态色（`s.color` / `fix.color` / `dim.score_color`）**不再直出到文字上**：
+     报告页优先级分段条与标签改成按 `P0–P3` 走 token（`--color-danger` / `--color-brand-ink` /
+     `--color-warning-ink` / `--color-text-tertiary`），块内读数用暖炭芯片；
+     分数与排名数字用深墨读数，语义色交给旁边的 2px 短条。
+- 模板里仍有少量纯布局行内样式（栅格、内边距），保留不动；console.css 不使用 `!important` 去压行内样式。
+
+### 功能性加载指示（2027-01-02）
+
+- 扫描等待、预估计算这类**功能性**指示也不做持续循环动效：`scan-fx.css` 的代码流、光束、粒子、插入符闪烁
+  在 `.xp-console` 作用域内全部关停，进度条只保留 `transform` 过渡；`.estimate-loading::before` 的转圈去掉，改成静态文字。
+- 进度只显示真实完成的步骤，不伪造等待（见第三节）。
+
+### 禁用清单（四个页面共同追加）
+
+除首页那份禁用清单外，四个页面同样不许出现：整片渐变底卡片、投影抬升、毛玻璃 `backdrop-filter`、
+彩色渐变文字（`background-clip: text`）、行内 `onmouseover` 写色值、状态色铺成大色块、
+以及任何持续循环动效。

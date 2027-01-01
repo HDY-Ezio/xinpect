@@ -2,6 +2,15 @@
 
 {% block title %}检测报告 - 煋鉴 Xinpect{% endblock %}
 
+{# 仪表台视觉语言（design.md 第十一节）：本页挂 .xp-console，只加载 console.css。
+   报告页样式分三层：style.css 的 .report-* / .dimension-* / .issue-*，
+   本模板 extra_css 与正文里的四个 <style> 块，以及 console.css 的「报告页」一节。
+   console.css 最后加载且一律带 .page-report 前缀，同名规则以它为准。 #}
+{% block body_attr %} class="xp-console page-report"{% endblock %}
+{% block console_css %}
+<link rel="stylesheet" href="/static/css/console.css?v={{ asset_v }}">
+{% endblock %}
+
 {# 发现项三分类反馈按钮：全部走 data-* + 事件委托，不拼内联 onclick。
    未登录时按钮禁用，并在分组区顶部统一提示登录。 #}
 {% macro ff_buttons(fp, status_map, is_logged_in) -%}
@@ -42,10 +51,10 @@
 .fix-before-after { display:flex; gap:10px; flex-wrap:wrap; }
 /* flex:1 1 280px 让两栏在放不下时自动换行；min-width:0 防长行把栏撑爆 */
 .fix-half { flex:1 1 280px; min-width:0; }
-.fix-half-label { font-size:11px; color:var(--color-v-9c9995); margin-bottom:4px; }
+.fix-half-label { font-size:11px; color:var(--color-text-on-subtle); margin-bottom:4px; }
 /* 代码按原文换行方式显示，长行自己横向滑动，不逐字断行（逐字断行读不出代码） */
 .fix-half pre { background:var(--color-v-fbf9f5); border-radius:6px; padding:8px; font-size:12px; overflow:auto; max-height:340px; margin:0; white-space:pre; }
-.fix-more-hint { display:block; color:var(--color-v-9c9995); font-size:11px; }
+.fix-more-hint { display:block; color:var(--color-text-on-subtle); font-size:11px; }
 .fix-expand-btn { margin-top:6px; border:1px solid var(--color-border); background:var(--color-bg-primary); color:var(--color-v-3c3834); border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer; }
 .fix-expand-btn:hover { background:var(--color-v-f5f3ef); }
 @media (max-width: 720px) {
@@ -234,7 +243,7 @@ function previewFix(idx) {
                 '<div class="fix-explanation">' + escapeHtml(f.explanation || '') + '</div>' +
                 '</div>';
         } else {
-            resultEl.innerHTML = '<div style="color:var(--color-v-9c9995);padding:8px;">该问题暂无法自动修复：' + escapeHtml((d.fix && d.fix.reason) || (d.message || '')) + '</div>';
+            resultEl.innerHTML = '<div style="color:var(--color-text-on-subtle);padding:8px;">该问题暂无法自动修复：' + escapeHtml((d.fix && d.fix.reason) || (d.message || '')) + '</div>';
         }
     }).catch(function(e){
         resultEl.innerHTML = '<div style="color:var(--color-v-bf2a1f);padding:8px;">请求失败，请稍后重试</div>';
@@ -269,10 +278,10 @@ function applyFix(idx, platform) {
             resultEl.innerHTML = '<div class="fix-result-box">' +
                 '<div class="fix-result-title">补丁已生成（' + (d.fix.verified ? '✅ 已回验' : '⚠️ 未回验') + '）</div>' +
                 '<div class="fix-before-after"><div class="fix-half"><div class="fix-half-label">修复前</div>' + codeBlockHtml(d.fix.before) + '</div><div class="fix-half"><div class="fix-half-label">修复后</div>' + codeBlockHtml(d.fix.after) + '</div></div>' +
-                (d.note ? '<div style="color:var(--color-v-9c9995);margin-top:6px;">' + escapeHtml(d.note) + '</div>' : '') +
+                (d.note ? '<div style="color:var(--color-text-on-subtle);margin-top:6px;">' + escapeHtml(d.note) + '</div>' : '') +
                 '</div>';
         } else {
-            resultEl.innerHTML = '<div style="color:var(--color-v-9c9995);padding:8px;">' + escapeHtml(d.message || (d.fix && d.fix.reason) || '无法自动修复') + '</div>';
+            resultEl.innerHTML = '<div style="color:var(--color-text-on-subtle);padding:8px;">' + escapeHtml(d.message || (d.fix && d.fix.reason) || '无法自动修复') + '</div>';
         }
     }).catch(function(e){
         resultEl.innerHTML = '<div style="color:var(--color-v-bf2a1f);padding:8px;">请求失败，请稍后重试</div>';
@@ -329,7 +338,7 @@ function expandFix(btn) {
 
         <!-- 一句话结论摘要（体检报告总评式，让不懂代码的人第一屏看懂） -->
         {% if conclusion %}
-        <div class="conclusion-card conclusion-{{ conclusion.tone }}" style="display:flex;align-items:flex-start;gap:14px;padding:18px 22px;border-radius:12px;margin-bottom:20px;background:var(--bg-card, var(--color-bg-primary));border:1px solid var(--border, var(--color-v-e9e7e3));border-left:4px solid;{% if conclusion.tone == 'danger' %}border-left-color:var(--color-v-e1544a);{% elif conclusion.tone == 'warn' %}border-left-color:var(--color-sev-high);{% else %}border-left-color:var(--color-success);{% endif %}">
+        <div class="conclusion-card conclusion-{{ conclusion.tone }}">
             <div style="font-size:26px;line-height:1.3;">
                 {% if conclusion.tone == 'danger' %}🚨{% elif conclusion.tone == 'warn' %}⚠️{% else %}✅{% endif %}
             </div>
@@ -503,7 +512,7 @@ function expandFix(btn) {
 
         <!-- 免费版安全检测摘要：只给条数与严重度，不给标题/位置/修复建议 -->
         {% if not is_vip and locked_security and locked_security.count %}
-        <div style="margin:16px 0 20px;padding:18px 22px;border-radius:12px;background:linear-gradient(135deg,var(--color-sev-high-tint) 0%,var(--color-sev-high-tint-2) 100%);border:1px solid var(--color-sev-high);display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+        <div class="xp-locked-note">
             <div style="font-size:34px;line-height:1;">🛡️</div>
             <div style="flex:1;min-width:260px;">
                 <div style="font-size:17px;font-weight:700;color:var(--color-text-primary);margin-bottom:4px;">安全检测发现 {{ locked_security.count }} 个安全问题</div>
@@ -531,7 +540,7 @@ function expandFix(btn) {
                 {% for p in ['P0', 'P1', 'P2', 'P3'] %}
                 {% set s = fix_roadmap.summary[p] %}
                 {% if s.issue_count > 0 %}
-                <div class="priority-segment" style="flex:{{ s.issue_count }};background:{{ s.color }};" onclick="filterByPriority('{{ p }}')" title="{{ s.label }}: {{ s.issue_count }}个问题">
+                <div class="priority-segment is-{{ p }}" style="flex:{{ s.issue_count }};" onclick="filterByPriority('{{ p }}')" title="{{ s.label }}: {{ s.issue_count }}个问题">
                     <span class="priority-segment-label">{{ s.icon }} {{ s.issue_count }}</span>
                 </div>
                 {% endif %}
@@ -542,7 +551,7 @@ function expandFix(btn) {
                 {% set s = fix_roadmap.summary[p] %}
                 <div class="priority-row" onclick="filterByPriority('{{ p }}')" style="cursor:pointer;">
                     <span class="priority-icon">{{ s.icon }}</span>
-                    <span class="priority-label" style="color:{{ s.color }};font-weight:600;">{{ s.label }}</span>
+                    <span class="priority-label">{{ s.label }}</span>
                     <span class="priority-count">{{ s.file_count }}个文件 · {{ s.issue_count }}个问题</span>
                 </div>
                 {% endfor %}
@@ -553,7 +562,7 @@ function expandFix(btn) {
                 <div class="top-fixes-title">🎯 推荐优先修复</div>
                 {% for fix in fix_roadmap.top_fixes %}
                 <div class="top-fix-item">
-                    <span class="top-fix-num" style="color:{{ fix.color }};">{{ loop.index }}</span>
+                    <span class="top-fix-num">{{ loop.index }}</span>
                     <span class="top-fix-icon">{{ fix.icon }}</span>
                     <span class="top-fix-title">{{ fix.title }}{% if fix.count > 1 %} (×{{ fix.count }}){% endif %}</span>
                     <span class="top-fix-file">{{ fix.file_short }}:{{ fix.line }}</span>
@@ -682,7 +691,7 @@ function expandFix(btn) {
                 </div>
                 {% else %}
                 <div class="dimension-score-row">
-                    <span class="dimension-score" style="color:{{ dim.score_color }};">{{ dim.score }}</span>
+                    <span class="dimension-score">{{ dim.score }}</span>
                     {% if not dim.not_run %}
                     <div class="dimension-score-bar">
                         <div class="dimension-score-bar-fill" style="width:{{ dim.score }}%;background:{{ dim.score_color }};"></div>
@@ -985,7 +994,7 @@ function expandFix(btn) {
                                 {{ issue.file }} 🔒 <span style="color:var(--accent-steel);font-weight:500;">升级查看位置</span>
                             {% endif %}
                         </span>
-                        <button class="fp-mark-btn" type="button" data-rule-id="{{ issue.rule_id|e }}" data-file="{{ issue.file|e }}" data-line="{{ issue.line }}" data-title="{{ issue.title|e }}" title="标记为误报" style="background:none;border:none;cursor:pointer;padding:2px 6px;font-size:12px;color:var(--color-v-b6b4b0);opacity:0.6;transition:background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, opacity 0.2s, transform 0.2s;" onmouseover="this.style.opacity='1';this.style.color='#ef4444'" onmouseout="this.style.opacity='0.6';this.style.color='#B6B4B0'">⊘</button>
+                        <button class="fp-mark-btn" type="button" data-rule-id="{{ issue.rule_id|e }}" data-file="{{ issue.file|e }}" data-line="{{ issue.line }}" data-title="{{ issue.title|e }}" title="标记为误报" >⊘</button>
                         <span class="issue-toggle">▼</span>
                     </div>
                     <div class="issue-body">
@@ -1017,7 +1026,7 @@ function expandFix(btn) {
 
                         {% if issue.fix_summary %}
                         <div class="issue-section-title">⚡ 快速修复</div>
-                        <div class="issue-suggestion" style="background:linear-gradient(135deg, var(--color-sev-high-tint) 0%, var(--color-sev-high-tint-2) 100%); border:1px solid var(--color-sev-high); color: var(--color-warning-ink); padding:12px 16px; border-radius:8px;">
+                        <div class="issue-suggestion is-warn">
                             <span style="font-weight:600;">{{ issue.fix_summary }}</span>
                             {% if issue.fix_suggestion and is_vip %}
                             <button class="ai-copy-btn" onclick="showFixDetail(this)" style="margin-left:8px;float:right;background:var(--color-v-3c3834);color: var(--color-text-inverse);border:none;padding:4px 12px;border-radius:12px;font-size:12px;cursor:pointer;">查看详情</button>
@@ -1116,7 +1125,7 @@ function expandFix(btn) {
         {% if style_count and style_count > 0 %}
         <!-- P0: 代码风格建议折叠面板 -->
         <div class="style-panel" id="stylePanel" style="margin-top:24px;">
-            <div class="style-panel-header" onclick="toggleStylePanel()" style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:linear-gradient(135deg,var(--color-v-fbf9f5) 0%,var(--color-v-eeebe7) 100%);border-radius:12px;cursor:pointer;border:1px solid var(--color-v-e2e0dc);transition:background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, opacity 0.2s, transform 0.2s;">
+            <div class="style-panel-header" onclick="toggleStylePanel()">
                 <div style="display:flex;align-items:center;gap:12px;">
                     <span style="font-size:20px;">🎨</span>
                     <span style="font-weight:600;color:var(--color-v-524f4b);font-size:16px;">代码风格建议</span>
@@ -1128,7 +1137,7 @@ function expandFix(btn) {
             <div id="styleContent" style="display:none;padding:16px 0;">
                 <div style="display:grid;gap:12px;">
                 {% for issue in style_issues %}
-                <div class="style-issue-card" style="background:var(--color-v-fdfbf7);border:1px solid var(--color-v-eeebe7);border-radius:10px;padding:14px 16px;border-left:3px solid var(--color-v-b6b4b0);">
+                <div class="style-issue-card" style="background:var(--color-v-fdfbf7);border:1px solid var(--color-v-eeebe7);border-radius:10px;padding:14px 16px;border-left:3px solid var(--color-text-on-subtle);">
                     <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
                         <span style="background:var(--color-v-eeebe7);color:var(--color-v-524f4b);padding:2px 8px;border-radius:6px;font-size:11px;">{{ issue.severity_label }}</span>
                         <span style="background:var(--color-v-eeebe7);color:var(--color-v-524f4b);padding:2px 8px;border-radius:6px;font-size:11px;">{{ issue.brain_id | brain_label }}</span>
@@ -1139,7 +1148,7 @@ function expandFix(btn) {
                     <div style="color:var(--color-text-on-subtle);font-size:13px;margin-bottom:6px;">{{ issue.description }}</div>
                     {% endif %}
                     <div style="font-size:12px;color:var(--color-text-on-subtle);">
-                        📄 {{ issue.file }}{% if issue.line %}<span style="color:var(--color-v-b6b4b0);">:{{ issue.line }}</span>{% endif %}
+                        📄 {{ issue.file }}{% if issue.line %}<span style="color:var(--color-text-on-subtle);">:{{ issue.line }}</span>{% endif %}
                     </div>
                     {% if issue.code_snippet %}
                     <pre style="background:var(--color-v-f5f3ef);padding:10px;border-radius:8px;font-family:var(--font-v-jetbrains-mono-a1165c);font-size:12px;overflow-x:auto;margin-top:8px;color:var(--color-v-524f4b);border:1px solid var(--color-v-eeebe7);white-space:pre-wrap;word-break:break-all;">{{ issue.code_snippet }}</pre>
@@ -1170,14 +1179,14 @@ function expandFix(btn) {
         {% if profile_count and profile_count > 0 %}
         <!-- 2026-11-03: 依赖画像（识别到哪些库/API）折叠面板，非缺陷 -->
         <div class="profile-panel" id="profilePanel" style="margin-top:24px;">
-            <div class="profile-panel-header" onclick="toggleProfilePanel()" style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:linear-gradient(135deg,var(--color-v-f9f7f3) 0%,var(--color-v-efede9) 100%);border-radius:12px;cursor:pointer;border:1px solid var(--color-v-e5e3df);transition:background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, opacity 0.2s, transform 0.2s;">
+            <div class="profile-panel-header" onclick="toggleProfilePanel()">
                 <div style="display:flex;align-items:center;gap:12px;">
                     <span style="font-size:20px;">🧩</span>
                     <span style="font-weight:600;color:var(--color-v-4a4743);font-size:16px;">技术栈与依赖画像</span>
                     <span style="background:var(--color-brand-ink);color: var(--color-text-inverse);padding:3px 10px;border-radius:12px;font-size:12px;font-weight:500;">{{ profile_count }} 项</span>
-                    <span style="font-size:12px;color:var(--color-v-8d8a86);margin-left:4px;">不是缺陷，仅用于了解项目构成</span>
+                    <span style="font-size:12px;color:var(--color-text-on-subtle);margin-left:4px;">不是缺陷，仅用于了解项目构成</span>
                 </div>
-                <span id="profileArrow" style="transition:transform 0.3s;color:var(--color-v-8d8a86);font-size:14px;">&#9660;</span>
+                <span id="profileArrow" style="transition:transform 0.3s;color:var(--color-text-on-subtle);font-size:14px;">&#9660;</span>
             </div>
             <div id="profileContent" style="display:none;padding:16px 0;">
                 <div style="display:grid;gap:10px;">
@@ -1189,7 +1198,7 @@ function expandFix(btn) {
                         <span style="font-size:11px;color:var(--color-v-a4a29e);">{{ g.rule_id }}</span>
                     </div>
                     {% if g.files %}
-                    <div style="font-size:12px;color:var(--color-v-8d8a86);margin-top:6px;">
+                    <div style="font-size:12px;color:var(--color-text-on-subtle);margin-top:6px;">
                         📄 {{ g.files | join(' · ') }}{% if g.count > (g.files | length) %}<span style="color:var(--color-v-c4c2be);"> 等</span>{% endif %}
                     </div>
                     {% endif %}
@@ -1216,17 +1225,17 @@ function expandFix(btn) {
         {% if suppressed_total and suppressed_total > 0 %}
         <!-- 2026-11-03: 被抑制清单（AI 判定为误报、未计入报告）折叠面板，非缺陷 -->
         <div class="suppressed-panel" id="suppressedPanel" style="margin-top:24px;">
-            <div class="suppressed-panel-header" onclick="toggleSuppressedPanel()" style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:linear-gradient(135deg,var(--color-v-faf8f4) 0%,var(--color-v-f3f0ec) 100%);border-radius:12px;cursor:pointer;border:1px solid var(--color-v-e9e6e2);transition:background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, opacity 0.2s, transform 0.2s;">
+            <div class="suppressed-panel-header" onclick="toggleSuppressedPanel()">
                 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
                     <span style="font-size:20px;">🔍</span>
                     <span style="font-weight:600;color:var(--color-v-4a4743);font-size:16px;">AI 判定为误报、已抑制</span>
                     <span style="background:var(--color-v-96938f);color: var(--color-cta-ink);padding:3px 10px;border-radius:12px;font-size:12px;font-weight:500;">{{ suppressed_total }} 条</span>
-                    <span style="font-size:12px;color:var(--color-v-8d8a86);margin-left:4px;">未计入问题数，不影响评分</span>
+                    <span style="font-size:12px;color:var(--color-text-on-subtle);margin-left:4px;">未计入问题数，不影响评分</span>
                 </div>
-                <span id="suppressedArrow" style="transition:transform 0.3s;color:var(--color-v-8d8a86);font-size:14px;">&#9660;</span>
+                <span id="suppressedArrow" style="transition:transform 0.3s;color:var(--color-text-on-subtle);font-size:14px;">&#9660;</span>
             </div>
             <div id="suppressedContent" style="display:none;padding:16px 0;">
-                <div style="font-size:13px;color:var(--color-text-on-subtle);line-height:1.75;margin-bottom:16px;padding:12px 14px;background:var(--color-v-fbf9f5);border-radius:8px;border-left:3px solid var(--color-v-b6b4b0);">
+                <div style="font-size:13px;color:var(--color-text-on-subtle);line-height:1.75;margin-bottom:16px;padding:12px 14px;background:var(--color-v-fbf9f5);border-radius:8px;border-left:3px solid var(--color-text-on-subtle);">
                     这些是扫描发现、但被 AI 判定为误报而<b>没有计入报告</b>的问题。保留这份清单，是为了在您问「这条为什么没报」时，
                     能查到当时的判断结果和理由——它不是缺陷，不参与评分。
                 </div>
@@ -1244,10 +1253,10 @@ function expandFix(btn) {
                             <span style="font-weight:600;color:var(--color-v-524f4b);font-size:13px;">{{ it.title or '（无标题）' }}</span>
                         </div>
                         <div style="font-size:12px;color:var(--color-text-on-subtle);">
-                            📄 {{ it.file }}{% if it.line %}<span style="color:var(--color-v-b6b4b0);">:{{ it.line }}</span>{% endif %}
+                            📄 {{ it.file }}{% if it.line %}<span style="color:var(--color-text-on-subtle);">:{{ it.line }}</span>{% endif %}
                         </div>
                         {% if it.reason %}
-                        <div style="margin-top:7px;font-size:12px;color:var(--color-text-on-subtle);line-height:1.65;">AI 理由：{{ it.reason }}{% if it.confidence is not none %}<span style="color:var(--color-v-b6b4b0);">（置信度 {{ '%.2f' | format(it.confidence) }}）</span>{% endif %}</div>
+                        <div style="margin-top:7px;font-size:12px;color:var(--color-text-on-subtle);line-height:1.65;">AI 理由：{{ it.reason }}{% if it.confidence is not none %}<span style="color:var(--color-text-on-subtle);">（置信度 {{ '%.2f' | format(it.confidence) }}）</span>{% endif %}</div>
                         {% endif %}
                     </div>
                     {% endfor %}
@@ -1281,17 +1290,17 @@ function expandFix(btn) {
         <!-- 2026-11-22: 复核未采纳清单。规则报出来了，扫描后逐条复核判定不成立。
              单独列出而不是删掉：AI 会错，客户有权核对；但也绝不混进修复清单里去凑数。 -->
         <div class="suppressed-panel" id="excludedPanel" style="margin-top:24px;">
-            <div class="suppressed-panel-header" onclick="toggleExcludedPanel()" style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;background:linear-gradient(135deg,var(--color-v-faf8f4) 0%,var(--color-v-f3f0ec) 100%);border-radius:12px;cursor:pointer;border:1px solid var(--color-v-e9e6e2);">
+            <div class="suppressed-panel-header" onclick="toggleExcludedPanel()">
                 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
                     <span style="font-size:20px;">🧾</span>
                     <span style="font-weight:600;color:var(--color-v-4a4743);font-size:16px;">规则报了、复核判定不成立</span>
                     <span style="background:var(--color-v-96938f);color: var(--color-cta-ink);padding:3px 10px;border-radius:12px;font-size:12px;font-weight:500;">{{ excluded_count }} 条</span>
-                    <span style="font-size:12px;color:var(--color-v-8d8a86);margin-left:4px;">不计入问题数，不参与评分</span>
+                    <span style="font-size:12px;color:var(--color-text-on-subtle);margin-left:4px;">不计入问题数，不参与评分</span>
                 </div>
-                <span id="excludedArrow" style="transition:transform 0.3s;color:var(--color-v-8d8a86);font-size:14px;">&#9660;</span>
+                <span id="excludedArrow" style="transition:transform 0.3s;color:var(--color-text-on-subtle);font-size:14px;">&#9660;</span>
             </div>
             <div id="excludedContent" style="display:none;padding:16px 0;">
-                <div style="font-size:13px;color:var(--color-text-on-subtle);line-height:1.75;margin-bottom:16px;padding:12px 14px;background:var(--color-v-fbf9f5);border-radius:8px;border-left:3px solid var(--color-v-b6b4b0);">
+                <div style="font-size:13px;color:var(--color-text-on-subtle);line-height:1.75;margin-bottom:16px;padding:12px 14px;background:var(--color-v-fbf9f5);border-radius:8px;border-left:3px solid var(--color-text-on-subtle);">
                     下面这些问题<b>确实是规则引擎报出来的</b>，扫描结束后逐条复核，判定在当前代码里不成立，
                     所以没有算进上面的修复清单。保留在这里是因为<b>复核也会出错</b>——
                     如果你看完觉得判断不对，就按正常问题处理，不要因为我们说「不成立」就放过。
@@ -1309,7 +1318,7 @@ function expandFix(btn) {
                             {% endif %}
                         </div>
                         <div style="font-size:12px;color:var(--color-text-on-subtle);margin-bottom:8px;">
-                            📄 {{ it.file }}{% if it.line %}<span style="color:var(--color-v-b6b4b0);">:{{ it.line }}</span>{% endif %}
+                            📄 {{ it.file }}{% if it.line %}<span style="color:var(--color-text-on-subtle);">:{{ it.line }}</span>{% endif %}
                         </div>
                         {% if v.reason %}
                         <div style="font-size:12.5px;color:var(--color-text-on-subtle);line-height:1.7;background:var(--color-bg-primary);border-radius:6px;padding:10px 12px;">
@@ -1338,7 +1347,7 @@ function expandFix(btn) {
 
         <!-- 免费版升级引导 -->
         {% if not is_vip %}
-        <div style="margin-top:24px;background:linear-gradient(135deg, var(--color-metal-gold-tint-2) 0%, var(--color-v-rgba-b84b0c-05) 100%);border:1px solid var(--color-metal-gold);border-radius:var(--radius-lg);padding:32px;display:flex;align-items:center;gap:32px;">
+        <div class="xp-upgrade">
             <div style="font-size:48px;">🚀</div>
             <div style="flex:1;">
                 <h3 style="font-size:20px;font-weight:700;margin-bottom:8px;color:var(--accent-steel);">升级专业版，解锁完整检测能力</h3>
@@ -1356,14 +1365,14 @@ function expandFix(btn) {
     </div>
 
 <!-- ========== 扫描结果反馈区域 ========== -->
-<div class="feedback-section" id="feedbackSection" style="margin:32px auto;max-width:600px;text-align:center;padding:24px;background:var(--card-bg,var(--color-bg-primary));border-radius:12px;border:1px solid var(--border-color,var(--color-v-e9e7e3));">
+<div class="feedback-section" id="feedbackSection">
     <div id="feedbackInitial">
         <p style="font-size:16px;font-weight:600;margin:0 0 16px;color:var(--text-primary,var(--color-v-1d1915));">扫描结果有用吗？</p>
         <div style="display:flex;gap:16px;justify-content:center;">
-            <button onclick="submitRating(5)" style="padding:10px 28px;border-radius:8px;border:1px solid var(--color-v-20c28f);background:var(--color-v-fcfaf6);color: var(--color-success-ink);font-size:15px;font-weight:600;cursor:pointer;transition:background-color .2s, color .2s, border-color .2s, box-shadow .2s, opacity .2s, transform .2s;">
+            <button type="button" class="btn btn-ghost is-ok" onclick="submitRating(5)">
                 👍 有用
             </button>
-            <button onclick="submitRating(1)" style="padding:10px 28px;border-radius:8px;border:1px solid var(--color-v-e1544a);background:var(--color-v-f7f4f0);color: var(--color-danger);font-size:15px;font-weight:600;cursor:pointer;transition:background-color .2s, color .2s, border-color .2s, box-shadow .2s, opacity .2s, transform .2s;">
+            <button type="button" class="btn btn-ghost is-bad" onclick="submitRating(1)">
                 👎 没用
             </button>
         </div>
@@ -1558,7 +1567,7 @@ function expandFix(btn) {
         display: block !important;
         text-align: center;
         font-size: 9pt;
-        color: var(--color-v-9c9995);
+        color: var(--color-text-on-subtle);
         margin-top: 24px;
         padding-top: 12px;
         border-top: 1px solid var(--color-v-dfddd9);
@@ -2979,7 +2988,7 @@ document.addEventListener('click', function(ev) {
 </script>
 
 <!-- 免责声明 -->
-<div class="report-disclaimer" style="margin:24px auto;max-width:800px;padding:20px;background:var(--color-v-fbf9f5);border-radius:8px;border-left:3px solid var(--color-v-b6b4b0);font-size:13px;color:var(--color-v-74716d);line-height:1.6;">
+<div class="report-disclaimer" style="margin:24px auto;max-width:800px;padding:20px;background:var(--color-v-fbf9f5);border-radius:8px;border-left:3px solid var(--color-text-on-subtle);font-size:13px;color:var(--color-v-74716d);line-height:1.6;">
     <p style="margin:0 0 6px;font-weight:600;color:var(--color-v-524f4b);">报告说明</p>
     <p style="margin:0 0 14px;">本报告依扫描当时的规则集生成。规则会持续更新，历史报告不回溯修改——同一份代码在不同时间扫描，问题数可能不同。</p>
     <p style="margin:0 0 14px;">评级同时看两件事：查出来的问题有多严重，以及这次审查覆盖了多大范围。要评 S，除了没有问题需要修，还得覆盖不少于 10 个文件或 2000 行。只扫一个文件或几百行代码时样本不足，不给等级字母，标注为「文件级评估」——那表示这段代码查过了、没查出什么，不代表整个项目怎么样。查出问题则照常给等级，因为找到问题不需要样本量。</p>

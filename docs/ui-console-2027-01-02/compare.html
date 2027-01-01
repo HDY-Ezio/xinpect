@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>煋鉴 · 四个主页面仪表台化前后对比（2027-01-02）</title>
+<style>
+  :root{
+    --ink:#2B2622; --muted:#5A5047; --paper:#FAF7F2; --card:#FFFDF9;
+    --line:#E6DDD0; --line-soft:#EFE7DB; --brand:#E8590C; --brand-ink:#A63D06;
+    --ok:#12B886; --warn:#F59F00;
+    --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+    --sans:'Inter','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:var(--sans);color:var(--ink);background:var(--paper);line-height:1.7;font-size:15px}
+  .wrap{max-width:1240px;margin:0 auto;padding:48px 32px 72px}
+  h1{font-size:28px;font-weight:800;letter-spacing:-.01em;margin-bottom:8px}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:28px}
+  code{font-family:var(--mono);font-size:13px;color:var(--brand-ink)}
+  .meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden;margin-bottom:40px}
+  .meta div{padding:16px 20px;border-left:1px solid var(--line-soft)}
+  .meta div:first-child{border-left:0}
+  .meta .k{font-family:var(--mono);font-size:12px;color:var(--brand-ink);letter-spacing:.06em}
+  .meta .v{font-family:var(--mono);font-size:20px;font-variant-numeric:tabular-nums;margin-top:4px}
+  h2{font-size:18px;font-weight:700;margin:40px 0 12px;padding-top:20px;border-top:1px solid var(--line)}
+  h2 .tag{font-family:var(--mono);font-size:12px;color:var(--brand-ink);letter-spacing:.06em;margin-right:10px}
+  h3{font-size:14px;font-weight:600;margin:20px 0 8px;color:var(--muted);font-family:var(--mono);letter-spacing:.04em}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  .shot{border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+  .shot figcaption{font-family:var(--mono);font-size:12px;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--line-soft);letter-spacing:.04em}
+  .shot img{display:block;width:100%;height:auto}
+  .shot.after figcaption{color:var(--brand-ink)}
+  .pair.mobile{grid-template-columns:340px 340px;justify-content:start}
+  .pair.single{grid-template-columns:minmax(0,760px);justify-content:start}
+  ul.notes{margin:12px 0 0 18px;color:var(--muted);font-size:14px}
+  ul.notes li{margin-bottom:4px}
+  @media(max-width:900px){
+    .meta{grid-template-columns:1fr 1fr}
+    .pair,.pair.mobile,.pair.single{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>煋鉴 · 四个主页面仪表台化前后对比</h1>
+  <p class="sub">2027-01-02 · 分支 <code>feat/console-visual-language</code> · 范围：定价 / 上传 / 报告 / dashboard + 共用组件（按钮、卡片、表格、表单控件、导航）· 截图取自本地 127.0.0.1:8621，桌面 1440×900 / 移动 390×844</p>
+
+  <div class="meta">
+    <div><div class="k">本批页面</div><div class="v">4 个</div></div>
+    <div><div class="k">文案 / 口径</div><div class="v">未改动</div></div>
+    <div><div class="k">动效</div><div class="v">180ms</div></div>
+    <div><div class="k">正文对比度</div><div class="v">≥ 4.5:1</div></div>
+  </div>
+
+  <h2><span class="tag">定价</span>/pricing · 套餐卡与对照表</h2>
+  <h3>桌面首屏 1440×900</h3>
+  <div class="pair">
+    <figure class="shot before"><figcaption>改动前 · 居中标题 + 渐变角标 + 卡片投影</figcaption><img src="before/pricing-desktop-first.png" alt="定价页改动前桌面首屏"></figure>
+    <figure class="shot after"><figcaption>改动后 · 区块头左对齐 + 卡槽读数 + 推荐档 2px 橙条</figcaption><img src="after/pricing-desktop-first.png" alt="定价页改动后桌面首屏"></figure>
+  </div>
+  <h3>桌面整页</h3>
+  <div class="pair">
+    <figure class="shot before"><figcaption>改动前 · 整页</figcaption><img src="before/pricing-desktop-full.png" alt="定价页改动前桌面整页"></figure>
+    <figure class="shot after"><figcaption>改动后 · 整页（角标改暖炭实底，对照表 = 数据表）</figcaption><img src="after/pricing-desktop-full.png" alt="定价页改动后桌面整页"></figure>
+  </div>
+  <h3>移动 390×844</h3>
+  <div class="pair mobile">
+    <figure class="shot before"><figcaption>改动前 · 移动首屏</figcaption><img src="before/pricing-mobile-first.png" alt="定价页改动前移动首屏"></figure>
+    <figure class="shot after"><figcaption>改动后 · 移动首屏</figcaption><img src="after/pricing-mobile-first.png" alt="定价页改动后移动首屏"></figure>
+  </div>
+  <div class="pair mobile">
+    <figure class="shot before"><figcaption>改动前 · 移动整页</figcaption><img src="before/pricing-mobile-full.png" alt="定价页改动前移动整页"></figure>
+    <figure class="shot after"><figcaption>改动后 · 移动整页（三栏塌成一列，竖线改横线）</figcaption><img src="after/pricing-mobile-full.png" alt="定价页改动后移动整页"></figure>
+  </div>
+  <ul class="notes">
+    <li>套餐卡 = 卡槽 + 等宽读数；推荐档只多一条 2px 橙条，不换底色、不投影。</li>
+    <li>「最划算 / 团队版」角标从渐变底改成暖炭实底：原来的渐变上白字只有 4.40:1。</li>
+    <li>30 秒看懂三栏用 1px 竖线分栏，≤900px 改横线；能力对照表按数据表处理。</li>
+  </ul>
+
+  <h2><span class="tag">上传</span>/upload · 拖拽区与扫描进度</h2>
+  <h3>桌面首屏 1440×900</h3>
+  <div class="pair">
+    <figure class="shot before"><figcaption>改动前 · 居中标题 + 金色描边说明块</figcaption><img src="before/upload-desktop-first.png" alt="上传页改动前桌面首屏"></figure>
+    <figure class="shot after"><figcaption>改动后 · 积分余额暖炭重音块 + 细边分段 Tab + 1px 虚线拖拽区</figcaption><img src="after/upload-desktop-first.png" alt="上传页改动后桌面首屏"></figure>
+  </div>
+  <h3>桌面整页</h3>
+  <div class="pair">
+    <figure class="shot before"><figcaption>改动前 · 整页</figcaption><img src="before/upload-desktop-full.png" alt="上传页改动前桌面整页"></figure>
+    <figure class="shot after"><figcaption>改动后 · 整页（检测方式 = 卡槽 + 暖炭选中块）</figcaption><img src="after/upload-desktop-full.png" alt="上传页改动后桌面整页"></figure>
+  </div>
+  <h3>交互态（改动后）</h3>
+  <div class="pair">
+    <figure class="shot after"><figcaption>文件就位 · 拖拽区转实线 + 等宽读数</figcaption><img src="after/upload-desktop-file.png" alt="上传页选中文件态"></figure>
+    <figure class="shot after"><figcaption>扫描进度 · 暖炭读数面板，装饰层全停</figcaption><img src="after/upload-desktop-scan.png" alt="上传页扫描进度面板"></figure>
+  </div>
+  <h3>移动 390×844</h3>
+  <div class="pair mobile">
+    <figure class="shot before"><figcaption>改动前 · 移动首屏</figcaption><img src="before/upload-mobile-first.png" alt="上传页改动前移动首屏"></figure>
+    <figure class="shot after"><figcaption>改动后 · 移动首屏</figcaption><img src="after/upload-mobile-first.png" alt="上传页改动后移动首屏"></figure>
+  </div>
+  <div class="pair mobile">
+    <figure class="shot before"><figcaption>改动前 · 移动整页</figcaption><img src="before/upload-mobile-full.png" alt="上传页改动前移动整页"></figure>
+    <figure class="shot after"><figcaption>改动后 · 移动整页（四档塌成两行两列）</figcaption><img src="after/upload-mobile-full.png" alt="上传页改动后移动整页"></figure>
+  </div>
+  <ul class="notes">
+    <li><code>selectScanMode()</code> 不再往行内写裸 hex 与阴影，改成切 <code>.is-selected</code>；锁定遮罩走 <code>.tier-lock</code>。</li>
+    <li>扫描进度面板覆盖 <code>scan-fx.css</code>：代码流、光束、粒子、插入符闪烁全部关停，进度条只留 <code>transform</code> 过渡。</li>
+    <li>「开始检测」从 3D 按压改成平底方角；预估条去掉转圈，改静态文字。</li>
+  </ul>
+
+  <h2><span class="tag">报告</span>/report · 读数与数据表格</h2>
+  <h3>桌面首屏 1440×900</h3>
+  <div class="pair">
+    <figure class="shot before"><figcaption>改动前 · 装饰横幅 + 圆角卡 + 投影</figcaption><img src="before/report-desktop-first.png" alt="报告页改动前桌面首屏"></figure>
+    <figure class="shot after"><figcaption>改动后 · 40px 暖炭结构条 + 结论卡左侧状态条 + 等宽读数</figcaption><img src="after/report-desktop-first.png" alt="报告页改动后桌面首屏"></figure>
+  </div>
+  <h3>桌面整页</h3>
+  <div class="pair">
+    <figure class="shot before"><figcaption>改动前 · 整页</figcaption><img src="before/report-desktop-full.png" alt="报告页改动前桌面整页"></figure>
+    <figure class="shot after"><figcaption>改动后 · 整页（路线图分段条 = 深档色块 + 暖炭读数芯片）</figcaption><img src="after/report-desktop-full.png" alt="报告页改动后桌面整页"></figure>
+  </div>
+  <h3>移动 390×844</h3>
+  <div class="pair mobile">
+    <figure class="shot before"><figcaption>改动前 · 移动首屏</figcaption><img src="before/report-mobile-first.png" alt="报告页改动前移动首屏"></figure>
+    <figure class="shot after"><figcaption>改动后 · 移动首屏</figcaption><img src="after/report-mobile-first.png" alt="报告页改动后移动首屏"></figure>
+  </div>
+  <div class="pair mobile">
+    <figure class="shot before"><figcaption>改动前 · 移动整页</figcaption><img src="before/report-mobile-full.png" alt="报告页改动前移动整页"></figure>
+    <figure class="shot after"><figcaption>改动后 · 移动整页</figcaption><img src="after/report-mobile-full.png" alt="报告页改动后移动整页"></figure>
+  </div>
+  <ul class="notes">
+    <li>雷达图、折叠、反馈、导出 JS 一律未动（Chart.js 仍从 tokens 读色，canvas 像素已核验）。</li>
+    <li>后端直出的状态色不再直出到文字：分段条与标签按 P0–P3 走 token，分数与排名用深墨读数，语义色交给 2px 短条。</li>
+    <li>面板头的渐变底、误报标记按钮行内 <code>onmouseover</code> 写裸 hex 全部清掉。</li>
+  </ul>
+
+  <h2><span class="tag">dashboard</span>/dashboard · 侧栏与统计表格</h2>
+  <h3>桌面首屏 1440×900</h3>
+  <div class="pair">
+    <figure class="shot before"><figcaption>改动前 · 渐变公告条 + 投影卡 + 斑马纹表</figcaption><img src="before/dashboard-desktop-first.png" alt="后台改动前桌面首屏"></figure>
+    <figure class="shot after"><figcaption>改动后 · 侧栏暖炭 + 发丝线，统计卡等宽读数</figcaption><img src="after/dashboard-desktop-first.png" alt="后台改动后桌面首屏"></figure>
+  </div>
+  <h3>桌面整页</h3>
+  <div class="pair">
+    <figure class="shot before"><figcaption>改动前 · 整页</figcaption><img src="before/dashboard-desktop-full.png" alt="后台改动前桌面整页"></figure>
+    <figure class="shot after"><figcaption>改动后 · 整页（数据表等宽表头、1px 横线、去斑马纹）</figcaption><img src="after/dashboard-desktop-full.png" alt="后台改动后桌面整页"></figure>
+  </div>
+  <h3>移动 390×844</h3>
+  <div class="pair mobile">
+    <figure class="shot before"><figcaption>改动前 · 移动首屏</figcaption><img src="before/dashboard-mobile-first.png" alt="后台改动前移动首屏"></figure>
+    <figure class="shot after"><figcaption>改动后 · 移动首屏</figcaption><img src="after/dashboard-mobile-first.png" alt="后台改动后移动首屏"></figure>
+  </div>
+  <div class="pair mobile">
+    <figure class="shot before"><figcaption>改动前 · 移动整页</figcaption><img src="before/dashboard-mobile-full.png" alt="后台改动前移动整页"></figure>
+    <figure class="shot after"><figcaption>改动后 · 移动整页</figcaption><img src="after/dashboard-mobile-full.png" alt="后台改动后移动整页"></figure>
+  </div>
+  <ul class="notes">
+    <li>作用域 class 加在 <code>.dashboard</code> 上，body 的 <code>class="dashboard-page"</code> 标记保持原样（窄屏抽屉与守卫都只认它）。</li>
+    <li>侧栏指示器的 JS 定位逻辑（offsetTop + transitionend）未动，只换颜色。</li>
+    <li>console.css 会随 dashboard 母版加载到全部后台子页，已抽查 recharge / scans / trends / account 四页未破。</li>
+  </ul>
+</div>
+</body>
+</html>

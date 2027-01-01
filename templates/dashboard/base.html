@@ -2,12 +2,18 @@
 {% block meta_robots %}noindex, nofollow{% endblock %}
 {# 给 body 打个标记：手机端的侧栏抽屉、工具条只对后台页面生效，营销页不受影响 #}
 {% block body_attr %} class="dashboard-page"{% endblock %}
+{# 仪表台视觉语言（design.md 第十一节）：console.css 只作用于后台子树。
+   作用域 class 加在 .dashboard 上，body 的 dashboard-page 标记保持原样
+   （窄屏抽屉逻辑与 tests/test_dashboard_mobile.py 都只认它）。 #}
+{% block console_css %}
+<link rel="stylesheet" href="/static/css/console.css?v={{ asset_v }}">
+{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
 {% endblock %}
 
 {% block content %}
-<div class="dashboard">
+<div class="dashboard page-dashboard">
     <!-- 手机端工具条：窄屏才出现，点☰ 拉出侧栏抽屉 -->
     <div class="dashboard-mobilebar">
         <button type="button" class="dashboard-nav-toggle" id="dashNavToggle"
@@ -794,7 +800,7 @@ function closeAnnouncement(id, btn) {
 
     function showToast(msg) {
         var toast = document.createElement('div');
-        toast.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);background:var(--color-success);color:var(--color-text-inverse);padding:10px 20px;border-radius:8px;font-size:14px;z-index:10000;box-shadow:0 4px 12px rgba(43,38,34,.15);';
+        toast.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);background:var(--color-success-ink);color:var(--color-text-inverse);padding:10px 20px;border-radius:8px;font-size:14px;z-index:10000;box-shadow:0 4px 12px rgba(43,38,34,.15);';
         toast.textContent = msg;
         document.body.appendChild(toast);
         setTimeout(function() { toast.style.opacity = '0'; toast.style.transition = 'opacity .3s'; }, 2000);

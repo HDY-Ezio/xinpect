@@ -5,6 +5,12 @@
 {% block meta_keywords %}代码审计工具价格,代码检测收费,SAST工具定价,免费代码扫描{% endblock %}
 {% block og_title %}价格方案 - 免费版无限用 月卡99起 | 煋鉴{% endblock %}
 
+{# 仪表台视觉语言（design.md 第十一节）：本页挂 .xp-console，只加载 console.css #}
+{% block body_attr %} class="xp-console page-pricing"{% endblock %}
+{% block console_css %}
+<link rel="stylesheet" href="/static/css/console.css?v={{ asset_v }}">
+{% endblock %}
+
 {% block content %}
 <style>
 /* 6 张套餐卡：桌面三列两行，移动端单列（2027-01-01 UI 优化） */
@@ -133,8 +139,8 @@
             </div>
 
             <!-- 年卡 推荐 -->
-            <div class="recharge-plan selected" onclick="window.location.href='{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}'" style="border-color:var(--accent-steel);background:linear-gradient(180deg, var(--color-v-rgba-3c3834-06) 0%, var(--bg-card) 100%);">
-                <div style="position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--gradient-steel);color: var(--color-text-inverse);padding:3px 14px;border-radius:100px;font-size:12px;font-weight:600;">最划算</div>
+            <div class="recharge-plan selected" onclick="window.location.href='{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}'" style="border-color:var(--accent-steel);">
+                <div class="xp-plan-badge">最划算</div>
                 <div class="recharge-plan-name">年卡</div>
                 <div class="recharge-plan-price">
                     <span class="currency">¥</span>899
@@ -152,7 +158,7 @@
                 <a href="{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}" class="btn btn-orange btn-block">立即开通</a>
             </div>
                     <div class="recharge-plan" onclick="window.location.href='{{ url_for('dashboard_page', page='team') if session.get('user_id') else url_for('register') }}'" style="border-color:var(--accent-steel);">
-                <div style="position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--gradient-steel);color: var(--color-text-inverse);padding:3px 14px;border-radius:100px;font-size:12px;font-weight:600;">团队版</div>
+                <div class="xp-plan-badge">团队版</div>
                 <div class="recharge-plan-name">团队版</div>
                 <div class="recharge-plan-price">
                     <span class="currency">¥</span>1,499
@@ -178,7 +184,7 @@
 
 
         <!-- 次要信息默认收起：首屏只留结论和主档位，数据一条没删 -->
-        <details style="margin-top:32px;border:1px solid var(--border-color);border-radius:14px;padding:0 20px;background:var(--bg-card);">
+        <details style="margin-top:32px;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:0 20px;background:var(--bg-card);">
           <summary style="cursor:pointer;padding:18px 0;font-size:16px;font-weight:700;color:var(--text-primary);">
             展开看：积分加量包、三档能力对照、完整权益表、邀请奖励
           </summary>
@@ -224,7 +230,7 @@
                     <a href="{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}" class="btn btn-secondary btn-block" style="font-size:13px;">购买</a>
                 </div>
 
-                <div class="credit-pack-card" style="border-color:var(--color-v-rgba-3c3834-50);">
+                <div class="credit-pack-card is-featured">
                     <div class="credit-pack-badge">最划算 · 省¥289</div>
                     <div class="credit-pack-name">企业包</div>
                     <div class="credit-pack-amount">15,000<span class="unit"> 积分</span></div>
@@ -430,18 +436,18 @@
         </div>
 
         <!-- 推荐活动宣传区 -->
-        <div style="max-width:860px;margin:48px auto 0;background:linear-gradient(135deg, var(--color-metal-gold-tint) 0%, var(--color-metal-gold-tint-2) 100%);border:1px solid var(--color-metal-gold);border-radius:16px;padding:36px 32px;text-align:center;">
-            <span style="display:inline-block;background:var(--color-metal-gold-tint-2);color:var(--accent-steel);padding:4px 14px;border-radius:100px;font-size:12px;font-weight:600;margin-bottom:12px;">推荐有礼</span>
+        <div class="xp-promo">
+            <span class="xp-promo-tag">推荐有礼</span>
             <h3 style="font-size:22px;font-weight:700;color:var(--text-primary);margin-bottom:8px;">邀请好友，双方各得积分奖励</h3>
             <p style="color:var(--text-secondary);font-size:14px;margin-bottom:24px;max-width:520px;margin-left:auto;margin-right:auto;">分享你的专属推荐链接，好友注册即送 30 积分；好友首次充值，双方再获套餐积分 1/3 返利</p>
 
             <div class="grid-2" style="gap:16px;max-width:520px;margin:0 auto 20px;text-align:left;">
-                <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;padding:18px 16px;box-shadow:var(--shadow-card);">
+                <div class="xp-promo-slot">
                     <div style="font-size:13px;font-weight:700;margin-bottom:4px;">注册礼</div>
                     <div style="font-size:14px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">注册即送</div>
                     <div style="font-size:13px;color:var(--text-secondary);">双方各得 <b style="color:var(--accent-steel);font-size:16px;">30</b> 积分</div>
                 </div>
-                <div style="background:var(--bg-card);border:1px solid var(--color-v-rgba-3c3834-25);border-radius:12px;padding:18px 16px;box-shadow:var(--shadow-card);">
+                <div class="xp-promo-slot">
                     <div style="font-size:13px;font-weight:700;margin-bottom:4px;">返利</div>
                     <div style="font-size:14px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">首充返利</div>
                     <div style="font-size:13px;color:var(--text-secondary);">套餐积分 <b style="color:var(--accent-steel);font-size:16px;">1/3</b> 双方各得</div>
@@ -449,15 +455,13 @@
             </div>
 
             <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:20px;">
-                <span style="background:var(--color-v-rgba-3c3834-06);border:1px solid var(--color-metal-gold);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);">月卡 → 各 <b style="color:var(--accent-steel);">100</b></span>
-                <span style="background:var(--color-v-rgba-3c3834-06);border:1px solid var(--color-metal-gold);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);">季卡 → 各 <b style="color:var(--accent-steel);">300</b></span>
-                <span style="background:var(--color-v-rgba-3c3834-06);border:1px solid var(--color-metal-gold);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);">半年卡 → 各 <b style="color:var(--accent-steel);">600</b></span>
-                <span style="background:var(--color-v-rgba-3c3834-06);border:1px solid var(--color-metal-gold);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);">年卡 → 各 <b style="color:var(--accent-steel);">1200</b></span>
+                <span class="xp-chip">月卡 → 各 <b>100</b></span>
+                <span class="xp-chip">季卡 → 各 <b>300</b></span>
+                <span class="xp-chip">半年卡 → 各 <b>600</b></span>
+                <span class="xp-chip">年卡 → 各 <b>1200</b></span>
             </div>
 
-            <a href="{{ url_for('register') }}" style="display:inline-block;background:var(--gradient-steel);color: var(--color-text-inverse);padding:10px 28px;border-radius:8px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px var(--color-metal-gold-alpha-08);transition:transform 0.2s ease, box-shadow 0.2s ease;" onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 6px 16px rgba(60,56,52,0.4)'" onmouseout="this.style.transform='';this.style.boxShadow='0 4px 12px rgba(60,56,52,0.3)'">
-                立即参与推荐
-            </a>
+            <a href="{{ url_for('register') }}" class="btn btn-primary">立即参与推荐</a>
         </div>
 
           </div>

@@ -189,6 +189,9 @@ html {
     }
 }
 </style>
+{# 仪表台覆盖层：只有定价 / 上传 / 报告 / dashboard 用，块为空时不影响其它页面。
+   位置必须在全局 <style> 之后，同名规则才以 console.css 为准。 #}
+{% block console_css %}{% endblock %}
 </head>
 
 <body{% block body_attr %}{% endblock %}>

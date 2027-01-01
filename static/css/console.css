@@ -1,0 +1,2530 @@
+/* ==========================================================================
+   煋鉴 · 仪表台覆盖层（2027-01-02，design.md 第十一节）
+   --------------------------------------------------------------------------
+   加载范围：只有定价 / 上传 / 报告 / dashboard 四个页面（base.html 的 console_css 块）。
+   规则一律挂在 .xp-console 之下，try / help / blog / admin / license 不受影响。
+   颜色与字体：只引用 static/css/tokens.css 的变量，不写裸色值、不写裸字体族。
+   动效：只动 transform / opacity，150–220ms，不做持续循环动效；
+         prefers-reduced-motion 下全部关闭。
+   层级：本文件在 base.html 全局 <style> 之后加载，同名规则以本文件为准；
+         行内 style 属性优先级更高，页面里需要改的已同步改模板。
+   ========================================================================== */
+
+/* ---------- 0. 作用域：平底、去氛围渐变、去毛玻璃 ---------- */
+.xp-console {
+    background-color: var(--color-surface-page);
+    background-image: none;
+    color: var(--color-text-primary);
+    overflow-x: clip;
+}
+
+/* 全站氛围层给 body 铺的顶部渐变是装饰，仪表台要平底 */
+.xp-console .xp-ambient,
+.xp-console .xp-ambient-grid,
+.xp-console .xp-ambient-code,
+.xp-console .xp-ambient-beam,
+.xp-console .xp-ambient-particles {
+    display: none;
+}
+
+/* ---------- 1. 动效纪律：只动 transform / opacity ---------- */
+.xp-console button,
+.xp-console .btn,
+.xp-console [onclick],
+.xp-console .clickable,
+.xp-console .card,
+.xp-console .mode-card,
+.xp-console .settings-panel,
+.xp-console input,
+.xp-console select,
+.xp-console textarea,
+.xp-console a {
+    transition: transform 0.18s var(--ease-out), opacity 0.18s var(--ease-out);
+}
+
+/* 旧层给卡片 hover 的抬升 + 投影：仪表台只留 1px 位移，不留光晕 */
+.xp-console .card:hover,
+.xp-console .mode-card:hover {
+    transform: translateY(-1px);
+    box-shadow: none;
+}
+
+/* 焦点环：品牌深档，3px 细环，不发光 */
+.xp-console button:focus-visible,
+.xp-console a:focus-visible,
+.xp-console input:focus-visible,
+.xp-console select:focus-visible,
+.xp-console textarea:focus-visible,
+.xp-console [tabindex]:focus-visible {
+    outline: 2px solid var(--color-brand-ink);
+    outline-offset: 2px;
+}
+
+/* ---------- 2. 按钮：方角、细边、无光晕 ---------- */
+.xp-console .btn {
+    border-radius: var(--radius-sm);
+    font-weight: 500;
+    letter-spacing: 0.01em;
+}
+
+.xp-console .btn-primary,
+.xp-console .btn-orange {
+    background: var(--color-cta);
+    color: var(--color-cta-ink);
+    border: 1px solid var(--color-cta);
+    box-shadow: none;
+}
+
+.xp-console .btn-primary:hover,
+.xp-console .btn-orange:hover {
+    transform: translateY(-1px);
+    box-shadow: none;
+    color: var(--color-cta-ink);
+}
+
+.xp-console .btn-secondary {
+    background: var(--color-surface-card);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border-strong);
+}
+
+.xp-console .btn-secondary:hover {
+    background: var(--color-surface-hover);
+    border-color: var(--color-text-primary);
+    color: var(--color-text-primary);
+}
+
+.xp-console .btn-ghost {
+    background: transparent;
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border-strong);
+}
+
+.xp-console .btn-ghost:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
+    border-color: var(--color-text-primary);
+}
+
+/* ---------- 3. 卡片：1px 结构线 + 平底，不投影 ---------- */
+.xp-console .card,
+.xp-console .info-card,
+.xp-console .stat-card,
+.xp-console .settings-panel {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+}
+
+/* ---------- 4. 表格：1px 横线、等宽读数、表头压一档 ---------- */
+.xp-console .table-scroll {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+}
+
+.xp-console .data-table {
+    font-size: 13.5px;
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.xp-console .data-table th {
+    background: var(--color-surface-inset);
+    color: var(--color-text-primary);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-align: left;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--color-border);
+    white-space: nowrap;
+}
+
+.xp-console .data-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--color-border-subtle);
+    color: var(--color-text-secondary);
+    vertical-align: middle;
+}
+
+.xp-console .data-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.xp-console .data-table tbody tr:hover td {
+    background: var(--color-surface-hover);
+}
+
+.xp-console .data-table td .num,
+.xp-console .data-table td[data-num] {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 5. 表单控件：细边、方角、焦点只换边色 ---------- */
+.xp-console input[type="text"],
+.xp-console input[type="email"],
+.xp-console input[type="password"],
+.xp-console input[type="search"],
+.xp-console input[type="url"],
+.xp-console input[type="number"],
+.xp-console select,
+.xp-console textarea,
+.xp-console .form-input,
+.xp-console .form-select,
+.xp-console .form-textarea {
+    background: var(--color-surface-card);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    box-shadow: none;
+}
+
+.xp-console input:focus,
+.xp-console select:focus,
+.xp-console textarea:focus,
+.xp-console .form-input:focus,
+.xp-console .form-select:focus,
+.xp-console .form-textarea:focus {
+    outline: none;
+    border-color: var(--color-brand-ink);
+    box-shadow: 0 0 0 3px var(--color-brand-alpha-15);
+}
+
+.xp-console .form-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: var(--color-text-on-subtle);
+}
+
+/* ---------- 6. 导航：实底暖炭 + 发丝线，当前页一条 2px 橙线 ---------- */
+.xp-console .xp-nav {
+    background: var(--color-bg-secondary);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-bottom: 1px solid var(--color-dark-border);
+}
+
+.xp-console .xp-nav-links a.active {
+    color: var(--color-text-inverse);
+    box-shadow: inset 0 -2px 0 var(--color-brand);
+}
+
+.xp-console .xp-nav-solid:hover {
+    transform: translateY(-1px);
+    box-shadow: none;
+}
+
+.xp-console .xp-nav-ghost {
+    border-color: var(--color-dark-border);
+}
+
+/* ---------- 7. 读数与状态灯（页面里按需加 class） ---------- */
+.xp-console .xp-readout {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-primary);
+}
+
+/* 状态灯：只做点或短条，饱和度不许调淡 */
+.xp-console .xp-lamp {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-border-strong);
+}
+
+.xp-console .xp-lamp.is-ok {
+    background: var(--color-success);
+}
+
+.xp-console .xp-lamp.is-warn {
+    background: var(--color-warning);
+}
+
+.xp-console .xp-lamp.is-bad {
+    background: var(--color-danger);
+}
+
+/* ---------- 8. 深色重音块：暖炭 + 1px 细网格只当结构线 ---------- */
+.xp-console .xp-panel-dark {
+    background: var(--color-bg-secondary);
+    color: var(--color-dark-text);
+    border: 1px solid var(--color-dark-border);
+    border-radius: var(--radius-md);
+}
+
+.xp-console .xp-panel-dark .xp-panel-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: var(--color-dark-surface);
+    border-bottom: 1px solid var(--color-dark-border);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--color-dark-muted);
+}
+
+/* ==========================================================================
+   定价页：套餐卡 = 卡槽 + 等宽读数；对照表 = 数据表
+   ========================================================================== */
+.page-pricing .section {
+    padding-top: 48px;
+}
+
+/* 区块头：左对齐，标签退成一条橙短条 + 等宽小字 */
+.page-pricing .section-header {
+    text-align: left;
+    margin-bottom: 28px;
+}
+
+.page-pricing .section-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    margin-bottom: 14px;
+    background: none;
+    border-radius: 0;
+    color: var(--color-brand-ink);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+}
+
+.page-pricing .section-tag::before {
+    content: "";
+    display: block;
+    width: 14px;
+    height: 2px;
+    background: var(--color-brand);
+    flex: 0 0 auto;
+}
+
+.page-pricing .section-title {
+    font-family: var(--font-v-noto-sans-sc-f83b75);
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    color: var(--color-text-primary);
+}
+
+.page-pricing .pricing-subtitle {
+    color: var(--color-text-on-subtle);
+    font-size: 15px;
+    max-width: 46em;
+}
+
+/* 套餐角标：暖炭实底 + 反白字（原来的渐变底对比度只有 4.40，改为实底重音块） */
+.page-pricing .xp-plan-badge {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--color-bg-secondary);
+    color: var(--color-text-inverse);
+    border: 1px solid var(--color-dark-border);
+    border-radius: var(--radius-sm);
+    padding: 3px 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+/* 30 秒看懂：平底卡槽，三栏用 1px 竖线分栏 */
+.page-pricing .info-card {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+    padding: 20px 24px;
+}
+
+.page-pricing .sell-quick-grid {
+    gap: 0;
+    border-bottom: 1px solid var(--color-border-subtle);
+    margin-bottom: 16px;
+}
+
+.page-pricing .sell-quick-grid > div {
+    padding: 0 24px;
+    border-left: 1px solid var(--color-border-subtle);
+}
+
+.page-pricing .sell-quick-grid > div:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+
+.page-pricing .sell-quick-grid > div:last-child {
+    padding-right: 0;
+}
+
+/* 窄屏：三栏塌成一列，竖线改横线 */
+@media (max-width: 900px) {
+    .page-pricing .sell-quick-grid > div {
+        padding: 12px 0;
+        border-left: 0;
+        border-top: 1px solid var(--color-border-subtle);
+    }
+
+    .page-pricing .sell-quick-grid > div:first-child {
+        padding-top: 0;
+        border-top: 0;
+    }
+}
+
+/* 套餐卡：卡槽 + 1px 结构线；推荐档只多一条 2px 橙条，不换底色 */
+.page-pricing .recharge-plans {
+    gap: 16px;
+}
+
+.page-pricing .recharge-plan {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+    padding: 24px;
+    text-align: left;
+    transition: transform 0.18s var(--ease-out), opacity 0.18s var(--ease-out);
+}
+
+.page-pricing .recharge-plan:hover {
+    transform: translateY(-1px);
+    border-color: var(--color-border-strong);
+}
+
+.page-pricing .recharge-plan.selected {
+    border-color: var(--color-border-strong);
+    box-shadow: inset 0 2px 0 var(--color-brand);
+}
+
+.page-pricing .recharge-plan-name {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--color-text-on-subtle);
+    margin-bottom: 10px;
+}
+
+.page-pricing .recharge-plan-price {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 44px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--color-text-primary);
+    margin-bottom: 8px;
+}
+
+/* 货币符号是单位：数字大、单位小靠后 */
+.page-pricing .recharge-plan-price .currency {
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    margin-right: 2px;
+}
+
+/* 关键数字图块：只有推荐档的价格用亮橙 */
+.page-pricing .recharge-plan.selected .recharge-plan-price {
+    color: var(--color-brand);
+}
+
+.page-pricing .recharge-plan-period {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    color: var(--color-text-on-subtle);
+    margin-bottom: 12px;
+}
+
+.page-pricing .recharge-plan-desc {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--color-border-subtle);
+}
+
+/* 权益清单：每条一条 1px 发丝线，✓ 保持小面积状态色 */
+.page-pricing .recharge-plan ul {
+    gap: 0;
+    margin-bottom: 18px;
+}
+
+.page-pricing .recharge-plan ul li {
+    padding: 7px 0;
+    border-bottom: 1px solid var(--color-border-subtle);
+    font-size: 13px;
+}
+
+.page-pricing .recharge-plan ul li:last-child {
+    border-bottom: 0;
+}
+
+/* 积分加量包：卡槽 + 等宽读数 */
+.page-pricing .credit-pack-card {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+    padding: 20px;
+    text-align: left;
+}
+
+.page-pricing .credit-pack-card:hover {
+    transform: translateY(-1px);
+    border-color: var(--color-border-strong);
+}
+
+/* 主推档：只多一条 2px 橙条，不换底色 */
+.page-pricing .credit-pack-card.is-featured {
+    border-color: var(--color-border-strong);
+    box-shadow: inset 0 2px 0 var(--color-brand);
+}
+
+.page-pricing .credit-pack-name {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: var(--color-text-on-subtle);
+}
+
+.page-pricing .credit-pack-amount {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--color-text-primary);
+}
+
+.page-pricing .credit-pack-amount .unit {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--color-text-on-subtle);
+}
+
+.page-pricing .credit-pack-price {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 能力对照表：数据表，表头压一档，✓ / ✕ 保持小面积状态色 */
+.page-pricing .pricing-compare {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+}
+
+.page-pricing .pricing-compare table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.page-pricing .pricing-compare th {
+    background: var(--color-surface-inset);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--color-text-primary);
+    border-bottom: 1px solid var(--color-border);
+    padding: 10px 14px;
+}
+
+.page-pricing .pricing-compare td {
+    border-bottom: 1px solid var(--color-border-subtle);
+    padding: 10px 14px;
+    font-size: 13.5px;
+    color: var(--color-text-secondary);
+}
+
+.page-pricing .pricing-compare tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.page-pricing .pricing-compare tbody tr:hover td {
+    background: var(--color-surface-hover);
+}
+
+.page-pricing .pricing-compare .check {
+    color: var(--color-success-ink);
+}
+
+.page-pricing .pricing-compare .cross {
+    color: var(--color-text-tertiary);
+}
+
+/* 留资表单：细边卡槽 */
+.page-pricing #lead-box {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+}
+
+/* 推荐活动区：浅底卡槽，橙色只留给标签与关键数字，不做大面积底色 */
+.page-pricing .xp-promo {
+    max-width: 860px;
+    margin: 48px auto 0;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 32px;
+    text-align: center;
+}
+
+.page-pricing .xp-promo-tag {
+    display: inline-block;
+    padding: 0;
+    margin-bottom: 12px;
+    background: none;
+    border-radius: 0;
+    color: var(--color-brand-ink);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+}
+
+.page-pricing .xp-promo-slot {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    box-shadow: none;
+}
+
+.page-pricing .xp-chip {
+    background: var(--color-surface-inset);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 6px 14px;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+
+.page-pricing .xp-chip b {
+    color: var(--color-brand-ink);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 折叠区（积分加量包 / 对照表）：summary 做成一行结构线 */
+.page-pricing details > summary {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    color: var(--color-text-primary);
+}
+
+/* ==========================================================================
+   上传页：拖拽区 = 1px 虚线卡槽；检测方式 = 卡槽 + 暖炭选中块；
+           扫描进度 = 暖炭读数面板（不做持续循环动效）
+   ========================================================================== */
+.page-upload .upload-section {
+    padding-top: 40px;
+}
+
+/* 页头：左对齐，标题压一档，副标题走次要文字 */
+.page-upload .xp-page-head {
+    margin-bottom: 24px;
+}
+
+.page-upload .xp-page-head h1 {
+    font-family: var(--font-v-noto-sans-sc-f83b75);
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    color: var(--color-text-primary);
+    margin-bottom: 8px;
+}
+
+.page-upload .xp-page-head p {
+    font-size: 15px;
+    color: var(--color-text-on-subtle);
+}
+
+/* 积分余额：暖炭重音块 + 等宽读数；橙色只给关键数字（26px 大字，3:1 够） */
+.page-upload .credit-balance-bar {
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-dark-border);
+    border-radius: var(--radius-md);
+    padding: 14px 20px;
+    margin-bottom: 16px;
+}
+
+.page-upload .credit-balance-bar .credit-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: var(--color-dark-muted);
+}
+
+.page-upload .credit-balance-bar .credit-amount {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--color-brand);
+    gap: 6px;
+}
+
+.page-upload .credit-balance-bar .credit-amount .unit {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--color-dark-muted);
+}
+
+/* 免费版条：平底卡槽，状态语义只用小面积绿 */
+.page-upload .daily-remaining-bar {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 14px 20px;
+    margin-bottom: 16px;
+}
+
+.page-upload .daily-remaining-bar .dr-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: var(--color-text-on-subtle);
+}
+
+.page-upload .daily-remaining-bar .dr-amount {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-success-ink);
+}
+
+/* 说明卡槽：1px 结构线 + 平底，不铺渐变底 */
+.page-upload .xp-note {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 14px 20px;
+    margin-bottom: 16px;
+}
+
+.page-upload .xp-note-body {
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--color-text-secondary);
+}
+
+.page-upload .xp-note-title {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: var(--color-brand-ink);
+}
+
+.page-upload .xp-note-title.is-ok {
+    color: var(--color-success-ink);
+}
+
+.page-upload .xp-note-item {
+    display: inline-block;
+    margin-right: 16px;
+}
+
+/* Tab：细边分段，选中项 = 暖炭重音块 + 一条 2px 橙线 */
+.page-upload .upload-tabs {
+    background: var(--color-surface-inset);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 0;
+    gap: 0;
+    margin-bottom: 16px;
+    overflow: hidden;
+}
+
+.page-upload .upload-tab {
+    border-radius: 0;
+    border-right: 1px solid var(--color-border);
+    padding: 10px 12px;
+    font-size: 14px;
+    color: var(--color-text-secondary);
+    background: transparent;
+}
+
+.page-upload .upload-tab:last-child {
+    border-right: 0;
+}
+
+.page-upload .upload-tab.active {
+    background: var(--color-bg-secondary);
+    color: var(--color-text-inverse);
+    box-shadow: inset 0 -2px 0 var(--color-brand);
+}
+
+/* 拖拽区：1px 虚线 + 方角 + 平底；文件已就位转实线 */
+.page-upload .upload-area {
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-inset);
+    padding: 28px 20px;
+    transition: transform 0.18s var(--ease-out), opacity 0.18s var(--ease-out);
+}
+
+.page-upload .upload-area:hover,
+.page-upload .upload-area.dragover {
+    border-color: var(--color-brand-ink);
+    background: var(--color-surface-hover);
+}
+
+.page-upload .upload-area.has-file {
+    border-style: solid;
+    border-color: var(--color-border-strong);
+    background: var(--color-surface-card);
+    cursor: default;
+}
+
+.page-upload .upload-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    margin-bottom: 4px;
+}
+
+.page-upload .upload-desc {
+    font-size: 12px;
+    color: var(--color-text-on-subtle);
+    margin-bottom: 0;
+}
+
+.page-upload .upload-hint {
+    font-size: 12px;
+    color: var(--color-text-on-subtle);
+    margin-top: 6px;
+}
+
+/* 已选文件行：等宽读数 + 细边按钮 */
+.page-upload .xp-file-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.page-upload .xp-file-mark {
+    font-size: 18px;
+    flex: 0 0 auto;
+}
+
+.page-upload .xp-file-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    max-width: 60%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.page-upload .xp-file-size {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    color: var(--color-text-on-subtle);
+    flex: 0 0 auto;
+}
+
+.page-upload .xp-file-remove {
+    border: 1px solid var(--color-border-strong);
+    background: var(--color-surface-card);
+    color: var(--color-danger);
+    cursor: pointer;
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    flex: 0 0 auto;
+}
+
+/* 表单：标签退成等宽小字，控件细边方角 */
+.page-upload .xp-field-block {
+    margin-top: 20px;
+}
+
+.page-upload .xp-sub-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: var(--color-text-on-subtle);
+}
+
+.page-upload .xp-sub-label::before {
+    content: "";
+    display: block;
+    width: 14px;
+    height: 2px;
+    background: var(--color-brand);
+    flex: 0 0 auto;
+}
+
+.page-upload .form-label-hint {
+    font-family: var(--font-v-noto-sans-sc-f83b75);
+    font-weight: 400;
+    font-size: 12px;
+    letter-spacing: 0;
+    color: var(--color-text-tertiary);
+}
+
+.page-upload .form-input {
+    font-size: 14px;
+    padding: 10px 14px;
+}
+
+.page-upload .form-select {
+    max-width: 240px;
+}
+
+.page-upload .xp-field-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.page-upload .xp-field {
+    flex: 1 1 160px;
+    min-width: 0;
+}
+
+.page-upload .xp-field-end {
+    display: flex;
+    align-items: flex-end;
+}
+
+.page-upload .xp-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--color-text-secondary);
+}
+
+.page-upload .xp-check input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--color-brand-ink);
+}
+
+.page-upload .xp-divider {
+    text-align: center;
+    margin: 12px 0;
+    font-size: 12px;
+    color: var(--color-text-tertiary);
+}
+
+/* GitHub 连接条 */
+.page-upload .xp-gh-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.page-upload .xp-gh-mark {
+    color: var(--color-text-primary);
+    flex: 0 0 auto;
+}
+
+.page-upload .xp-gh-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.page-upload .xp-gh-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.page-upload .xp-gh-desc {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    margin-top: 2px;
+}
+
+.page-upload .xp-gh-btn {
+    flex: 0 0 auto;
+}
+
+.page-upload .xp-gh-select {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 10px;
+    font-size: 12px;
+}
+
+.page-upload .xp-gh-mini {
+    padding: 4px 10px;
+    font-size: 12px;
+}
+
+.page-upload .xp-gh-mini.is-danger {
+    color: var(--color-danger);
+    border-color: var(--color-danger);
+}
+
+/* 检测方式：卡槽 + 暖炭选中块（选中态只切 class，颜色全归 CSS） */
+.page-upload .tier-list {
+    display: flex;
+    gap: 8px;
+}
+
+.page-upload .tier-card {
+    flex: 1 1 0;
+    min-width: 0;
+    position: relative;
+    overflow: hidden;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 12px 10px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.18s var(--ease-out), opacity 0.18s var(--ease-out);
+}
+
+.page-upload .tier-card:hover {
+    transform: translateY(-1px);
+    border-color: var(--color-border-strong);
+}
+
+.page-upload .tier-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    margin-bottom: 4px;
+}
+
+.page-upload .tier-desc {
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--color-text-on-subtle);
+}
+
+.page-upload .tier-card.is-selected {
+    background: var(--color-bg-secondary);
+    border-color: var(--color-bg-secondary);
+    box-shadow: inset 0 2px 0 var(--color-brand);
+}
+
+.page-upload .tier-card.is-selected .tier-name {
+    color: var(--color-dark-text);
+}
+
+.page-upload .tier-card.is-selected .tier-desc {
+    color: var(--color-dark-muted);
+}
+
+.page-upload .tier-card.tier-locked {
+    cursor: not-allowed;
+}
+
+.page-upload .tier-card.tier-locked .tier-name,
+.page-upload .tier-card.tier-locked .tier-desc {
+    opacity: 0.5;
+}
+
+.page-upload .tier-lock {
+    position: absolute;
+    inset: 0;
+    background: var(--color-surface-veil);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+}
+
+.page-upload .tier-lock-mark {
+    font-size: 14px;
+}
+
+.page-upload .tier-lock-text {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    margin-top: 2px;
+}
+
+.page-upload .tier-lock-text.is-link {
+    cursor: pointer;
+    color: var(--color-brand-ink);
+}
+
+.page-upload .tier-time-bar {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+}
+
+.page-upload .tier-time-bar .xp-readout {
+    font-weight: 600;
+}
+
+.page-upload .tier-time-sep {
+    color: var(--color-text-tertiary);
+}
+
+.page-upload #tier-price-value {
+    color: var(--color-brand-ink);
+}
+
+.page-upload .tier-hint {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--color-text-on-subtle);
+    text-align: center;
+}
+
+/* 预估条：等宽读数，去掉转圈（不做持续循环动效） */
+.page-upload .estimate-bar {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 12px 20px;
+    margin-top: 16px;
+}
+
+.page-upload .estimate-bar .estimate-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: var(--color-text-on-subtle);
+}
+
+.page-upload .estimate-bar .estimate-loading {
+    color: var(--color-text-on-subtle);
+}
+
+.page-upload .estimate-bar .estimate-loading::before {
+    content: none;
+}
+
+.page-upload .estimate-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--color-brand-ink);
+}
+
+.page-upload .estimate-num.is-plain {
+    font-size: 16px;
+    color: var(--color-text-primary);
+}
+
+.page-upload .estimate-unit {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    margin-left: 8px;
+}
+
+/* 主按钮：3D 按压改平底方角，无光晕 */
+.page-upload .scan-actions {
+    margin-top: 20px;
+    gap: 16px;
+}
+
+.page-upload .scan-count-info {
+    font-size: 13px;
+    color: var(--color-text-on-subtle);
+}
+
+.page-upload .scan-count-info .is-member {
+    color: var(--color-brand-ink);
+}
+
+.page-upload .btn3d {
+    min-width: 180px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+}
+
+.page-upload .btn3d-edge {
+    display: none;
+}
+
+.page-upload .btn3d-front {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    padding: 0 28px;
+    border-radius: var(--radius-sm);
+    background: var(--color-cta);
+    color: var(--color-cta-ink);
+    font-size: 16px;
+    font-weight: 600;
+    transform: none;
+    box-shadow: none;
+    transition: transform 0.18s var(--ease-out), opacity 0.18s var(--ease-out);
+}
+
+.page-upload .btn3d:hover .btn3d-front {
+    transform: translateY(-1px);
+}
+
+.page-upload .btn3d:active .btn3d-front {
+    transform: translateY(0);
+}
+
+.page-upload .btn3d:disabled .btn3d-front {
+    background: var(--color-surface-inset);
+    color: var(--color-text-on-subtle);
+    border: 1px solid var(--color-border);
+    cursor: not-allowed;
+}
+
+/* 常见问题：1px 折叠行
+   注意：模板里 .tab-faq 与 #scan-progress 是 .upload-section 的直接子元素（不在 .container-md 里），
+   这里按 .container-md 的同宽同内边距补一个盒子，页面上各区块左缘才对得齐。 */
+.page-upload .tab-faq,
+.page-upload #scan-progress {
+    max-width: 800px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: var(--space-6);
+    padding-right: var(--space-6);
+}
+
+.page-upload .tab-faq {
+    margin-top: 40px;
+}
+
+.page-upload .tab-faq h3 {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    margin-bottom: 12px;
+}
+
+.page-upload .tab-faq details {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-card);
+    padding: 12px 16px;
+    margin-bottom: 8px;
+}
+
+.page-upload .tab-faq summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    cursor: pointer;
+    list-style: none;
+}
+
+.page-upload .tab-faq summary::-webkit-details-marker {
+    display: none;
+}
+
+.page-upload .tab-faq summary::before {
+    content: "▸";
+    font-size: 11px;
+    color: var(--color-brand-ink);
+    transition: transform 0.18s var(--ease-out);
+}
+
+.page-upload .tab-faq details[open] summary::before {
+    transform: rotate(90deg);
+}
+
+.page-upload .tab-faq details p {
+    margin-top: 8px;
+    padding-left: 16px;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--color-text-secondary);
+}
+
+/* 升级提示：平底卡槽 */
+.page-upload .xp-upgrade {
+    margin-top: 32px;
+    padding: 20px;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.page-upload .xp-upgrade-mark {
+    font-size: 24px;
+    flex: 0 0 auto;
+}
+
+.page-upload .xp-upgrade-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.page-upload .xp-upgrade-title {
+    font-weight: 600;
+    color: var(--color-text-primary);
+    margin-bottom: 4px;
+}
+
+.page-upload .xp-upgrade-desc {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+}
+
+/* 积分不足弹窗：平底卡槽 + 等宽读数 */
+.page-upload .xp-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: var(--color-overlay);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+}
+
+.page-upload .xp-modal-card {
+    width: 360px;
+    max-width: 90%;
+    padding: 28px 24px;
+    text-align: center;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.page-upload .xp-modal-mark {
+    font-size: 32px;
+    margin-bottom: 10px;
+}
+
+.page-upload .xp-modal-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    margin-bottom: 6px;
+}
+
+.page-upload .xp-modal-desc {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    margin-bottom: 20px;
+}
+
+.page-upload .xp-modal-readout {
+    background: var(--color-surface-inset);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    margin-bottom: 20px;
+}
+
+.page-upload .xp-modal-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--color-brand-ink);
+}
+
+.page-upload .xp-modal-unit {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--color-text-on-subtle);
+    margin-left: 4px;
+}
+
+.page-upload .xp-modal-balance {
+    font-size: 12px;
+    color: var(--color-text-tertiary);
+    margin-top: 4px;
+}
+
+.page-upload .xp-modal-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.page-upload .xp-modal-actions .btn {
+    flex: 1;
+}
+
+/* 顶部提示条：暖炭底 + 1px 边，只动 opacity */
+.page-upload .xp-flash {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10000;
+    padding: 12px 24px;
+    font-size: 14px;
+    background: var(--color-bg-secondary);
+    color: var(--color-text-inverse);
+    border: 1px solid var(--color-dark-border);
+    border-radius: var(--radius-sm);
+    transition: opacity 0.2s var(--ease-out);
+}
+
+.page-upload .xp-flash.is-error {
+    background: var(--color-danger);
+    border-color: var(--color-danger);
+}
+
+.page-upload .xp-flash.is-success {
+    background: var(--color-success-ink);
+    border-color: var(--color-success-ink);
+}
+
+.page-upload .xp-flash.is-out {
+    opacity: 0;
+}
+
+/* ---------- 扫描进度：暖炭读数面板（覆盖 scan-fx.css 的循环装饰） ---------- */
+.page-upload .xp-scanfx {
+    max-width: none;
+    padding: 0;
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-dark-border);
+    border-radius: var(--radius-md);
+    color: var(--color-dark-text);
+    font-family: var(--font-v-noto-sans-sc-f83b75);
+}
+
+.page-upload .xp-sfx-head {
+    margin-bottom: 0;
+    padding: 10px 16px;
+    background: var(--color-dark-surface);
+    border-bottom: 1px solid var(--color-dark-border);
+}
+
+.page-upload .xp-sfx-title {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--color-dark-text-2);
+}
+
+.page-upload .xp-sfx-btn {
+    background: transparent;
+    border: 1px solid var(--color-dark-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-dark-muted);
+}
+
+.page-upload .xp-sfx-btn[aria-pressed="true"] {
+    border-color: var(--color-brand);
+    color: var(--color-dark-text);
+}
+
+/* 扫描屏：暖炭 + 1px 细网格只当结构线；装饰层全停 */
+.page-upload .xp-sfx-screen {
+    margin: 16px;
+    height: 96px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-dark-border);
+    background-color: var(--color-dark-bg);
+    background-image:
+        linear-gradient(var(--color-console-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--color-console-grid) 1px, transparent 1px);
+    background-size: 22px 22px;
+}
+
+.page-upload .xp-sfx-codeflow,
+.page-upload .xp-sfx-beam,
+.page-upload .xp-sfx-particles,
+.page-upload .xp-sfx-caret {
+    display: none;
+}
+
+.page-upload .xp-sfx-screen-label {
+    font-family: var(--font-mono);
+    color: var(--color-text-on-dark-aux);
+}
+
+.page-upload .xp-sfx-current {
+    padding: 0 16px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-dark-text);
+}
+
+.page-upload .xp-sfx-meta,
+.page-upload .xp-sfx-pct,
+.page-upload .xp-sfx-log-title,
+.page-upload .xp-sfx-note {
+    color: var(--color-text-on-dark-aux);
+}
+
+.page-upload .xp-sfx-pct {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    padding: 0 16px;
+}
+
+.page-upload .xp-sfx-bar {
+    margin: 12px 16px 0;
+    height: 2px;
+    border-radius: 0;
+    background: var(--color-dark-border);
+}
+
+.page-upload .xp-sfx-fill {
+    border-radius: 0;
+    background: var(--color-brand);
+}
+
+.page-upload .xp-sfx-log {
+    margin: 14px 16px 0;
+    border-top: 1px solid var(--color-dark-border);
+    padding-top: 12px;
+    padding-bottom: 16px;
+}
+
+.page-upload .xp-sfx-line {
+    font-family: var(--font-mono);
+    color: var(--color-dark-text-2);
+}
+
+.page-upload .xp-sfx-line:first-child {
+    color: var(--color-dark-text);
+}
+
+.page-upload .xp-sfx-line[data-kind="engine"] .xp-sfx-kind,
+.page-upload .xp-sfx-line[data-kind="done"] .xp-sfx-kind {
+    color: var(--color-success-on-dark);
+}
+
+.page-upload .xp-sfx-line[data-kind="file"] .xp-sfx-kind {
+    color: var(--color-brand);
+}
+
+.page-upload .xp-sfx-line[data-kind="stage"] .xp-sfx-kind {
+    color: var(--color-warning-on-dark);
+}
+
+.page-upload .xp-sfx-files {
+    padding: 0 16px 16px;
+}
+
+.page-upload .xp-sfx-file {
+    font-family: var(--font-mono);
+    background: var(--color-dark-surface);
+    border: 1px solid var(--color-dark-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-dark-muted);
+    transition: transform 0.18s var(--ease-out), opacity 0.18s var(--ease-out);
+}
+
+.page-upload .xp-sfx-file.is-active {
+    border-color: var(--color-brand);
+    color: var(--color-dark-text);
+}
+
+.page-upload .xp-scanfx.is-finished .xp-sfx-screen {
+    border-color: var(--color-success-on-dark);
+}
+
+/* 窄屏：四档塌成两行两列，按钮与说明条跟着换行 */
+@media (max-width: 640px) {
+    .page-upload .tier-list {
+        flex-wrap: wrap;
+    }
+
+    .page-upload .tier-card {
+        flex: 1 1 calc(50% - 4px);
+    }
+
+    .page-upload .tier-time-bar {
+        flex-wrap: wrap;
+    }
+
+    .page-upload .xp-upgrade {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .page-upload .xp-gh-row {
+        flex-wrap: wrap;
+    }
+}
+
+/* ==========================================================================
+   报告页：读数 = 等宽 tabular；清单 = 1px 横线的数据表；状态语义 = 小面积灯 / 短条；
+           暖炭只做重音块（顶部结构条、优先级行）
+   ========================================================================== */
+.page-report .section {
+    padding-top: 32px;
+}
+
+/* 顶部结构条：暖炭 + 发丝线，装饰层（网格/光束/粒子）由 .xp-console 全局关掉 */
+.page-report .xp-ambient-banner {
+    height: 40px;
+    margin-bottom: 20px;
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-dark-border);
+}
+
+.page-report .xp-ambient-banner .xp-ambient-note {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--color-dark-muted);
+    opacity: 1;
+}
+
+/* 一句话结论：平底卡槽 + 左侧 4px 状态条 */
+.page-report .conclusion-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--color-success);
+    border-radius: var(--radius-sm);
+}
+
+.page-report .conclusion-card.conclusion-danger {
+    border-left-color: var(--color-danger);
+}
+
+.page-report .conclusion-card.conclusion-warn {
+    border-left-color: var(--color-warning);
+}
+
+/* 免费版锁定摘要：平底 + 左侧 4px 琥珀条 */
+.page-report .xp-locked-note {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin: 16px 0 20px;
+    padding: 18px 22px;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--color-warning);
+    border-radius: var(--radius-sm);
+}
+
+/* 全页卡片：1px 结构线 + 平底，不投影 */
+.page-report .report-summary,
+.page-report .report-title-bar,
+.page-report .fix-roadmap-card,
+.page-report .fix-progress-card,
+.page-report .dimension-card,
+.page-report .issue-item,
+.page-report .ta-group-card,
+.page-report .ta-top-card,
+.page-report .ta-inc-card,
+.page-report .style-panel,
+.page-report .profile-panel,
+.page-report .suppressed-panel,
+.page-report .suppressed-item-card,
+.page-report .style-issue-card,
+.page-report .profile-item-card,
+.page-report .ai-analysis-block,
+.page-report .one-click-fix-block,
+.page-report .empty-state,
+.page-report .share-modal,
+.page-report .feedback-section,
+.page-report .tier-mini-card,
+.page-report .sev-item {
+    box-shadow: none;
+}
+
+.page-report .report-summary,
+.page-report .report-title-bar,
+.page-report .fix-roadmap-card,
+.page-report .fix-progress-card,
+.page-report .dimension-card,
+.page-report .issue-item,
+.page-report .ta-group-card,
+.page-report .ta-top-card,
+.page-report .ta-inc-card,
+.page-report .style-panel,
+.page-report .profile-panel,
+.page-report .suppressed-panel,
+.page-report .suppressed-item-card,
+.page-report .style-issue-card,
+.page-report .profile-item-card,
+.page-report .empty-state,
+.page-report .share-modal,
+.page-report .tier-mini-card,
+.page-report .sev-item {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.page-report .ai-analysis-block,
+.page-report .one-click-fix-block {
+    background: var(--color-surface-inset);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+}
+
+/* 双栏摘要：栏头退成等宽小字，分隔线 1px */
+.page-report .summary-col-title {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--color-text-on-subtle);
+}
+
+.page-report .summary-divider {
+    background: var(--color-border-subtle);
+}
+
+.page-report .info-tooltip {
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-inset);
+    color: var(--color-text-on-subtle);
+}
+
+/* 架构评级：去掉渐变字，改等宽实色 */
+.page-report .arch-grade,
+.page-report .arch-grade.grade-S,
+.page-report .arch-grade.grade-A,
+.page-report .arch-grade.grade-B,
+.page-report .arch-grade.grade-C,
+.page-report .arch-grade.grade-D {
+    background: none;
+    background-clip: border-box;
+    -webkit-background-clip: border-box;
+    -webkit-text-fill-color: currentColor;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--color-text-primary);
+}
+
+.page-report .bb-dim-item {
+    background: var(--color-surface-inset);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+}
+
+.page-report .bb-dim-item.not-detected {
+    background: var(--color-surface-card);
+    border-color: var(--color-border-subtle);
+}
+
+.page-report .bb-dim-score {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-brand-ink);
+}
+
+.page-report .bb-dim-item.not-detected .bb-dim-score {
+    color: var(--color-text-tertiary);
+}
+
+/* 三层卡：选中态只多一条 2px 橙条 */
+.page-report .tier-mini-card:hover {
+    transform: translateY(-1px);
+    box-shadow: none;
+}
+
+.page-report .tier-mini-card.tier-active {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface-card);
+    box-shadow: inset 0 2px 0 var(--color-brand);
+}
+
+.page-report .tier-mini-grade {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.page-report .tier-mini-desc {
+    color: var(--color-text-on-subtle);
+}
+
+/* 代码健康分：数字大、单位小靠后，等宽 tabular */
+.page-report .health-score-number {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 64px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--color-text-primary);
+}
+
+.page-report .health-score-unit {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-text-on-subtle);
+}
+
+.page-report .health-score-sub {
+    font-size: 13px;
+    color: var(--color-text-on-subtle);
+}
+
+/* 严重度读数：卡槽 + 等宽数字，语义色只落在数字上 */
+.page-report .sev-item {
+    border-radius: var(--radius-sm);
+    padding: 12px 10px;
+}
+
+.page-report .sev-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.page-report .sev-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--color-text-on-subtle);
+}
+
+.page-report .report-meta-inline {
+    border-top: 1px solid var(--color-border-subtle);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--color-text-on-subtle);
+}
+
+/* 修复路线图：分段条方角，优先级行 = 暖炭重音块
+   分段条与标签的颜色原来由后端 hex 直出（#EF4444 / #F59E0B 等，白字只有 2.0–3.5:1），
+   这里改成按 P0–P3 走 token：色块用深档，块内读数用暖炭芯片。 */
+.page-report .roadmap-header h3 {
+    font-size: 16px;
+}
+
+.page-report .roadmap-priority-bar {
+    height: 28px;
+    border-radius: var(--radius-sm);
+    gap: 2px;
+}
+
+.page-report .priority-segment.is-P0 {
+    background: var(--color-danger);
+}
+
+.page-report .priority-segment.is-P1 {
+    background: var(--color-brand-ink);
+}
+
+.page-report .priority-segment.is-P2 {
+    background: var(--color-warning-ink);
+}
+
+.page-report .priority-segment.is-P3 {
+    background: var(--color-text-tertiary);
+}
+
+.page-report .priority-segment-label {
+    background: var(--color-bg-secondary);
+    color: var(--color-text-inverse);
+    border-radius: var(--radius-sm);
+    padding: 1px 6px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    font-weight: 600;
+    text-shadow: none;
+}
+
+.page-report .priority-row {
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-secondary);
+}
+
+.page-report .priority-row:hover {
+    background: var(--color-dark-surface);
+}
+
+/* 优先级行里的状态色由左侧圆点承担，文字一律走深底反白档 */
+.page-report .priority-label {
+    color: var(--color-dark-text);
+    font-weight: 600;
+}
+
+.page-report .priority-count {
+    color: var(--color-dark-muted);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.page-report .top-fix-item {
+    border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.page-report .top-fix-num,
+.page-report .top-fix-file {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.page-report .top-fix-num {
+    color: var(--color-text-primary);
+}
+
+.page-report .top-fix-file {
+    font-size: 12px;
+    color: var(--color-text-on-subtle);
+}
+
+/* 修复进度读数 */
+.page-report .progress-stat {
+    background: var(--color-surface-inset);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+}
+
+.page-report .progress-stat-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 检测维度卡：平底 + 2px 进度条 */
+.page-report .dimension-card:hover {
+    transform: translateY(-1px);
+    border-color: var(--color-border-strong);
+    box-shadow: none;
+}
+
+.page-report .dimension-card.active {
+    border-color: var(--color-border-strong);
+    box-shadow: inset 0 2px 0 var(--color-brand);
+}
+
+/* 检测维度卡：平底 + 2px 进度条；分数用深墨读数，语义色交给旁边的短条 */
+.page-report .dimension-score {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-primary);
+}
+
+.page-report .dimension-score-bar {
+    height: 2px;
+    border-radius: 0;
+    background: var(--color-border);
+}
+
+.page-report .dimension-score-bar-fill {
+    border-radius: 0;
+}
+
+.page-report .dimension-issues-count {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--color-text-on-subtle);
+}
+
+/* 问题卡：1px 结构线；代码块与修复建议压一档底 */
+.page-report .issue-item:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: var(--color-border-strong);
+}
+
+.page-report .issue-severity {
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+}
+
+.page-report .issue-location,
+.page-report .ta-group-meta,
+.page-report .ta-occur,
+.page-report .ta-rule-chip,
+.page-report .ta-file-chip {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.page-report .issue-code {
+    font-family: var(--font-mono);
+    background: var(--color-surface-inset);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+}
+
+.page-report .issue-suggestion {
+    background: var(--color-surface-inset);
+    border: 1px solid var(--color-border-subtle);
+    border-left: 2px solid var(--color-success);
+    border-radius: var(--radius-sm);
+}
+
+.page-report .issue-suggestion.is-warn {
+    border-left-color: var(--color-warning);
+}
+
+/* 分组视图 / 原始列表：视图切换与筛选按钮方角细边 */
+.page-report .ta-view-btn,
+.page-report .ta-inc-filter,
+.page-report .source-filter-btn,
+.page-report .issue-toggle,
+.page-report .fix-expand-btn,
+.page-report .ta-group-more,
+.page-report .ta-group-link,
+.page-report .copy-btn,
+.page-report .ai-copy-btn,
+.page-report .ff-btn {
+    border-radius: var(--radius-sm);
+}
+
+.page-report .ff-btn {
+    border: 1px solid var(--color-border-strong);
+    background: var(--color-surface-card);
+    color: var(--color-text-secondary);
+}
+
+.page-report .ff-btn.is-on {
+    border-color: var(--color-brand-ink);
+    color: var(--color-brand-ink);
+}
+
+/* 折叠面板：头部一行结构线 */
+.page-report .style-panel-header,
+.page-report .profile-panel-header,
+.page-report .suppressed-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+/* 误报标记：行内悬停脚本改成 class（原来写死裸 hex） */
+.page-report .fp-mark-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 2px 6px;
+    font-size: 12px;
+    color: var(--color-text-tertiary);
+    opacity: 0.6;
+    transition: opacity 0.18s var(--ease-out), transform 0.18s var(--ease-out);
+}
+
+.page-report .fp-mark-btn:hover {
+    opacity: 1;
+    color: var(--color-danger);
+}
+
+/* 反馈区与升级引导：平底卡槽 */
+.page-report .feedback-section {
+    margin: 32px auto;
+    max-width: 600px;
+    padding: 24px;
+    text-align: center;
+}
+
+.page-report .btn.is-ok {
+    border-color: var(--color-success-ink);
+    color: var(--color-success-ink);
+}
+
+.page-report .btn.is-bad {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+}
+
+.page-report .xp-upgrade {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    margin-top: 24px;
+    padding: 32px;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.page-report .share-link-input {
+    font-family: var(--font-mono);
+}
+
+/* ==========================================================================
+   dashboard：侧栏 = 暖炭 + 发丝线；统计 = 等宽读数卡槽；表格 = 数据表
+   作用域挂在 .page-dashboard（模板里加在 .dashboard 上）。body 上的 dashboard-page 标记不动——
+   tests/test_dashboard_mobile.py 钉的就是那个标记，窄屏抽屉逻辑也只认它。
+   ========================================================================== */
+.page-dashboard {
+    background: var(--color-surface-page);
+    color: var(--color-text-primary);
+}
+
+/* ---------- 侧栏：暖炭实底 + 1px 发丝线 ---------- */
+.page-dashboard .dashboard-sidebar {
+    background: var(--color-bg-secondary);
+    border-right: 1px solid var(--color-dark-border);
+}
+
+.page-dashboard .dashboard-user {
+    border-bottom: 1px solid var(--color-dark-border);
+}
+
+.page-dashboard .dashboard-user-avatar {
+    background: var(--color-dark-surface-2);
+    border: 1px solid var(--color-dark-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-dark-text);
+    font-family: var(--font-mono);
+}
+
+.page-dashboard .dashboard-user-name {
+    color: var(--color-dark-text);
+}
+
+.page-dashboard .dashboard-user-role {
+    background: var(--color-dark-surface);
+    border: 1px solid var(--color-dark-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-dark-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+}
+
+.page-dashboard .dashboard-menu-item {
+    color: var(--color-dark-text-2);
+    border-radius: var(--radius-sm);
+    transition: transform 0.18s var(--ease-out), opacity 0.18s var(--ease-out);
+}
+
+.page-dashboard .dashboard-menu-item:hover {
+    background: var(--color-dark-surface);
+    color: var(--color-dark-text);
+}
+
+/* 选中项：暖炭深一档 + 左侧 2px 橙条（inset 阴影不动布局） */
+.page-dashboard .dashboard-menu-item.active {
+    background: var(--color-dark-surface-2);
+    color: var(--color-dark-text);
+    box-shadow: inset 2px 0 0 var(--color-brand);
+}
+
+.page-dashboard .dashboard-menu-icon {
+    background: transparent;
+    border-radius: var(--radius-sm);
+}
+
+.page-dashboard .dashboard-menu-item:hover .dashboard-menu-icon,
+.page-dashboard .dashboard-menu-item.active .dashboard-menu-icon {
+    background: var(--color-dark-surface);
+}
+
+.page-dashboard .menu-group-header {
+    color: var(--color-dark-muted);
+}
+
+.page-dashboard .menu-group-header:hover {
+    background: var(--color-dark-surface);
+}
+
+.page-dashboard .menu-group-arrow {
+    color: var(--color-dark-muted);
+}
+
+/* 滑动指示器：橙色竖条（定位仍由 JS 用 offsetTop + transitionend 算，逻辑不动） */
+.page-dashboard .menu-indicator {
+    background: var(--color-brand);
+    border-radius: 0;
+}
+
+.page-dashboard .identity-switcher {
+    border-bottom: 1px solid var(--color-dark-border);
+}
+
+.page-dashboard .identity-label {
+    font-family: var(--font-mono);
+    color: var(--color-dark-muted);
+}
+
+.page-dashboard .identity-current {
+    background: var(--color-dark-surface);
+    border-radius: var(--radius-sm);
+    color: var(--color-dark-text);
+}
+
+.page-dashboard .identity-current:hover {
+    background: var(--color-dark-surface-2);
+}
+
+.page-dashboard .identity-caret {
+    color: var(--color-dark-muted);
+}
+
+.page-dashboard .identity-dropdown {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+}
+
+.page-dashboard .dashboard-collapse-btn {
+    background: var(--color-dark-surface);
+    border: 1px solid var(--color-dark-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-dark-text-2);
+    box-shadow: none;
+}
+
+.page-dashboard .dashboard-collapse-btn:hover {
+    background: var(--color-dark-surface-2);
+    color: var(--color-dark-text);
+}
+
+/* ---------- 内容区：页头、统计卡、表格 ---------- */
+.page-dashboard .dashboard-header h1 {
+    font-family: var(--font-v-noto-sans-sc-f83b75);
+    font-size: 24px;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+}
+
+.page-dashboard .dashboard-header p {
+    color: var(--color-text-on-subtle);
+}
+
+.page-dashboard .stat-card,
+.page-dashboard .vip-card,
+.page-dashboard .data-table,
+.page-dashboard .table-scroll,
+.page-dashboard .empty-state {
+    box-shadow: none;
+}
+
+.page-dashboard .stat-card {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.page-dashboard .stat-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: var(--color-text-on-subtle);
+}
+
+/* 读数：等宽 tabular；语义色只落在数字上 */
+.page-dashboard .stat-value {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 30px;
+    line-height: 1.1;
+    color: var(--color-text-primary);
+}
+
+.page-dashboard .stat-value.primary {
+    color: var(--color-brand-ink);
+}
+
+.page-dashboard .stat-value.success {
+    color: var(--color-success-ink);
+}
+
+.page-dashboard .stat-value.warning {
+    color: var(--color-warning-ink);
+}
+
+.page-dashboard .vip-card {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.page-dashboard .vip-info h3 {
+    color: var(--color-brand-ink);
+}
+
+.page-dashboard .credit-stat-value {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-brand-ink);
+}
+
+/* 数据表：表头等宽压一档，1px 横线，去掉斑马纹 */
+.page-dashboard .table-scroll {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+}
+
+.page-dashboard .data-table {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 13.5px;
+}
+
+.page-dashboard .data-table th {
+    background: var(--color-surface-inset);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--color-text-primary);
+    border-bottom: 1px solid var(--color-border);
+    white-space: nowrap;
+}
+
+.page-dashboard .data-table td {
+    border-bottom: 1px solid var(--color-border-subtle);
+    color: var(--color-text-secondary);
+}
+
+.page-dashboard .data-table tbody tr:nth-child(even) td {
+    background: transparent;
+}
+
+.page-dashboard .data-table tbody tr:hover td {
+    background: var(--color-surface-hover);
+}
+
+.page-dashboard .data-table tr:last-child td {
+    border-bottom: 0;
+}
+
+/* API 配额卡：平底卡槽 + 等宽读数 */
+.page-dashboard .quota-card {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+}
+
+.page-dashboard .quota-tier {
+    background: var(--color-surface-inset);
+    color: var(--color-brand-ink);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+}
+
+.page-dashboard .quota-stat-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: var(--color-text-on-subtle);
+}
+
+.page-dashboard .quota-stat-value {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 公告横幅：渐变底改平底 + 左侧 4px 状态条 */
+.page-dashboard .ann-type-info,
+.page-dashboard .ann-type-success,
+.page-dashboard .ann-type-warning {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-primary);
+}
+
+.page-dashboard .ann-type-info {
+    border-left-color: var(--color-brand-ink);
+}
+
+.page-dashboard .ann-type-success {
+    border-left-color: var(--color-success);
+}
+
+.page-dashboard .ann-type-warning {
+    border-left-color: var(--color-warning);
+}
+
+/* 推广卡：平底卡槽，去掉径向光晕 */
+.page-dashboard .ai-scan-promo {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+}
+
+.page-dashboard .ai-scan-promo::before {
+    display: none;
+}
+
+.page-dashboard .ai-scan-promo-badge {
+    background: var(--color-bg-secondary);
+    color: var(--color-text-inverse);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+}
+
+.page-dashboard .dash-period-btn {
+    border-radius: var(--radius-sm);
+}
+
+.page-dashboard .dash-period-btn.active {
+    background: var(--color-bg-secondary);
+    color: var(--color-text-inverse);
+    border-color: var(--color-bg-secondary);
+}
+
+/* 按钮与空态：方角细边、无光晕 */
+.page-dashboard .btn {
+    border-radius: var(--radius-sm);
+    box-shadow: none;
+    font-weight: 500;
+}
+
+.page-dashboard .btn-primary,
+.page-dashboard .btn-orange {
+    background: var(--color-cta);
+    color: var(--color-cta-ink);
+    border: 1px solid var(--color-cta);
+}
+
+.page-dashboard .btn-secondary {
+    background: var(--color-surface-card);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border-strong);
+}
+
+.page-dashboard .btn-ghost {
+    background: transparent;
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border-strong);
+}
+
+.page-dashboard .btn:hover {
+    transform: translateY(-1px);
+    box-shadow: none;
+}
+
+.page-dashboard .empty-state {
+    color: var(--color-text-on-subtle);
+}
+
+/* 报告页遗留过渡（border-color / background / box-shadow / color）统一收成 transform + opacity */
+.page-report .info-tooltip,
+.page-report .dimension-card,
+.page-report .issue-item,
+.page-report .ta-group-card,
+.page-report .ta-top-card,
+.page-report .file-group,
+.page-report .file-group-header,
+.page-report .p3-collapse-toggle,
+.page-report .suppressed-item-card,
+.page-report .style-issue-card,
+.page-report .profile-item-card {
+    transition: transform 0.18s var(--ease-out), opacity 0.18s var(--ease-out);
+}
+
+/* 定价页遗留过渡（box-shadow / border-color）统一收成 transform + opacity */
+.page-pricing .info-card,
+.page-pricing .credit-pack-card,
+.page-pricing .recharge-plan {
+    transition: transform 0.18s var(--ease-out), opacity 0.18s var(--ease-out);
+}
+
+/* ---------- dashboard 的站点顶栏与通用控件（在 .dashboard 之外，用 body.dashboard-page 收口） ---------- */
+body.dashboard-page .xp-nav {
+    background: var(--color-bg-secondary);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-bottom: 1px solid var(--color-dark-border);
+}
+
+body.dashboard-page .xp-nav-links a.active {
+    color: var(--color-text-inverse);
+    box-shadow: inset 0 -2px 0 var(--color-brand);
+}
+
+body.dashboard-page .xp-nav-solid:hover {
+    transform: translateY(-1px);
+    box-shadow: none;
+}
+
+body.dashboard-page a,
+body.dashboard-page button,
+body.dashboard-page .btn,
+body.dashboard-page [onclick],
+body.dashboard-page .clickable,
+body.dashboard-page .card,
+body.dashboard-page .mode-card,
+body.dashboard-page .settings-panel,
+body.dashboard-page input,
+body.dashboard-page select,
+body.dashboard-page textarea {
+    transition: transform 0.18s var(--ease-out), opacity 0.18s var(--ease-out);
+}
+
+body.dashboard-page .stat-card,
+body.dashboard-page .quota-progress-fill,
+body.dashboard-page .dashboard-collapse-btn,
+body.dashboard-page .menu-group-header,
+body.dashboard-page .quota-detail-link {
+    transition: transform 0.18s var(--ease-out), opacity 0.18s var(--ease-out);
+}
+
+/* 例外：侧栏折叠组的 max-height 过渡是滑动指示器 JS 的定位信号
+   （indicator 用 offsetTop + transitionend(max-height) 定位），不许删。 */
+body.dashboard-page .menu-group-items {
+    transition: max-height 0.3s ease;
+}
+
+/* ---------- 减弱动效：装饰全停，内容照常显示 ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .xp-console *,
+    .xp-console *::before,
+    .xp-console *::after,
+    body.dashboard-page *,
+    body.dashboard-page *::before,
+    body.dashboard-page *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
