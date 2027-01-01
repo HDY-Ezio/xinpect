@@ -10,31 +10,31 @@
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: var(--font-v-segoe-ui-c790ad); background: var(--color-bg-tertiary); }
         .layout { display: flex; min-height: 100vh; }
-        .sidebar { width: 240px; background: var(--color-v-1a1a2e); color: var(--color-text-inverse); padding: 20px 0; position: fixed; height: 100vh; }
-        .sidebar .logo { padding: 0 20px 20px; border-bottom: 1px solid var(--color-v-333333); font-size: 20px; font-weight: bold; }
+        .sidebar { width: 240px; background: var(--color-v-1f1b17); color: var(--color-text-inverse); padding: 20px 0; position: fixed; height: 100vh; }
+        .sidebar .logo { padding: 0 20px 20px; border-bottom: 1px solid var(--color-v-36322e); font-size: 20px; font-weight: bold; }
         .sidebar nav { padding: 20px 0; }
-        .sidebar nav a { display: block; padding: 12px 20px; color: var(--color-v-aaaaaa); text-decoration: none; transition: background-color 0.3s, color 0.3s, border-color 0.3s, box-shadow 0.3s, opacity 0.3s, transform 0.3s; }
-        .sidebar nav a:hover, .sidebar nav a.active { background: var(--color-v-16213e); color: var(--color-text-inverse); border-left: 3px solid var(--color-bg-secondary); }
+        .sidebar nav a { display: block; padding: 12px 20px; color: var(--color-v-acaaa6); text-decoration: none; transition: background-color 0.3s, color 0.3s, border-color 0.3s, box-shadow 0.3s, opacity 0.3s, transform 0.3s; }
+        .sidebar nav a:hover, .sidebar nav a.active { background: var(--color-v-25211d); color: var(--color-text-inverse); border-left: 3px solid var(--color-bg-secondary); }
         .main { margin-left: 240px; padding: 24px; flex: 1; }
-        .header { background: var(--color-bg-primary); padding: 20px 24px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px var(--color-v-fa107c331); display: flex; justify-content: space-between; align-items: center; }
+        .header { background: var(--color-bg-primary); padding: 20px 24px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px var(--color-v-rgba-2b2622-05); display: flex; justify-content: space-between; align-items: center; }
         .header h2 { font-size: 20px; color: var(--color-bg-secondary); }
-        .card { background: var(--color-bg-primary); border-radius: 8px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 4px var(--color-v-fa107c331); }
+        .card { background: var(--color-bg-primary); border-radius: 8px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 4px var(--color-v-rgba-2b2622-05); }
         .device-list { list-style: none; }
-        .device-item { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--color-v-f0f0f0); }
+        .device-item { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--color-v-f2f0ec); }
         .device-item:last-child { border-bottom: none; }
         .device-info { flex: 1; }
         .device-name { font-size: 15px; font-weight: 600; color: var(--color-bg-secondary); margin-bottom: 4px; }
-        .device-meta { font-size: 12px; color: var(--color-v-888888); }
+        .device-meta { font-size: 12px; color: var(--color-v-8b8884); }
         .device-meta span { margin-right: 16px; }
-        .badge-current { display: inline-block; background: var(--color-v-dcfce7); color: var(--color-success); font-size: 11px; padding: 2px 8px; border-radius: 10px; margin-left: 8px; }
-        .btn-unbind { padding: 6px 14px; background: var(--color-v-fee2e2); color: var(--color-danger); border: none; border-radius: 6px; font-size: 13px; cursor: pointer; transition: background-color 0.3s, color 0.3s, border-color 0.3s, box-shadow 0.3s, opacity 0.3s, transform 0.3s; }
-        .btn-unbind:hover { background: var(--color-v-fca5a5); }
+        .badge-current { display: inline-block; background: var(--color-v-f6f4f0); color: var(--color-success-ink); font-size: 11px; padding: 2px 8px; border-radius: 10px; margin-left: 8px; }
+        .btn-unbind { padding: 6px 14px; background: var(--color-v-eae8e4); color: var(--color-danger-ink); border: none; border-radius: 6px; font-size: 13px; cursor: pointer; transition: background-color 0.3s, color 0.3s, border-color 0.3s, box-shadow 0.3s, opacity 0.3s, transform 0.3s; }
+        .btn-unbind:hover { background: var(--color-v-f0aba6); }
         .btn-unbind:disabled { opacity: 0.5; cursor: not-allowed; }
-        .empty-state { text-align: center; padding: 40px; color: var(--color-v-888888); }
-        .fp-display { font-size: 11px; color: var(--color-v-bbbbbb); word-break: break-all; margin-top: 4px; }
+        .empty-state { text-align: center; padding: 40px; color: var(--color-v-8b8884); }
+        .fp-display { font-size: 11px; color: var(--color-v-bdbbb7); word-break: break-all; margin-top: 4px; }
         .toast { position: fixed; top: 20px; right: 20px; padding: 12px 20px; border-radius: 8px; color: var(--color-text-inverse); font-size: 14px; z-index: 9999; display: none; }
-        .toast-success { background: var(--color-v-166534); }
-        .toast-error { background: var(--color-v-991b1b); }
+        .toast-success { background: var(--color-v-10644a); }
+        .toast-error { background: var(--color-v-962118); }
     </style>
 </head>
 <body>
@@ -72,11 +72,11 @@
         // canvas 只认真实色值，读不到 CSS 变量的字符串；统一从令牌取
         const cssColor = (n, f) => (getComputedStyle(document.documentElement)
             .getPropertyValue(n).trim() || f);
-        ctx.fillStyle = cssColor('--color-metal-gold', '#000');
+        ctx.fillStyle = cssColor('--color-metal-gold', '#2B2622');
         ctx.fillRect(50, 0, 50, 20);
-        ctx.fillStyle = cssColor('--color-accent-blue', '#000');
+        ctx.fillStyle = cssColor('--color-accent-blue', '#2B2622');
         ctx.fillText("XinpectFP", 2, 15);
-        ctx.fillStyle = cssColor('--color-metal-gold-deep', '#000');
+        ctx.fillStyle = cssColor('--color-metal-gold-deep', '#2B2622');
         ctx.fillText("XinpectFP", 4, 17);
         const canvasData = canvas.toDataURL();
         const components = [

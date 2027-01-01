@@ -2,16 +2,16 @@
    只在 .xp-scanfx 容器内生效，首页原有特效不受影响。
    进度数字只由 JS 按后端真实事件写入；这里的动画全是装饰，不表达进度。 */
 .xp-scanfx {
-  --xp-ink: var(--color-v-e8f0fb);
-  --xp-dim: var(--color-v-9fb2cc);
-  --xp-accent: var(--color-v-63d2c3);
-  --xp-blue: var(--color-v-4f8fe0);
-  --xp-screen: var(--color-v-0d1729);
-  --xp-line: var(--color-v-f661e9ea7);
+  --xp-ink: var(--color-v-f1efeb);
+  --xp-dim: var(--color-v-b3b0ac);
+  --xp-accent: var(--color-v-23d9a0);
+  --xp-blue: var(--color-v-ee610f);
+  --xp-screen: var(--color-v-1a1612);
+  --xp-line: var(--color-v-rgba-fffdf9-10);
   /* 等待界面自带配色：次要文字按 WCAG AA 4.5:1 定标，var(--color-text-on-subtle) 在浅底上 5.6:1 */
   --xp-text: var(--color-text-on-subtle);
   position: relative;
-  border: 1px solid var(--border-color, var(--color-v-dce3ed));
+  border: 1px solid var(--border-color, var(--color-v-e4e2de));
   border-radius: 16px;
   background: var(--bg-card, var(--color-bg-primary));
   padding: 20px;
@@ -22,11 +22,11 @@
   font-family: var(--font-v-segoe-ui-f87a9e);
 }
 .xp-sfx-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-.xp-sfx-title { font-size: 15px; font-weight: 700; color: var(--text-primary, var(--color-v-1a2436)); }
+.xp-sfx-title { font-size: 15px; font-weight: 700; color: var(--text-primary, var(--color-v-27231f)); }
 .xp-sfx-toggles { display: flex; gap: 8px; }
 .xp-sfx-btn {
-  border: 1px solid var(--border-color, var(--color-v-dce3ed));
-  background: var(--bg-page, var(--color-v-f6f8fc));
+  border: 1px solid var(--border-color, var(--color-v-e4e2de));
+  background: var(--bg-page, var(--color-v-faf8f4));
   color: var(--xp-text);
   border-radius: 999px;
   padding: 5px 12px;
@@ -50,7 +50,7 @@
 .xp-sfx-codeflow { position: absolute; inset: 0; opacity: .55; }
 .xp-sfx-codeflow i {
   position: absolute; left: 0; display: block; height: 1px;
-  background: linear-gradient(90deg, transparent, var(--color-v-f74f10740), transparent);
+  background: linear-gradient(90deg, transparent, var(--color-v-rgba-23d9a0-75), transparent);
   animation: xp-sfx-flow 3.2s linear infinite;
 }
 .xp-sfx-codeflow i:nth-child(1) { top: 14%; width: 46%; animation-delay: 0s; }
@@ -99,24 +99,24 @@
 
 .xp-sfx-current {
   margin-top: 16px; min-height: 22px;
-  font-size: 15px; font-weight: 600; color: var(--text-primary, var(--color-v-1a2436));
+  font-size: 15px; font-weight: 600; color: var(--text-primary, var(--color-v-27231f));
   word-break: break-all;
 }
 .xp-sfx-meta { font-size: 12px; color: var(--xp-text); margin-top: 4px; }
 .xp-sfx-bar {
   margin-top: 12px; height: 8px; border-radius: 99px;
-  background: var(--bg-page, var(--color-v-edf1f7)); overflow: hidden;
+  background: var(--bg-page, var(--color-v-f3f0ec)); overflow: hidden;
 }
 .xp-sfx-fill {
   height: 100%; width: 100%; border-radius: 99px;
-  background: linear-gradient(90deg, var(--color-v-4f8fe0), var(--color-v-63d2c3));
+  background: linear-gradient(90deg, var(--color-v-ee610f), var(--color-v-23d9a0));
   transform: scaleX(0); transform-origin: left center;
   /* 进度值仍只来自后端真实事件，JS 写 scaleX；不动画 width，避免重排 */
   transition: transform .35s ease;
 }
 .xp-sfx-pct { text-align: right; font: 12px/1.8 "JetBrains Mono", Consolas, monospace; color: var(--xp-text); }
 
-.xp-sfx-log { margin-top: 14px; border-top: 1px solid var(--border-color, var(--color-v-e6ebf2)); padding-top: 12px; }
+.xp-sfx-log { margin-top: 14px; border-top: 1px solid var(--border-color, var(--color-v-eceae6)); padding-top: 12px; }
 .xp-sfx-log-title { font-size: 11px; letter-spacing: .1em; color: var(--xp-text); margin-bottom: 8px; }
 .xp-sfx-line {
   display: flex; gap: 9px; align-items: baseline;
@@ -125,11 +125,11 @@
   animation: xp-sfx-in .28s ease both;
   word-break: break-all;
 }
-.xp-sfx-line:first-child { color: var(--text-primary, var(--color-v-1a2436)); font-weight: 600; }
-.xp-sfx-line[data-kind="engine"] .xp-sfx-kind { color: var(--color-v-2a9d8f); }
+.xp-sfx-line:first-child { color: var(--text-primary, var(--color-v-27231f)); font-weight: 600; }
+.xp-sfx-line[data-kind="engine"] .xp-sfx-kind { color: var(--color-v-1aa075); }
 .xp-sfx-line[data-kind="file"] .xp-sfx-kind { color: var(--xp-blue); }
 .xp-sfx-line[data-kind="stage"] .xp-sfx-kind { color: var(--color-metal-gold-bright); }
-.xp-sfx-line[data-kind="done"] .xp-sfx-kind { color: var(--color-v-2a9d8f); }
+.xp-sfx-line[data-kind="done"] .xp-sfx-kind { color: var(--color-v-1aa075); }
 .xp-sfx-kind { flex: 0 0 46px; font-size: 10px; opacity: .85; }
 .xp-sfx-time { flex: 0 0 58px; text-align: right; opacity: .6; }
 @keyframes xp-sfx-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -138,19 +138,19 @@
 .xp-sfx-file {
   font: 11px/1.6 "JetBrains Mono", Consolas, monospace;
   color: var(--xp-text);
-  background: var(--bg-page, var(--color-v-f2f5fa));
-  border: 1px solid var(--border-color, var(--color-v-e2e8f1));
+  background: var(--bg-page, var(--color-v-f7f5f1));
+  border: 1px solid var(--border-color, var(--color-v-e9e7e3));
   border-radius: 6px; padding: 2px 8px; max-width: 100%; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap;
   transition: border-color .3s ease, color .3s ease;
 }
-.xp-sfx-file.is-active { border-color: var(--color-v-4f8fe0); color: var(--color-v-2f6ec4); }
+.xp-sfx-file.is-active { border-color: var(--color-v-ee610f); color: var(--color-v-bb4c0c); }
 .xp-sfx-note { margin-top: 12px; font-size: 11px; color: var(--xp-text); opacity: .8; }
 
 .xp-scanfx.is-finished .xp-sfx-beam,
 .xp-scanfx.is-finished .xp-sfx-codeflow,
 .xp-scanfx.is-finished .xp-sfx-particles { opacity: 0; transition: opacity .6s ease; }
-.xp-scanfx.is-finished .xp-sfx-screen { border-color: var(--color-v-f42e96660); }
+.xp-scanfx.is-finished .xp-sfx-screen { border-color: var(--color-v-rgba-23d9a0-50); }
 
 /* 系统要求减弱动效：全部装饰停掉，进度文字照常更新 */
 .xp-scanfx.is-reduced .xp-sfx-codeflow i,

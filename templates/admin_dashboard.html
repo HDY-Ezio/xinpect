@@ -4,10 +4,10 @@
 <div style="max-width:1200px;margin:0 auto;padding:24px 16px;">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
     <div>
-      <h1 style="font-size:24px;font-weight:700;color:var(--color-v-1a1a1a);">煋鉴平台看板</h1>
-      <p style="font-size:13px;color:var(--color-v-888888);margin-top:4px;">实时扫描数据与质量概览</p>
+      <h1 style="font-size:24px;font-weight:700;color:var(--color-v-1d1915);">煋鉴平台看板</h1>
+      <p style="font-size:13px;color:var(--color-v-8b8884);margin-top:4px;">实时扫描数据与质量概览</p>
     </div>
-    <select id="daysRange" onchange="loadStats()" style="padding:6px 12px;border:1px solid var(--color-v-dddddd);border-radius:6px;font-size:13px;">
+    <select id="daysRange" onchange="loadStats()" style="padding:6px 12px;border:1px solid var(--color-v-dfddd9);border-radius:6px;font-size:13px;">
       <option value="7">最近7天</option>
       <option value="30" selected>最近30天</option>
       <option value="90">最近90天</option>
@@ -16,57 +16,57 @@
 
   <!-- KPI Cards -->
   <div class="grid-4" style="gap:16px;margin-bottom:24px;">
-    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-f348c9372);">
-      <div style="font-size:13px;color:var(--color-v-888888);">总扫描次数</div>
-      <div id="kpi-total" style="font-size:28px;font-weight:700;color:var(--color-v-1a3a5c);margin-top:4px;">-</div>
+    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-rgba-2b2622-08);">
+      <div style="font-size:13px;color:var(--color-v-8b8884);">总扫描次数</div>
+      <div id="kpi-total" style="font-size:28px;font-weight:700;color:var(--color-v-3c3834);margin-top:4px;">-</div>
     </div>
-    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-f348c9372);">
-      <div style="font-size:13px;color:var(--color-v-888888);">今日扫描</div>
-      <div id="kpi-today" style="font-size:28px;font-weight:700;color: var(--color-success);margin-top:4px;">-</div>
+    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-rgba-2b2622-08);">
+      <div style="font-size:13px;color:var(--color-v-8b8884);">今日扫描</div>
+      <div id="kpi-today" style="font-size:28px;font-weight:700;color: var(--color-success-ink);margin-top:4px;">-</div>
     </div>
-    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-f348c9372);">
-      <div style="font-size:13px;color:var(--color-v-888888);">活跃用户数</div>
+    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-rgba-2b2622-08);">
+      <div style="font-size:13px;color:var(--color-v-8b8884);">活跃用户数</div>
       <div id="kpi-users" style="font-size:28px;font-weight:700;color: var(--color-info);margin-top:4px;">-</div>
     </div>
-    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-f348c9372);">
-      <div style="font-size:13px;color:var(--color-v-888888);">平均得分</div>
-      <div id="kpi-avg" style="font-size:28px;font-weight:700;color:var(--color-v-9c27b0);margin-top:4px;">-</div>
+    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-rgba-2b2622-08);">
+      <div style="font-size:13px;color:var(--color-v-8b8884);">平均得分</div>
+      <div id="kpi-avg" style="font-size:28px;font-weight:700;color:var(--color-v-aa3a1e);margin-top:4px;">-</div>
     </div>
   </div>
 
   <!-- Charts Row 1 -->
   <div class="grid-2-1" style="gap:16px;margin-bottom:16px;">
-    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-f348c9372);">
-      <div style="font-size:14px;font-weight:600;color:var(--color-v-333333);margin-bottom:12px;">质量趋势</div>
+    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-rgba-2b2622-08);">
+      <div style="font-size:14px;font-weight:600;color:var(--color-v-36322e);margin-bottom:12px;">质量趋势</div>
       <canvas id="trendChart" height="220"></canvas>
     </div>
-    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-f348c9372);">
-      <div style="font-size:14px;font-weight:600;color:var(--color-v-333333);margin-bottom:12px;">等级分布</div>
+    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-rgba-2b2622-08);">
+      <div style="font-size:14px;font-weight:600;color:var(--color-v-36322e);margin-bottom:12px;">等级分布</div>
       <canvas id="gradeChart" height="220"></canvas>
     </div>
   </div>
 
   <!-- Charts Row 2 -->
   <div class="grid-2" style="gap:16px;margin-bottom:16px;">
-    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-f348c9372);">
-      <div style="font-size:14px;font-weight:600;color:var(--color-v-333333);margin-bottom:12px;">扫描来源</div>
+    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-rgba-2b2622-08);">
+      <div style="font-size:14px;font-weight:600;color:var(--color-v-36322e);margin-bottom:12px;">扫描来源</div>
       <canvas id="sourceChart" height="220"></canvas>
     </div>
-    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-f348c9372);">
-      <div style="font-size:14px;font-weight:600;color:var(--color-v-333333);margin-bottom:12px;">编程语言 TOP 10</div>
+    <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-rgba-2b2622-08);">
+      <div style="font-size:14px;font-weight:600;color:var(--color-v-36322e);margin-bottom:12px;">编程语言 TOP 10</div>
       <canvas id="langChart" height="220"></canvas>
     </div>
   </div>
 
   <!-- Top Users -->
-  <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-f348c9372);">
-    <div style="font-size:14px;font-weight:600;color:var(--color-v-333333);margin-bottom:12px;">活跃用户 TOP 5</div>
+  <div style="background:var(--color-bg-primary);border-radius:12px;padding:20px;box-shadow:0 1px 3px var(--color-v-rgba-2b2622-08);">
+    <div style="font-size:14px;font-weight:600;color:var(--color-v-36322e);margin-bottom:12px;">活跃用户 TOP 5</div>
     <table style="width:100%;border-collapse:collapse;font-size:13px;">
-      <thead><tr style="border-bottom:1px solid var(--color-v-eeeeee);text-align:left;">
-        <th style="padding:8px 0;color:var(--color-v-888888);">排名</th>
-        <th style="padding:8px 0;color:var(--color-v-888888);">用户</th>
-        <th style="padding:8px 0;color:var(--color-v-888888);">扫描次数</th>
-        <th style="padding:8px 0;color:var(--color-v-888888);">平均得分</th>
+      <thead><tr style="border-bottom:1px solid var(--color-v-f0eeea);text-align:left;">
+        <th style="padding:8px 0;color:var(--color-v-8b8884);">排名</th>
+        <th style="padding:8px 0;color:var(--color-v-8b8884);">用户</th>
+        <th style="padding:8px 0;color:var(--color-v-8b8884);">扫描次数</th>
+        <th style="padding:8px 0;color:var(--color-v-8b8884);">平均得分</th>
       </tr></thead>
       <tbody id="userTable"></tbody>
     </table>
@@ -95,8 +95,8 @@ function loadStats() {
                 data: {
                     labels: data.trend.map(function(t) { return t.date.slice(5); }),
                     datasets: [
-                        { label: '平均得分', data: data.trend.map(function(t) { return t.avg_score; }), borderColor: '#1A3A5C', backgroundColor: 'rgba(26,58,92,0.1)', fill: true, tension: 0.3, yAxisID: 'y' },
-                        { label: '扫描次数', data: data.trend.map(function(t) { return t.count; }), borderColor: '#2196F3', type: 'bar', backgroundColor: 'rgba(33,150,243,0.3)', yAxisID: 'y1', barPercentage: 0.4 }
+                        { label: '平均得分', data: data.trend.map(function(t) { return t.avg_score; }), borderColor: '#3C3834', backgroundColor: 'rgba(60,56,52,0.1)', fill: true, tension: 0.3, yAxisID: 'y' },
+                        { label: '扫描次数', data: data.trend.map(function(t) { return t.count; }), borderColor: '#F06819', type: 'bar', backgroundColor: 'rgba(240,104,25,0.3)', yAxisID: 'y1', barPercentage: 0.4 }
                     ]
                 },
                 options: { responsive: true, scales: { y: { min: 60, max: 100, position: 'left' }, y1: { position: 'right', grid: { drawOnChartArea: false }, beginAtZero: true } } }
@@ -104,12 +104,12 @@ function loadStats() {
 
             // Grade pie
             if (gradeChart) gradeChart.destroy();
-            var gradeColors = { S: '#1b8a4c', A: '#4CAF50', B: '#8BC34A', C: xpColor('--color-sev-medium'), D: '#f44336', '文件级': '#9E9E9E' };
+            var gradeColors = { S: '#168965', A: '#1DB081', B: '#21CB95', C: xpColor('--color-sev-medium'), D: '#E2574D', '文件级': '#A09E9A' };
             gradeChart = new Chart(document.getElementById('gradeChart'), {
                 type: 'doughnut',
                 data: {
                     labels: Object.keys(data.grades),
-                    datasets: [{ data: Object.values(data.grades), backgroundColor: Object.keys(data.grades).map(function(g) { return gradeColors[g] || '#ccc'; }) }]
+                    datasets: [{ data: Object.values(data.grades), backgroundColor: Object.keys(data.grades).map(function(g) { return gradeColors[g] || '#CECCC8'; }) }]
                 },
                 options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
             });
@@ -121,7 +121,7 @@ function loadStats() {
                 type: 'doughnut',
                 data: {
                     labels: Object.keys(data.sources).map(function(k) { return sourceLabels[k] || k; }),
-                    datasets: [{ data: Object.values(data.sources), backgroundColor: ['#1A3A5C', '#2196F3', '#9C27B0'] }]
+                    datasets: [{ data: Object.values(data.sources), backgroundColor: ['#3C3834', '#F06819', '#AA3A1E'] }]
                 },
                 options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
             });
@@ -132,7 +132,7 @@ function loadStats() {
                 type: 'bar',
                 data: {
                     labels: Object.keys(data.languages),
-                    datasets: [{ label: '扫描次数', data: Object.values(data.languages), backgroundColor: 'rgba(26,58,92,0.7)', borderRadius: 4 }]
+                    datasets: [{ label: '扫描次数', data: Object.values(data.languages), backgroundColor: 'rgba(60,56,52,0.7)', borderRadius: 4 }]
                 },
                 options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
             });
@@ -142,8 +142,8 @@ function loadStats() {
             tbody.innerHTML = '';
             data.top_users.forEach(function(u, i) {
                 var tr = document.createElement('tr');
-                tr.style.borderBottom = '1px solid #f5f5f5';
-                tr.innerHTML = '<td style="padding:10px 0;font-weight:600;color:var(--color-v-1a3a5c);">#' + (i+1) + '</td><td style="padding:10px 0;">' + u.email + '</td><td style="padding:10px 0;">' + u.scans + '</td><td style="padding:10px 0;">' + u.avg_score + '</td>';
+                tr.style.borderBottom = '1px solid #F7F5F1';
+                tr.innerHTML = '<td style="padding:10px 0;font-weight:600;color:var(--color-v-3c3834);">#' + (i+1) + '</td><td style="padding:10px 0;">' + u.email + '</td><td style="padding:10px 0;">' + u.scans + '</td><td style="padding:10px 0;">' + u.avg_score + '</td>';
                 tbody.appendChild(tr);
             });
         });

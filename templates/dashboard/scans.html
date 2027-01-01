@@ -8,28 +8,28 @@
 .diff-inline td { padding: 4px 0 16px !important; }
 .diff-summary-bar {
     display:flex; gap:20px; flex-wrap:wrap; padding:14px 18px; border-radius:12px;
-    background:var(--bg-card,var(--color-bg-primary)); border:1px solid var(--border-color,var(--color-v-e2e8f0)); margin-bottom:12px;
+    background:var(--bg-card,var(--color-bg-primary)); border:1px solid var(--border-color,var(--color-v-e9e7e3)); margin-bottom:12px;
 }
 .diff-stat { text-align:center; min-width:70px; }
 .diff-stat .num { font-size:24px; font-weight:700; }
-.diff-stat .label { font-size:11px; color:var(--text-muted,var(--color-v-64748b)); margin-top:2px; }
+.diff-stat .label { font-size:11px; color:var(--text-muted,var(--color-v-76726e)); margin-top:2px; }
 .diff-stat.new .num { color: var(--color-danger); }
-.diff-stat.fixed .num { color: var(--color-success); }
-.diff-stat.remaining .num { color:var(--text-secondary,var(--color-v-475569)); }
-.diff-stat.score .num { color:var(--color-v-1a3a5c); }
+.diff-stat.fixed .num { color: var(--color-success-ink); }
+.diff-stat.remaining .num { color:var(--text-secondary,var(--color-v-57534f)); }
+.diff-stat.score .num { color:var(--color-v-3c3834); }
 
-.diff-issue { padding:6px 12px; border-radius:6px; margin-bottom:4px; font-size:12px; border-left:3px solid transparent; color:var(--text-secondary,var(--color-v-475569)); }
-.diff-issue.new-issue { background:var(--color-v-f818ea61f); border-left-color:var(--color-v-ef4444); }
-.diff-issue.fixed-issue { background:var(--color-v-f5855aecd); border-left-color:var(--color-v-22c55e); }
+.diff-issue { padding:6px 12px; border-radius:6px; margin-bottom:4px; font-size:12px; border-left:3px solid transparent; color:var(--text-secondary,var(--color-v-57534f)); }
+.diff-issue.new-issue { background:var(--color-v-rgba-e1544a-06); border-left-color:var(--color-v-e1544a); }
+.diff-issue.fixed-issue { background:var(--color-v-rgba-20c28f-06); border-left-color:var(--color-v-20c28f); }
 .diff-section-title { font-size:13px; font-weight:600; margin:10px 0 6px; }
 .diff-section-title.new-title { color: var(--color-danger); }
-.diff-section-title.fixed-title { color: var(--color-success); }
+.diff-section-title.fixed-title { color: var(--color-success-ink); }
 .compare-btn-sm {
-    padding:4px 10px; border-radius:6px; border:1px solid var(--border-color,var(--color-v-e2e8f0));
-    background:transparent; color:var(--text-secondary,var(--color-v-475569)); font-size:12px; cursor:pointer; transition:background-color .2s, color .2s, border-color .2s, box-shadow .2s, opacity .2s, transform .2s;
+    padding:4px 10px; border-radius:6px; border:1px solid var(--border-color,var(--color-v-e9e7e3));
+    background:transparent; color:var(--text-secondary,var(--color-v-57534f)); font-size:12px; cursor:pointer; transition:background-color .2s, color .2s, border-color .2s, box-shadow .2s, opacity .2s, transform .2s;
 }
-.compare-btn-sm:hover { border-color:var(--color-v-1a3a5c); color:var(--color-v-1a3a5c); }
-.compare-btn-sm.active { border-color:var(--color-v-1a3a5c); color:var(--color-v-1a3a5c); background:var(--color-metal-gold-tint-2); }
+.compare-btn-sm:hover { border-color:var(--color-v-3c3834); color:var(--color-v-3c3834); }
+.compare-btn-sm.active { border-color:var(--color-v-3c3834); color:var(--color-v-3c3834); background:var(--color-metal-gold-tint-2); }
 </style>
 {% endblock %}
 
@@ -130,19 +130,19 @@ function toggleDiff(scanId, btn) {
     row.style.display = 'table-row';
     if (content.dataset.loaded === 'true') return;
 
-    content.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-muted,var(--color-v-64748b));">加载中...</div>';
+    content.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-muted,var(--color-v-76726e));">加载中...</div>';
 
     fetch('/api/scan/' + scanId + '/prev')
         .then(function(r) { return r.json(); })
         .then(function(data) {
             if (!data.success) {
-                content.innerHTML = '<div style="padding:16px;color:var(--text-muted,var(--color-v-64748b));">' + (data.error || '无对比数据') + '</div>';
+                content.innerHTML = '<div style="padding:16px;color:var(--text-muted,var(--color-v-76726e));">' + (data.error || '无对比数据') + '</div>';
                 return;
             }
             // 修复 2026-10-27：后端无更早记录时返回 {success:true, message:'没有更早...'}，
             // 无 diff 字段，原代码 data.diff.summary 会抛 TypeError。改为优先展示 message。
             if (!data.diff) {
-                content.innerHTML = '<div style="padding:16px;color:var(--text-muted,var(--color-v-64748b));">' + (data.message || '无对比数据') + '</div>';
+                content.innerHTML = '<div style="padding:16px;color:var(--text-muted,var(--color-v-76726e));">' + (data.message || '无对比数据') + '</div>';
                 return;
             }
             var d = data.diff;
@@ -151,7 +151,7 @@ function toggleDiff(scanId, btn) {
             var scoreB = data.scan_b ? data.scan_b.score : '?';
             var scoreChange = s.score_change || 0;
             var arrow = scoreChange >= 0 ? '↑' : '↓';
-            var color = scoreChange >= 0 ? '#22c55e' : '#ef4444';
+            var color = scoreChange >= 0 ? '#20C28F' : '#E1544A';
             var sign = scoreChange > 0 ? '+' : '';
 
             var newCount = s.total_new || 0;
@@ -173,24 +173,24 @@ function toggleDiff(scanId, btn) {
                 newIssues.slice(0, 15).forEach(function(i) {
                     html += '<div class="diff-issue new-issue">' + (i.rule_id || i.check_id || '?') + ' — ' + i.file + ':' + i.line + ' ' + (i.title || '') + '</div>';
                 });
-                if (newIssues.length > 15) html += '<div style="font-size:11px;color:var(--text-muted,var(--color-v-64748b));padding:4px 12px;">还有 ' + (newIssues.length - 15) + ' 个...</div>';
+                if (newIssues.length > 15) html += '<div style="font-size:11px;color:var(--text-muted,var(--color-v-76726e));padding:4px 12px;">还有 ' + (newIssues.length - 15) + ' 个...</div>';
             }
             if (fixedIssues.length) {
                 html += '<div class="diff-section-title fixed-title">✅ 已修复 (' + fixedIssues.length + ')</div>';
                 fixedIssues.slice(0, 15).forEach(function(i) {
                     html += '<div class="diff-issue fixed-issue">' + (i.rule_id || i.check_id || '?') + ' — ' + i.file + ':' + i.line + ' ' + (i.title || '') + '</div>';
                 });
-                if (fixedIssues.length > 15) html += '<div style="font-size:11px;color:var(--text-muted,var(--color-v-64748b));padding:4px 12px;">还有 ' + (fixedIssues.length - 15) + ' 个...</div>';
+                if (fixedIssues.length > 15) html += '<div style="font-size:11px;color:var(--text-muted,var(--color-v-76726e));padding:4px 12px;">还有 ' + (fixedIssues.length - 15) + ' 个...</div>';
             }
             if (!newCount && !fixedCount) {
-                html += '<div style="padding:12px;color:var(--text-muted,var(--color-v-64748b));font-size:13px;">两次扫描结果一致，无新增或修复</div>';
+                html += '<div style="padding:12px;color:var(--text-muted,var(--color-v-76726e));font-size:13px;">两次扫描结果一致，无新增或修复</div>';
             }
 
             content.innerHTML = html;
             content.dataset.loaded = 'true';
         })
         .catch(function() {
-            content.innerHTML = '<div style="padding:16px;color:var(--text-muted,var(--color-v-64748b));">加载失败，请重试</div>';
+            content.innerHTML = '<div style="padding:16px;color:var(--text-muted,var(--color-v-76726e));">加载失败，请重试</div>';
         });
 }
 </script>

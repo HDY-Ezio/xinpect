@@ -1,15 +1,17 @@
 # -*- coding: utf-8 -*-
-"""金属色门禁（QA 6p）：全站不许再出现橙黄，只许走金/银令牌。
+"""金属色门禁（QA 6p）：2027-01-01 起改为禁冷色 / 纯白 / 纯黑，金属令牌必须存在且被用。
 
 为什么要有这条：
 2026-11-09 之前模板里有 206 处橙黄（Tailwind 默认色板抄来的），同一个意思
 五六种黄；换成金属色后如果不钉住，下次有人复制一段 AI 生成的样式就又回来了。
 
-判据：
-1. 模板与样式里出现色相 20-70、饱和 >=25%、明度 10%-85% 的颜色 → 判红。
-   tokens.css 除外：那里是令牌定义处，金属金本身就在这个色相区间。
-2. 引用 --color-v-<橙黄> 这种按值变量 → 判红（换成令牌，别再按色值抄）。
+判据（2027-01-01 随暖色板更新）：
+1. 模板与样式里出现冷色（蓝 > 红）、纯白 #FFFFFF、纯黑 #000000 → 判红。
+   tokens.css 除外：那里是令牌定义处。
+2. 引用 --color-v-<冷色> 这种按值变量 → 判红（换成令牌，别再按色值抄）。
 3. 金属令牌必须存在且真的被用（定义了没人用 = 死令牌，也是不整齐）。
+旧口径「全站不许出现橙黄」已作废：品牌主色 #E8590C、CTA #F03E3E、警示 #F59F00
+本身就是橙红系。
 """
 import colorsys
 import os
@@ -44,9 +46,20 @@ SEMANTIC_SEL = re.compile(
 
 
 def is_orange(rgb):
-    r, g, b = [v / 255 for v in rgb]
-    h, l, s = colorsys.rgb_to_hls(r, g, b)
-    return s >= 0.25 and 0.10 <= l <= 0.85 and 20 <= h * 360 <= 70
+    """2027-01-01 起语义反转：冷色（青蓝紫 190-300°）、纯白、纯黑判红。
+
+    函数名保留（多处调用与自检引用），语义已按新红线改为「禁用色」。
+    绿（#12B886 通过色）、琥珀（#F59F00 警示色）、橙红（品牌与 CTA）都是允许的暖色，
+    因此不能简单用「蓝 > 红」判冷——那会把绿色一并误伤。
+    近中性色（max-min < 12）不算冷色：暖灰与中性灰允许，银灰带蓝调会被色相抓到。
+    """
+    r, g, b = rgb
+    if (r, g, b) in ((255, 255, 255), (0, 0, 0)):
+        return True
+    if max(rgb) - min(rgb) < 12:
+        return False
+    h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+    return 190 <= h * 360 <= 300
 
 
 def hex_rgb(h):
@@ -96,15 +109,15 @@ def check(base=None):
         for lineno, line in enumerate(text.splitlines(), 1):
             for m in HEX.finditer(line):
                 if is_orange(hex_rgb(m.group(1))):
-                    errs.append('%s:%d 还有橙黄裸色 #%s'
+                    errs.append('%s:%d 还有冷色/纯白/纯黑裸色 #%s'
                                 % (rel, lineno, m.group(1)))
             for m in RGB.finditer(line):
                 if is_orange(tuple(int(x) for x in m.groups())):
-                    errs.append('%s:%d 还有橙黄 rgba(%s)'
+                    errs.append('%s:%d 还有冷色/纯白/纯黑 rgba(%s)'
                                 % (rel, lineno, m.group(0)[:24]))
             for m in VARREF.finditer(line):
                 if var_is_orange(m.group(1)):
-                    errs.append('%s:%d 又引用了按值橙黄变量 %s'
+                    errs.append('%s:%d 又引用了按值冷色变量 %s'
                                 % (rel, lineno, m.group(1)))
             # 讲含义的地方不许用金属色：严重度/状态/等级要还是红绿黄
             if 'metal-' in line and SEMANTIC_SEL.search(line):
@@ -187,23 +200,23 @@ def self_test():
     def m_hex(b):
         p = b / 'templates/x.html'
         p.write_text(CLEAN_HTML.replace('</style>',
-                                        '.x{color:#f59e0b}</style>'),
+                                        '.x{color:#1A2A44}</style>'),
                      encoding='utf-8')
-    case('模板里写 Tailwind 橙必须判红', m_hex, True)
+    case('模板里写深蓝必须判红', m_hex, True)
 
     def m_rgb(b):
         p = b / 'templates/x.html'
         p.write_text(CLEAN_HTML.replace('</style>',
-                                        '.x{background:rgba(251,191,36,.2)}'
+                                        '.x{background:rgba(26,42,68,.2)}'
                                         '</style>'), encoding='utf-8')
-    case('rgba 橙黄也要抓', m_rgb, True)
+    case('rgba 冷色也要抓', m_rgb, True)
 
     def m_var(b):
         p = b / 'static/css/style.css'
         p.write_text(p.read_text(encoding='utf-8')
-                     + '\n.v{color:var(--color-v-f59e0b)}\n',
+                     + '\n.v{color:var(--color-v-1a2a44)}\n',
                      encoding='utf-8')
-    case('回头引用按值橙黄变量必须判红', m_var, True)
+    case('回头引用按值冷色变量必须判红', m_var, True)
 
     def m_token(b):
         p = b / TOKENS
@@ -228,23 +241,23 @@ def self_test():
     def m_dark(b):
         p = b / 'templates/x.html'
         p.write_text(CLEAN_HTML.replace('</style>',
-                                        '.y{border-color:#FF8C00}</style>'),
+                                        '.y{border-color:#1A2A44}</style>'),
                      encoding='utf-8')
-    case('橙色边框也抓（不是只看文字）', m_dark, True)
+    case('冷色边框也抓（不是只看文字）', m_dark, True)
 
     def m_comment(b):
         p = b / 'templates/x.html'
         p.write_text(CLEAN_HTML.replace(
             '</style>',
-            '/* 以前这里抄的是 #FAAD14，已废 */\n'
-            '<!-- 另一种注释写法 #f59e0b -->\n'
+            '/* 以前这里抄的是 #1A2A44，已废 */\n'
+            '<!-- 另一种注释写法 #1A2A44 -->\n'
             '</style>'), encoding='utf-8')
     case('注释里提到的旧色值不算用法', m_comment, False)
 
     def m_after_comment(b):
         p = b / 'templates/x.html'
         p.write_text(CLEAN_HTML.replace('</style>',
-                                        '/* 说明 */ .z{color:#f59e0b}</style>'),
+                                        '/* 说明 */ .z{color:#1A2A44}</style>'),
                      encoding='utf-8')
     case('注释后面的真样式照样抓', m_after_comment, True)
 
@@ -288,8 +301,8 @@ def main():
         print('金属色门禁: %d 项不合格' % len(errs))
         return 1
     n = len(files())
-    print('配色门禁通过：%d 个模板/样式文件里没有橙黄裸色；'
-          '装饰走金/银，严重度/状态仍走红绿黄' % n)
+    print('配色门禁通过：%d 个模板/样式文件里没有冷色/纯白/纯黑裸色；'
+          '金属令牌在位，严重度/状态仍走语义色' % n)
     return 0
 
 

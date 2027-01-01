@@ -1,16 +1,17 @@
 /* 煋鉴官网冷光质感层 · 全站唯一一份（2026-11-08）
+   2027-01-01：冷光层改暖光层，颜色取 --color-warm-*；文件名保留（多处 <link> 与守卫按名引用）。
    颜色一律取 tokens.css，装饰只用藏青 / 白银蓝 / 冰蓝，不碰红橙土黄。
    动画只动 transform / opacity；持续动效只出现在门面氛围层，后台保持安静。
    进度数字仍只来自扫描器真实事件，本文件所有动画纯装饰，不表达进度。 */
 
 /* 1. 页面底：一层极淡冷光，不覆盖原有背景色 */
 body {
-  background-image: linear-gradient(180deg, var(--color-cool-page) 0%,
+  background-image: linear-gradient(180deg, var(--color-warm-page) 0%,
                                             var(--color-bg-primary) 340px);
 }
 
 /* 2. 导航下缘一道银蓝细光（inset 阴影不动布局、不破坏 sticky） */
-.navbar { box-shadow: inset 0 -1px 0 var(--color-cool-edge); }
+.navbar { box-shadow: inset 0 -1px 0 var(--color-warm-edge); }
 
 /* 3. 卡片：银蓝细边 + 淡冷光阴影；鼠标划过轻轻抬起 */
 .info-card, .card, .feature-card, .stat-card, .plan-card, .report-header {
@@ -23,14 +24,14 @@ body {
   box-shadow: var(--shadow-cool-raised);
 }
 .info-card, .card, .feature-card, .stat-card, .plan-card {
-  border-color: var(--color-cool-edge-soft);
+  border-color: var(--color-warm-edge-soft);
 }
 
 /* 4. 主按钮：悬停时一道冷白光掠过，只动 transform / opacity */
 .btn-primary { position: relative; overflow: hidden; }
 .btn-primary::after {
   content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
-  background: var(--color-cool-sheen);
+  background: var(--color-warm-sheen);
   transform: skewX(-20deg) translateX(0);
   opacity: 0; pointer-events: none;
   transition: transform 520ms ease, opacity 520ms ease;
@@ -46,19 +47,19 @@ body {
 .xp-ambient {
   position: absolute; left: 0; right: 0; top: 0; height: 340px;
   overflow: hidden; pointer-events: none; z-index: 0; border-radius: 16px;
-  background: linear-gradient(180deg, var(--color-cool-surface) 0%,
-                                      var(--color-cool-surface) 38%,
+  background: linear-gradient(180deg, var(--color-warm-surface) 0%,
+                                      var(--color-warm-surface) 38%,
                                       var(--color-bg-primary) 100%);
 }
 .xp-ambient-grid {
   position: absolute; inset: 0 0 88px 0;
-  background-image: linear-gradient(var(--color-cool-grid) 1px, transparent 1px),
-                    linear-gradient(90deg, var(--color-cool-grid) 1px, transparent 1px);
+  background-image: linear-gradient(var(--color-warm-grid) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--color-warm-grid) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 .xp-ambient-code i {
   position: absolute; left: 0; display: block; height: 1px;
-  background: linear-gradient(90deg, transparent, var(--color-cool-beam), transparent);
+  background: linear-gradient(90deg, transparent, var(--color-warm-beam), transparent);
   opacity: .5;
   animation: xp-sfx-flow 3.2s linear infinite;
 }
@@ -70,12 +71,12 @@ body {
 .xp-ambient-beam {
   --xp-travel: 340px;
   position: absolute; left: 0; right: 0; top: 0; height: 2px;
-  background: linear-gradient(90deg, transparent, var(--color-cool-beam), transparent);
+  background: linear-gradient(90deg, transparent, var(--color-warm-beam), transparent);
   animation: xp-sfx-beam 2.6s ease-in-out infinite alternate;
 }
 .xp-ambient-particles span {
   position: absolute; width: 3px; height: 3px; border-radius: 50%;
-  background: var(--color-cool-beam); opacity: .7;
+  background: var(--color-warm-beam); opacity: .7;
   animation: xp-sfx-float 4s ease-in-out infinite alternate;
 }
 .xp-ambient-particles span:nth-child(1) { left: 12%; top: 22%; animation-delay: .1s; }
@@ -89,8 +90,8 @@ body {
 .xp-ambient-banner {
   position: relative; height: 72px; margin-bottom: 20px;
   overflow: hidden; pointer-events: none; border-radius: 12px;
-  background: var(--color-cool-screen);
-  border: 1px solid var(--color-cool-edge-soft);
+  background: var(--color-warm-screen);
+  border: 1px solid var(--color-warm-edge-soft);
 }
 .xp-ambient-banner .xp-ambient-grid { opacity: .8; }
 .xp-ambient-banner .xp-ambient-beam { --xp-travel: 72px; }
@@ -98,7 +99,7 @@ body {
 .xp-ambient-banner .xp-ambient-note {
   position: absolute; left: 16px; bottom: 10px;
   font: 11px/1.4 var(--font-v-jetbrains-mono-64a8d5);
-  letter-spacing: .14em; color: var(--color-cool-beam); opacity: .85;
+  letter-spacing: .14em; color: var(--color-warm-beam); opacity: .85;
 }
 
 /* 7. 系统要求减弱动效：装饰全停，进度文字照常更新 */

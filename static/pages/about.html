@@ -12,32 +12,32 @@
 :root {
 
   /* === Brand & Primary === */
-  --primary: #3E5C8A;
-  --primary-light: #5B7CB0;
-  --primary-dark: #2D4A7C;
-  --primary-bg: #F2F6FC;
+  --primary: var(--color-v-9b3f0a);
+  --primary-light: var(--color-v-cf540d);
+  --primary-dark: var(--color-v-7f3408);
+  --primary-bg: var(--color-v-f8f5f1);
   --primary-rgb: 62, 92, 138;
 
   /* === Backgrounds === */
-  --bg: #F7F9FC;
-  --surface: #FFFFFF;
-  --surface-hover: #F4F8FD;
-  --surface-alt: #FAFCFE;
-  --surface-elevated: #EEF3F9;
-  --neutral-bg: #FAFAFA;
-  --neutral-bg-hover: #F3F4F6;
+  --bg: var(--color-v-fbf9f5);
+  --surface: var(--color-v-fffdf9);
+  --surface-hover: var(--color-v-f9f7f3);
+  --surface-alt: var(--color-v-fefcf8);
+  --surface-elevated: var(--color-v-f4f2ee);
+  --neutral-bg: var(--color-v-fcfaf6);
+  --neutral-bg-hover: var(--color-v-f6f4f0);
 
   /* === Borders === */
-  --border: #E4EAF2;
-  --border-light: #EDF2F8;
-  --border-neutral: #E5E7EB;
+  --border: var(--color-v-ebe9e5);
+  --border-light: var(--color-v-f3f1ed);
+  --border-neutral: var(--color-v-e9e7e3);
   --border-width: 1px;
   --border-width-accent: 4px;
 
   /* === Text === */
-  --text-primary: #1A2B4A;
-  --text-secondary: #52637A;
-  --text-muted: #64748B;
+  --text-primary: var(--color-v-2e2b27);
+  --text-secondary: var(--color-v-65615d);
+  --text-muted: var(--color-v-76726e);
 
   /* === Spacing === */
   --space-25: 1px;
@@ -87,9 +87,9 @@
   --radius-full: 9999px;
 
   /* === Shadows === */
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.06);
-  --shadow-md: 0 4px 12px rgba(0,0,0,0.06), 0 2px 4px rgba(0,0,0,0.04);
-  --shadow-lg: 0 10px 30px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.04);
+  --shadow-sm: 0 1px 3px var(--color-v-rgba-2b2622-04), 0 1px 2px var(--color-v-rgba-2b2622-06);
+  --shadow-md: 0 4px 12px var(--color-v-rgba-2b2622-06), 0 2px 4px var(--color-v-rgba-2b2622-04);
+  --shadow-lg: 0 10px 30px var(--color-v-rgba-2b2622-08), 0 4px 12px var(--color-v-rgba-2b2622-04);
 
   --container-max-width: 1200px;
 }
@@ -135,7 +135,7 @@ body { display: flex; flex-direction: column; }
 /* ========== Header ========== */
 .page-header {
   background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
-  color: white;
+  color: var(--color-text-inverse);
   padding: var(--space-600) var(--space-800);
   box-shadow: var(--shadow-md);
 }
@@ -151,14 +151,14 @@ body { display: flex; flex-direction: column; }
 .page-header .brand-logo {
   width: 44px;
   height: 44px;
-  background: rgba(255,255,255,0.2);
+  background: var(--color-v-rgba-fffdf9-20);
   border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: var(--font-2xl);
   backdrop-filter: blur(10px);
-  color: var(--color-cool-beam);
+  color: var(--color-warm-beam);
 }
 .page-header .brand-text h1 {
   font-size: var(--font-xl);
@@ -303,7 +303,7 @@ body { display: flex; flex-direction: column; }
   left: 50%;
   transform: translateX(-50%);
   background: var(--primary);
-  color: white;
+  color: var(--color-text-inverse);
   font-size: var(--font-xs);
   padding: var(--space-100) var(--space-300);
   border-radius: var(--radius-full);
@@ -339,7 +339,7 @@ body { display: flex; flex-direction: column; }
 }
 .pricing-card li::before {
   content: "✓ ";
-  color: var(--success);
+  color: var(--color-success-ink);
   font-weight: 600;
 }
 
@@ -347,7 +347,7 @@ body { display: flex; flex-direction: column; }
 .btn-primary {
   display: inline-block;
   background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
-  color: white;
+  color: var(--color-text-inverse);
   padding: var(--space-300) var(--space-600);
   border-radius: var(--radius-sm);
   font-size: var(--font-base);

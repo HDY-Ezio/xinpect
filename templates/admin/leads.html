@@ -8,7 +8,7 @@
 <div class="filter-bar" style="gap:24px;">
     <div class="filter-group"><label>累计：</label><b>{{ total }}</b> 条</div>
     <div class="filter-group"><label>今天：</label><b>{{ today }}</b> 条</div>
-    <div class="filter-group" style="color:var(--color-v-8a8a8a);font-size:13px;">来自价格页 / 官网的意向留言，按时间倒序，最多显示 500 条</div>
+    <div class="filter-group" style="color:var(--color-text-muted);font-size:13px;">来自价格页 / 官网的意向留言，按时间倒序，最多显示 500 条</div>
 </div>
 
 <div class="card">
@@ -34,7 +34,7 @@
                 <td>{{ r['created_at'] }}</td>
             </tr>
         {% else %}
-            <tr><td colspan="6" style="text-align:center;color:var(--color-v-8a8a8a);padding:28px;">还没有留资</td></tr>
+            <tr><td colspan="6" style="text-align:center;color:var(--color-text-muted);padding:28px;">还没有留资</td></tr>
         {% endfor %}
         </tbody>
     </table>

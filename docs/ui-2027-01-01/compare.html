@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>煋鉴官网 · 2027-01-01 换暖色板与 UI 优化前后对比</title>
+<style>
+  :root {
+    --brand: #E8590C; --brand-ink: #A63D06; --cta: #F03E3E; --cta-ink: #1A1411;
+    --ok: #12B886; --ok-ink: #0B7A5A; --warn: #F59F00; --warn-ink: #8A5A00;
+    --page: #FAF7F2; --card: #FFFDF9; --inset: #F2EBE0; --dark: #2B2622;
+    --text: #2B2622; --text-2: #5F554C; --muted: #6E6358; --border: #E6DDD0;
+  }
+  * { box-sizing: border-box; }
+  html, body { overflow-x: clip; }
+  body {
+    margin: 0; background: var(--page); color: var(--text);
+    font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    line-height: 1.7; font-size: 15px;
+  }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 48px 24px 96px; }
+  header { border-bottom: 1px solid var(--border); padding-bottom: 28px; margin-bottom: 40px; }
+  h1 { font-size: 32px; line-height: 1.3; margin: 0 0 12px; text-wrap: balance; }
+  .lede { color: var(--text-2); margin: 0; max-width: 900px; }
+  h2 { font-size: 22px; margin: 56px 0 16px; padding-left: 12px; border-left: 4px solid var(--brand); }
+  h3 { font-size: 17px; margin: 32px 0 12px; }
+  p { margin: 0 0 12px; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 20px 0 8px; }
+  .sw { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .sw i { display: block; height: 56px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 10px; }
+  .sw b { display: block; font-size: 14px; }
+  .sw span { display: block; font-size: 12.5px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; }
+  .sw em { display: block; font-style: normal; font-size: 12.5px; color: var(--text-2); margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin: 16px 0 24px; }
+  th { background: var(--inset); text-align: left; font-size: 13.5px; padding: 12px 14px; color: var(--text-2); border-bottom: 1px solid var(--border); }
+  td { padding: 12px 14px; font-size: 13.5px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: var(--inset); padding: 2px 6px; border-radius: 6px; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 12px; }
+  .shot { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .shot figcaption { padding: 10px 14px; font-size: 13px; color: var(--text-2); border-bottom: 1px solid var(--border); background: var(--inset); }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot .scroll { max-height: 760px; overflow-y: auto; }
+  .mobile { display: grid; grid-template-columns: repeat(2, minmax(0, 320px)); gap: 16px; }
+  .note { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--brand); border-radius: 12px; padding: 16px 20px; margin: 16px 0; }
+  .note.warn { border-left-color: var(--warn); }
+  .ok { color: var(--ok-ink); font-weight: 600; }
+  .bad { color: #C92A2A; font-weight: 600; }
+  @media (max-width: 900px) {
+    .pair { grid-template-columns: minmax(0, 1fr); }
+    .mobile { grid-template-columns: minmax(0, 1fr); }
+    h1 { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>煋鉴官网 · 2027-01-01 换暖色板与 UI 优化前后对比</h1>
+  <p class="lede">
+    品牌主色 <code>#E8590C</code>、CTA <code>#F03E3E</code>、通过 <code>#12B886</code>、警示 <code>#F59F00</code>、
+    浅底 <code>#FAF7F2</code>、深底 <code>#2B2622</code>；深蓝 <code>#1A2A44</code>、藏青、纯黑、纯白、银灰全部退出。
+    截图由本地预览服务渲染（桌面 1440×3000、移动 390×844），左为改动前（HEAD 快照），右为改动后。
+  </p>
+</header>
+
+<h2>一、新色板</h2>
+<div class="swatches">
+  <div class="sw"><i style="background:#E8590C"></i><b>品牌主色</b><span>#E8590C</span><em>描边 / 图标 / 强调</em></div>
+  <div class="sw"><i style="background:#A63D06"></i><b>品牌深档</b><span>#A63D06</span><em>浅底文字 6.0:1</em></div>
+  <div class="sw"><i style="background:#F03E3E"></i><b>CTA 朱红</b><span>#F03E3E</span><em>配暖墨字 #1A1411</em></div>
+  <div class="sw"><i style="background:#12B886"></i><b>通过 / 健康</b><span>#12B886</span><em>文字用 #0B7A5A</em></div>
+  <div class="sw"><i style="background:#F59F00"></i><b>警示琥珀</b><span>#F59F00</span><em>文字用 #8A5A00</em></div>
+  <div class="sw"><i style="background:#FAF7F2"></i><b>浅底暖米白</b><span>#FAF7F2</span><em>页面底色</em></div>
+  <div class="sw"><i style="background:#FFFDF9"></i><b>卡片暖白</b><span>#FFFDF9</span><em>不用纯白</em></div>
+  <div class="sw"><i style="background:#F2EBE0"></i><b>内嵌</b><span>#F2EBE0</span><em>表头 / 代码块</em></div>
+  <div class="sw"><i style="background:#2B2622"></i><b>深底暖炭</b><span>#2B2622</span><em>导航 / 页脚 / 英雄区</em></div>
+  <div class="sw"><i style="background:#2B2622"></i><b>正文主色</b><span>#2B2622</span><em>对浅底 14:1</em></div>
+</div>
+
+<h2>二、旧色 → 新色对照</h2>
+<table>
+  <thead><tr><th>旧（已停用）</th><th>新</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>藏青 <code>#1A2B4A</code>、深压 <code>#0f1f38</code></td><td>暖炭 <code>#2B2622</code></td><td>深底与正文主色；深底面 <code>#352F2A</code></td></tr>
+    <tr><td>白银蓝 <code>#3E5C8A</code>、悬停 <code>#2D4A7C</code></td><td>品牌深档 <code>#A63D06</code> / <code>#8F3505</code></td><td>浅底品牌文字与深档填充；亮色 <code>#E8590C</code> 只做描边与图标</td></tr>
+    <tr><td>冷白 <code>#F1F5FA</code> / <code>#FFFFFF</code> / <code>#E9EEF6</code></td><td><code>#FAF7F2</code> / <code>#FFFDF9</code> / <code>#F2EBE0</code></td><td>全站不再出现纯白</td></tr>
+    <tr><td>冷灰 slate <code>#64748B</code> <code>#475569</code> <code>#E2E8F0</code></td><td>暖灰 <code>#76726E</code> <code>#74716D</code> <code>#E9E7E3</code></td><td>保相对亮度换暖色相，对比度关系不变</td></tr>
+    <tr><td>银灰 <code>#7C8AA0</code> / <code>#C9D6E6</code></td><td><code>#8A8178</code> / <code>#D9CFC2</code></td><td><code>--color-metal-silver*</code> 名字保留、值改暖</td></tr>
+    <tr><td>中性黑 / 藏青投影</td><td>暖炭 <code>rgba(43,38,34,α)</code></td><td>投影不再发冷发脏</td></tr>
+    <tr><td>冷光层 <code>--color-cool-*</code></td><td>暖光层 <code>--color-warm-*</code></td><td>旧名保留为别名，值指向暖色</td></tr>
+  </tbody>
+</table>
+
+<h2>三、UI 优化清单</h2>
+<table>
+  <thead><tr><th>页面</th><th>改动</th></tr></thead>
+  <tbody>
+    <tr><td>首页</td><td>删掉渲染成空条的 <code>&lt;section class="stats"&gt;</code>；主 CTA 改朱红 + 暖墨字；眉标色改 <code>--color-warm-beam</code>；次级按钮改暖炭</td></tr>
+    <tr><td>定价页</td><td>团队版卡片从网格外并入 <code>.recharge-plans</code>；6 张卡改三列两行、移动端单列；能力对照表加横滑容器</td></tr>
+    <tr><td>上传页</td><td>主扫描按钮改朱红 CTA + 暖墨字、3D 底边改深红；<code>transition: all</code> 改成列明属性</td></tr>
+    <tr><td>报告页</td><td>浅底次要文字统一走 <code>--color-text-on-subtle</code>；复制 / 徽章类按钮改暖墨字；深底徽章字改 <code>--color-dark-text</code>；修掉两处历史上从未定义的 <code>--color-v-*</code> 引用</td></tr>
+    <tr><td>dashboard</td><td>深底侧栏悬停字改回反白；表格加隔行底色；公告 / 状态类文字走深档语义色；图表走 <code>--chart-1..9</code></td></tr>
+    <tr><td>全站</td><td>主 CTA 统一朱红 + 暖墨字；卡片悬停描边改品牌橙；导航实心按钮改 CTA；深底上误用的暖墨全部改回反白</td></tr>
+  </tbody>
+</table>
+<div class="note">
+  信息架构、文案、业务流程与数字口径（2740 全量、1415 / 1292 / 123 / 0）<b>一行未改</b>。
+</div>
+
+<h2>四、桌面端前后对比</h2>
+
+<h3>首页</h3>
+<div class="pair">
+  <figure class="shot"><figcaption>改动前</figcaption><div class="scroll"><img src="before/index-desktop.png" alt="首页改动前"></div></figure>
+  <figure class="shot"><figcaption>改动后</figcaption><div class="scroll"><img src="after/index-desktop.png" alt="首页改动后"></div></figure>
+</div>
+
+<h3>定价页</h3>
+<div class="pair">
+  <figure class="shot"><figcaption>改动前（团队版卡片掉在网格外面）</figcaption><div class="scroll"><img src="before/pricing-desktop.png" alt="定价页改动前"></div></figure>
+  <figure class="shot"><figcaption>改动后（六卡三列两行）</figcaption><div class="scroll"><img src="after/pricing-desktop.png" alt="定价页改动后"></div></figure>
+</div>
+
+<h3>上传页</h3>
+<div class="pair">
+  <figure class="shot"><figcaption>改动前</figcaption><div class="scroll"><img src="before/upload-desktop.png" alt="上传页改动前"></div></figure>
+  <figure class="shot"><figcaption>改动后</figcaption><div class="scroll"><img src="after/upload-desktop.png" alt="上传页改动后"></div></figure>
+</div>
+
+<h3>报告页</h3>
+<div class="pair">
+  <figure class="shot"><figcaption>改动前</figcaption><div class="scroll"><img src="before/report-desktop.png" alt="报告页改动前"></div></figure>
+  <figure class="shot"><figcaption>改动后</figcaption><div class="scroll"><img src="after/report-desktop.png" alt="报告页改动后"></div></figure>
+</div>
+
+<h3>dashboard · 概览</h3>
+<div class="pair">
+  <figure class="shot"><figcaption>改动前</figcaption><div class="scroll"><img src="before/dashboard-overview-desktop.png" alt="dashboard 概览改动前"></div></figure>
+  <figure class="shot"><figcaption>改动后</figcaption><div class="scroll"><img src="after/dashboard-overview-desktop.png" alt="dashboard 概览改动后"></div></figure>
+</div>
+
+<h3>dashboard · 检测记录</h3>
+<div class="pair">
+  <figure class="shot"><figcaption>改动前</figcaption><div class="scroll"><img src="before/dashboard-scans-desktop.png" alt="dashboard 检测记录改动前"></div></figure>
+  <figure class="shot"><figcaption>改动后</figcaption><div class="scroll"><img src="after/dashboard-scans-desktop.png" alt="dashboard 检测记录改动后"></div></figure>
+</div>
+
+<h3>试扫页与报告样例（配色范围内，一并留档）</h3>
+<div class="pair">
+  <figure class="shot"><figcaption>试扫页 · 改动前</figcaption><div class="scroll"><img src="before/try-desktop.png" alt="试扫页改动前"></div></figure>
+  <figure class="shot"><figcaption>试扫页 · 改动后</figcaption><div class="scroll"><img src="after/try-desktop.png" alt="试扫页改动后"></div></figure>
+</div>
+<div class="pair">
+  <figure class="shot"><figcaption>报告样例 · 改动前</figcaption><div class="scroll"><img src="before/sample-report-desktop.png" alt="报告样例改动前"></div></figure>
+  <figure class="shot"><figcaption>报告样例 · 改动后</figcaption><div class="scroll"><img src="after/sample-report-desktop.png" alt="报告样例改动后"></div></figure>
+</div>
+
+<h2>五、移动端前后对比（390×844）</h2>
+<div class="mobile">
+  <figure class="shot"><figcaption>首页 · 改动前</figcaption><img src="before/index-mobile.png" alt="首页移动端改动前"></figure>
+  <figure class="shot"><figcaption>首页 · 改动后</figcaption><img src="after/index-mobile.png" alt="首页移动端改动后"></figure>
+  <figure class="shot"><figcaption>定价页 · 改动前</figcaption><img src="before/pricing-mobile.png" alt="定价页移动端改动前"></figure>
+  <figure class="shot"><figcaption>定价页 · 改动后</figcaption><img src="after/pricing-mobile.png" alt="定价页移动端改动后"></figure>
+  <figure class="shot"><figcaption>上传页 · 改动前</figcaption><img src="before/upload-mobile.png" alt="上传页移动端改动前"></figure>
+  <figure class="shot"><figcaption>上传页 · 改动后</figcaption><img src="after/upload-mobile.png" alt="上传页移动端改动后"></figure>
+  <figure class="shot"><figcaption>报告页 · 改动前</figcaption><img src="before/report-mobile.png" alt="报告页移动端改动前"></figure>
+  <figure class="shot"><figcaption>报告页 · 改动后</figcaption><img src="after/report-mobile.png" alt="报告页移动端改动后"></figure>
+  <figure class="shot"><figcaption>dashboard · 改动前</figcaption><img src="before/dashboard-overview-mobile.png" alt="dashboard 移动端改动前"></figure>
+  <figure class="shot"><figcaption>dashboard · 改动后</figcaption><img src="after/dashboard-overview-mobile.png" alt="dashboard 移动端改动后"></figure>
+</div>
+
+<h2>六、验证结果</h2>
+<table>
+  <thead><tr><th>检查</th><th>结果</th></tr></thead>
+  <tbody>
+    <tr><td><code>tests/verify_hallmark_floor.py</code>（静态 + 本地三页 lint）</td><td><span class="ok">74 / 74 通过</span>；门禁 10a / 34 / 40 / 48 / 30a / 63 / F3 / F21 在 index / try / pricing 上命中数均为 0</td></tr>
+    <tr><td><code>scripts/validate_frontend.py</code></td><td>硬编码样式 <span class="ok">PASS（0 警告）</span>、Jinja2 完整性 <span class="ok">PASS</span>；JS 语法 3 个 FAIL 与改动前完全一致（<code>blog_post</code> / <code>index</code> / <code>seo_detect</code> 的模板内 Jinja 误报）</td></tr>
+    <tr><td><code>scripts/validate_js_syntax.py</code></td><td>5 个 FAIL 与改动前完全一致（<code>blog_post</code> / <code>index</code> / <code>report</code> / <code>seo_detect</code> / <code>try</code>），无新增</td></tr>
+    <tr><td><code>tests/test_mobile_responsive.py</code></td><td><span class="ok">4 passed</span>（含徽章对比度：<code>--color-v-f46b78eeb</code> vs <code>--color-grade-*</code>）</td></tr>
+    <tr><td><code>tests/verify_metal_palette.py</code>（已按新红线同步）</td><td><span class="ok">通过</span>；自检 13 / 13</td></tr>
+    <tr><td><code>tests/verify_cool_palette.py</code>（已按新红线同步）</td><td>静态部分<span class="ok">通过</span>；真渲染检查因沙箱无 playwright 判红（环境限制）</td></tr>
+    <tr><td><code>tests/verify_site_consistency.py</code>（已按新红线同步）</td><td>S5 装饰色<span class="ok">通过</span>；S8 服务身份、S10 playwright 因环境判红</td></tr>
+    <tr><td>禁用色扫描（纯白 / 纯黑 / 冷色 / 银灰）</td><td><span class="ok">0 命中</span>（templates + static 全量）</td></tr>
+    <tr><td>裸颜色字面量（CSS 与模板 style / &lt;style&gt;）</td><td><span class="ok">0 命中</span>（改动前 267 处）</td></tr>
+    <tr><td>对比度（gate 40 近似复刻，同选择器 color + background）</td><td><span class="ok">0 命中</span>（改动前 28 处）</td></tr>
+  </tbody>
+</table>
+
+<div class="note warn">
+  <b>未替换的例外</b>：SVG 的 <code>fill="#xxx"</code> 属性与 canvas / Chart.js 颜色无法用 <code>var()</code>，保留字面量但值已换暖；
+  根目录 <code>index.html</code> / <code>base.html</code> / <code>overview.html</code> 是未被 Flask 渲染的历史副本，未改；
+  <code>static/css/cool-fx.css</code> 文件名保留（多处 <code>&lt;link&gt;</code> 与守卫按名引用），内容已改暖光 token；
+  交付文件指纹 <code>scripts/site_files_baseline.json</code> 未重签（属上线动作）。
+</div>
+
+</div>
+</body>
+</html>

@@ -1,8 +1,8 @@
 /* 全站统一导航（2026-11-22）
  *
  * 治的是什么：站里同时存在三套导航 ——
- *   首页 .nav            rgba(12,28,52,.97)，9 项，带「能力 / 语言」定位点
- *   base.html .navbar    #1A2B4A 覆盖，11 项，带「首页 / 技术白皮书 / 快速体验」
+ *   首页 .nav            var(--color-v-rgba-1f1b17-97)，9 项，带「能力 / 语言」定位点
+ *   base.html .navbar    var(--color-v-2e2b27) 覆盖，11 项，带「首页 / 技术白皮书 / 快速体验」
  *   静态页 .site-nav     又一套
  * 同理，导航项也是各写各的：首页跳到定价页，导航项就少两项、定位点也点不动，
  * 客户原话是「我到底点的是哪个」。
@@ -125,14 +125,15 @@
   background: var(--color-nav-item-hover);
   text-decoration: none;
 }
+/* 主 CTA：朱红 #F03E3E + 暖墨字（4.75:1）。悬停只做位移与光晕，底色不变以守住对比度 */
 .xp-nav-solid {
-  color: var(--color-text-inverse);
-  background: var(--color-accent-steel);
-  border: 1px solid var(--color-accent-steel);
+  color: var(--color-cta-ink);
+  background: var(--color-cta);
+  border: 1px solid var(--color-cta);
 }
 .xp-nav-solid:hover {
-  background: var(--color-accent-steel-hover);
-  border-color: var(--color-accent-steel-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px var(--color-cta-alpha-30);
   text-decoration: none;
 }
 

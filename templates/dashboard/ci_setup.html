@@ -6,8 +6,8 @@
 <style>
     /* 页面头部 */
     .ci-hero {
-        background: linear-gradient(135deg, var(--color-bg-primary) 0%, var(--color-v-f8fafc) 100%);
-        border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+        background: linear-gradient(135deg, var(--color-bg-primary) 0%, var(--color-v-fcfaf6) 100%);
+        border: 1px solid var(--border-color, var(--color-v-e9e7e3));
         border-radius: 16px;
         padding: 32px;
         margin-bottom: 24px;
@@ -41,14 +41,14 @@
         color: var(--text-secondary, var(--color-text-secondary));
     }
     .ci-hero .platform-badge.active {
-        background: var(--color-metal-gold-tint-2); border-color: var(--color-v-fb2af6f0a);
-        color: var(--color-v-1a3a5c);
+        background: var(--color-metal-gold-tint-2); border-color: var(--color-v-rgba-3c3834-30);
+        color: var(--color-v-3c3834);
     }
 
     /* 设置面板 */
     .settings-panel {
         background: var(--bg-card, var(--color-bg-primary));
-        border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+        border: 1px solid var(--border-color, var(--color-v-e9e7e3));
         border-radius: 12px;
         padding: 24px;
         margin-bottom: 20px;
@@ -70,12 +70,12 @@
     .form-select, .form-input, .form-textarea {
         width: 100%; padding: 10px 14px;
         background: var(--bg-primary, var(--color-bg-primary));
-        border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+        border: 1px solid var(--border-color, var(--color-v-e9e7e3));
         border-radius: 8px; color: var(--text-primary, var(--color-bg-secondary));
         font-size: 14px; outline: none; transition: border-color .2s;
     }
     .form-select:focus, .form-input:focus, .form-textarea:focus {
-        border-color: var(--accent-steel, var(--color-v-1a3a5c));
+        border-color: var(--accent-steel, var(--color-v-3c3834));
     }
     .form-textarea { min-height: 80px; resize: vertical; font-family: monospace; font-size: 13px; }
 
@@ -83,35 +83,35 @@
     .mode-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
     @media (max-width: 768px) { .mode-cards { grid-template-columns: repeat(2, 1fr); } }
     .mode-card {
-        background: var(--bg-primary, var(--color-v-f8fafc));
-        border: 2px solid var(--border-color, var(--color-v-e2e8f0));
+        background: var(--bg-primary, var(--color-v-fcfaf6));
+        border: 2px solid var(--border-color, var(--color-v-e9e7e3));
         border-radius: 10px; padding: 16px; cursor: pointer;
         transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s, opacity .2s, transform .2s; text-align: center;
     }
-    .mode-card:hover { border-color: var(--color-v-f43dbcf94); }
-    .mode-card.selected { border-color: var(--accent-steel, var(--color-v-1a3a5c)); background: var(--color-v-fec9f9974); }
+    .mode-card:hover { border-color: var(--color-v-rgba-3c3834-40); }
+    .mode-card.selected { border-color: var(--accent-steel, var(--color-v-3c3834)); background: var(--color-v-rgba-3c3834-05); }
     .mode-card.disabled { opacity: .4; cursor: not-allowed; }
     .mode-card .mode-icon { font-size: 24px; margin-bottom: 6px; }
     .mode-card .mode-name { font-size: 14px; font-weight: 700; margin-bottom: 4px; color: var(--text-primary, var(--color-bg-secondary)); }
     .mode-card .mode-desc { font-size: 11px; color: var(--text-muted, var(--color-text-muted)); }
-    .mode-card .mode-engine { font-size: 10px; color: var(--accent-steel, var(--color-v-1a3a5c)); margin-top: 4px; }
-    .mode-card .mode-cost { font-size: 11px; color: var(--success, var(--color-v-22c55e)); margin-top: 2px; }
+    .mode-card .mode-engine { font-size: 10px; color: var(--accent-steel, var(--color-v-3c3834)); margin-top: 4px; }
+    .mode-card .mode-cost { font-size: 11px; color: var(--color-success-ink); margin-top: 2px; }
 
     /* 阈值滑块 */
     .threshold-row { display: flex; align-items: center; gap: 16px; }
     .threshold-slider {
         flex: 1; -webkit-appearance: none; appearance: none;
         height: 6px; border-radius: 3px;
-        background: var(--border-color, var(--color-v-e2e8f0)); outline: none;
+        background: var(--border-color, var(--color-v-e9e7e3)); outline: none;
     }
     .threshold-slider::-webkit-slider-thumb {
         -webkit-appearance: none; appearance: none;
         width: 20px; height: 20px; border-radius: 50%;
-        background: var(--accent-steel, var(--color-v-1a3a5c)); cursor: pointer;
+        background: var(--accent-steel, var(--color-v-3c3834)); cursor: pointer;
     }
     .threshold-value {
         min-width: 48px; text-align: center; font-size: 20px; font-weight: 800;
-        color: var(--accent-steel, var(--color-v-1a3a5c));
+        color: var(--accent-steel, var(--color-v-3c3834));
     }
 
     /* Toggle */
@@ -122,7 +122,7 @@
     .toggle-switch input { opacity: 0; width: 0; height: 0; }
     .toggle-slider {
         position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-        background: var(--border-color, var(--color-v-cbd5e1)); border-radius: 24px;
+        background: var(--border-color, var(--color-v-d6d4d0)); border-radius: 24px;
         transition: .3s;
     }
     .toggle-slider::before {
@@ -130,25 +130,25 @@
         width: 18px; height: 18px; left: 3px; bottom: 3px;
         background: var(--color-bg-primary); border-radius: 50%; transition: .3s;
     }
-    .toggle-switch input:checked + .toggle-slider { background: var(--accent-steel, var(--color-v-1a3a5c)); }
+    .toggle-switch input:checked + .toggle-slider { background: var(--accent-steel, var(--color-v-3c3834)); }
     .toggle-switch input:checked + .toggle-slider::before { transform: translateX(20px); }
 
     /* 保存按钮 */
     .save-btn {
         display: inline-flex; align-items: center; gap: 8px;
         padding: 12px 32px; border-radius: 10px; border: none;
-        background: var(--accent-steel, var(--color-v-1a3a5c)); color: var(--color-text-inverse);
+        background: var(--accent-steel, var(--color-v-3c3834)); color: var(--color-text-inverse);
         font-size: 14px; font-weight: 700; cursor: pointer;
         transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s, opacity .2s, transform .2s;
     }
-    .save-btn:hover { background: var(--color-v-e55a2b); transform: translateY(-1px); }
+    .save-btn:hover { background: var(--color-v-e35a50); transform: translateY(-1px); }
     .save-btn:active { transform: translateY(0); }
 
     /* API Key 列表 */
     .api-key-item {
         display: flex; align-items: center; justify-content: space-between;
-        padding: 12px 16px; background: var(--bg-primary, var(--color-v-f8fafc));
-        border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+        padding: 12px 16px; background: var(--bg-primary, var(--color-v-fcfaf6));
+        border: 1px solid var(--border-color, var(--color-v-e9e7e3));
         border-radius: 8px; margin-bottom: 8px;
     }
     .api-key-name { font-weight: 600; font-size: 14px; }
@@ -159,27 +159,27 @@
     .api-key-status {
         font-size: 11px; padding: 2px 8px; border-radius: 4px;
     }
-    .api-key-status.active { background: var(--color-v-fc38e33da); color: var(--success, var(--color-v-22c55e)); }
+    .api-key-status.active { background: var(--color-v-rgba-20c28f-10); color: var(--color-success-ink); }
     .api-key-status.inactive { background: var(--color-surface-inset); color: var(--text-muted, var(--color-text-muted)); }
 
     /* 代码块 */
     .code-block {
-        background: var(--bg-primary, var(--color-v-f1f5f9));
-        border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+        background: var(--bg-primary, var(--color-v-f6f4f0));
+        border: 1px solid var(--border-color, var(--color-v-e9e7e3));
         border-radius: 10px; padding: 16px; margin: 12px 0;
         font-family: var(--font-v-jetbrains-mono-0fd54f);
         font-size: 12px; line-height: 1.6;
         overflow-x: auto; white-space: pre;
-        color: var(--text-secondary, var(--color-v-475569));
+        color: var(--text-secondary, var(--color-v-57534f));
         position: relative;
     }
     .code-block .copy-btn {
         position: absolute; top: 8px; right: 8px;
-        padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+        padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-color, var(--color-v-e9e7e3));
         background: transparent; color: var(--text-muted, var(--color-text-muted));
         font-size: 11px; cursor: pointer; transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s, opacity .2s, transform .2s;
     }
-    .code-block .copy-btn:hover { border-color: var(--accent-steel, var(--color-v-1a3a5c)); color: var(--accent-steel, var(--color-v-1a3a5c)); }
+    .code-block .copy-btn:hover { border-color: var(--accent-steel, var(--color-v-3c3834)); color: var(--accent-steel, var(--color-v-3c3834)); }
 
     /* Toast */
     .toast {
@@ -190,23 +190,23 @@
         transition: background-color .3s, color .3s, border-color .3s, box-shadow .3s, opacity .3s, transform .3s; z-index: 9999;
     }
     .toast.show { transform: translateY(0); opacity: 1; }
-    .toast.success { background: var(--success, var(--color-v-22c55e)); color: var(--color-text-inverse); }
-    .toast.error { background: var(--danger, var(--color-v-ef4444)); color: var(--color-text-inverse); }
+    .toast.success { background: var(--success, var(--color-v-20c28f)); color: var(--color-cta-ink); }
+    .toast.error { background: var(--danger, var(--color-v-e1544a)); color: var(--color-text-inverse); }
 
     /* 积分显示 */
     .balance-display {
         display: inline-flex; align-items: center; gap: 6px;
         padding: 6px 14px; border-radius: 20px;
-        background: var(--color-metal-gold-tint-2); border: 1px solid var(--color-v-fd06ee2de);
-        font-size: 13px; font-weight: 600; color: var(--accent-steel, var(--color-v-1a3a5c));
+        background: var(--color-metal-gold-tint-2); border: 1px solid var(--color-v-rgba-3c3834-20);
+        font-size: 13px; font-weight: 600; color: var(--accent-steel, var(--color-v-3c3834));
     }
 
     /* 接入指南标签页 */
     .guide-tabs {
         display: flex; gap: 4px; margin-bottom: 20px;
-        background: var(--bg-primary, var(--color-v-f1f5f9));
+        background: var(--bg-primary, var(--color-v-f6f4f0));
         border-radius: 10px; padding: 4px;
-        border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+        border: 1px solid var(--border-color, var(--color-v-e9e7e3));
     }
     .guide-tab {
         flex: 1; padding: 10px 16px; border-radius: 8px; border: none;
@@ -216,7 +216,7 @@
     }
     .guide-tab:hover { color: var(--text-primary, var(--color-bg-secondary)); }
     .guide-tab.active {
-        background: var(--accent-steel, var(--color-v-1a3a5c)); color: var(--color-text-inverse);
+        background: var(--accent-steel, var(--color-v-3c3834)); color: var(--color-text-inverse);
     }
     .guide-content { display: none; }
     .guide-content.active { display: block; }
@@ -226,7 +226,7 @@
     .step-list li {
         counter-increment: step;
         position: relative; padding: 12px 0 12px 48px;
-        border-bottom: 1px solid var(--border-color, var(--color-v-e2e8f0));
+        border-bottom: 1px solid var(--border-color, var(--color-v-e9e7e3));
         font-size: 13px; color: var(--text-secondary, var(--color-text-secondary));
     }
     .step-list li:last-child { border-bottom: none; }
@@ -234,8 +234,8 @@
         content: counter(step);
         position: absolute; left: 0; top: 12px;
         width: 32px; height: 32px; border-radius: 50%;
-        background: var(--color-metal-gold-tint-2); border: 1px solid var(--color-v-fb2af6f0a);
-        color: var(--accent-steel, var(--color-v-1a3a5c));
+        background: var(--color-metal-gold-tint-2); border: 1px solid var(--color-v-rgba-3c3834-30);
+        color: var(--accent-steel, var(--color-v-3c3834));
         display: flex; align-items: center; justify-content: center;
         font-size: 14px; font-weight: 700;
     }
@@ -244,14 +244,14 @@
     /* 下载卡片 */
     .download-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 16px; }
     .download-card {
-        background: var(--bg-primary, var(--color-v-f8fafc));
-        border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+        background: var(--bg-primary, var(--color-v-fcfaf6));
+        border: 1px solid var(--border-color, var(--color-v-e9e7e3));
         border-radius: 10px; padding: 16px;
         display: flex; flex-direction: column; align-items: center; gap: 8px;
         text-decoration: none; color: var(--text-primary, var(--color-bg-secondary));
         transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s, opacity .2s, transform .2s; cursor: pointer;
     }
-    .download-card:hover { border-color: var(--accent-steel, var(--color-v-1a3a5c)); transform: translateY(-2px); }
+    .download-card:hover { border-color: var(--accent-steel, var(--color-v-3c3834)); transform: translateY(-2px); }
     .download-card .icon { font-size: 28px; }
     .download-card .name { font-size: 14px; font-weight: 600; }
     .download-card .desc { font-size: 11px; color: var(--text-muted, var(--color-text-muted)); text-align: center; }
@@ -381,9 +381,9 @@
                         <span class="toggle-slider"></span>
                     </label>
                     <input type="number" id="failMaxWarnings" min="0" max="100" value="{{ config.get('fail_max_warnings', 0) }}"
-                           style="width:60px;padding:4px 8px;border:1px solid var(--color-v-dddddd);border-radius:6px;font-size:13px;text-align:center;"
+                           style="width:60px;padding:4px 8px;border:1px solid var(--color-v-dfddd9);border-radius:6px;font-size:13px;text-align:center;"
                            placeholder="0">
-                    <span style="font-size:12px;color:var(--color-v-57606a);">个</span>
+                    <span style="font-size:12px;color:var(--color-v-625f5b);">个</span>
                 </div>
             </div>
         </div>
@@ -434,13 +434,13 @@
             </li>
             <li>
                 <strong>添加 Secrets</strong><br>
-                在 GitHub 仓库中进入 <code style="background:var(--bg-primary, var(--color-v-f1f5f9));padding:2px 6px;border-radius:4px;color:var(--text-primary, var(--color-bg-secondary));">Settings → Secrets and variables → Actions</code>，点击 <strong>New repository secret</strong>，添加：
+                在 GitHub 仓库中进入 <code style="background:var(--bg-primary, var(--color-v-f6f4f0));padding:2px 6px;border-radius:4px;color:var(--text-primary, var(--color-bg-secondary));">Settings → Secrets and variables → Actions</code>，点击 <strong>New repository secret</strong>，添加：
                 <div class="code-block"><button class="copy-btn" onclick="copyCode(this)">复制</button>Name: XINPECT_API_KEY
 Value: 你的煋鉴 API Key</div>
             </li>
             <li>
                 <strong>创建 Workflow 文件</strong><br>
-                在仓库中创建 <code style="background:var(--bg-primary, var(--color-v-f1f5f9));padding:2px 6px;border-radius:4px;color:var(--text-primary, var(--color-bg-secondary));">.github/workflows/xinpect.yml</code>，复制以下内容：
+                在仓库中创建 <code style="background:var(--bg-primary, var(--color-v-f6f4f0));padding:2px 6px;border-radius:4px;color:var(--text-primary, var(--color-bg-secondary));">.github/workflows/xinpect.yml</code>，复制以下内容：
                 <div class="code-block"><button class="copy-btn" onclick="copyCode(this)">复制</button>name: 煋鉴代码扫描
 
 on:
@@ -577,14 +577,14 @@ jobs:
             </li>
             <li>
                 <strong>添加 CI 变量</strong><br>
-                在 GitLab 项目中进入 <code style="background:var(--bg-primary, var(--color-v-f1f5f9));padding:2px 6px;border-radius:4px;color:var(--text-primary, var(--color-bg-secondary));">Settings → CI/CD → Variables</code>，添加：
+                在 GitLab 项目中进入 <code style="background:var(--bg-primary, var(--color-v-f6f4f0));padding:2px 6px;border-radius:4px;color:var(--text-primary, var(--color-bg-secondary));">Settings → CI/CD → Variables</code>，添加：
                 <div class="code-block"><button class="copy-btn" onclick="copyCode(this)">复制</button>XINPECT_API_KEY    = 你的煋鉴 API Key    (Masked: ✅, Protected: ❌)
 XINPECT_SCAN_MODE   = {{ config.get('default_scan_mode', 'quick') }}
 XINPECT_THRESHOLD   = {{ config.get('default_threshold', 60) }}</div>
             </li>
             <li>
                 <strong>配置 .gitlab-ci.yml</strong><br>
-                在项目根目录创建或编辑 <code style="background:var(--bg-primary, var(--color-v-f1f5f9));padding:2px 6px;border-radius:4px;color:var(--text-primary, var(--color-bg-secondary));">.gitlab-ci.yml</code>，添加：
+                在项目根目录创建或编辑 <code style="background:var(--bg-primary, var(--color-v-f6f4f0));padding:2px 6px;border-radius:4px;color:var(--text-primary, var(--color-bg-secondary));">.gitlab-ci.yml</code>，添加：
                 <div class="code-block"><button class="copy-btn" onclick="copyCode(this)">复制</button>xinpect-scan:
   stage: test
   image: python:3.11-slim
@@ -735,27 +735,27 @@ stage('Code Quality') {
                 煋鉴提供 RESTful API，可以集成到任何自定义工作流：
                 <div style="margin-top:12px;">
                     <table style="width:100%;border-collapse:collapse;font-size:13px;">
-                        <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e2e8f0));">
+                        <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e9e7e3));">
                             <th style="text-align:left;padding:8px;color:var(--accent-steel);">接口</th>
                             <th style="text-align:left;padding:8px;color:var(--accent-steel);">方法</th>
                             <th style="text-align:left;padding:8px;color:var(--accent-steel);">说明</th>
                         </tr>
-                        <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e2e8f0));">
+                        <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e9e7e3));">
                             <td style="padding:8px;font-family:monospace;font-size:12px;">/api/ci/scan</td>
                             <td style="padding:8px;">POST</td>
                             <td style="padding:8px;">提交代码文件进行扫描</td>
                         </tr>
-                        <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e2e8f0));">
+                        <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e9e7e3));">
                             <td style="padding:8px;font-family:monospace;font-size:12px;">/api/scan/github</td>
                             <td style="padding:8px;">POST</td>
                             <td style="padding:8px;">通过 GitHub 仓库 URL 扫描</td>
                         </tr>
-                        <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e2e8f0));">
+                        <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e9e7e3));">
                             <td style="padding:8px;font-family:monospace;font-size:12px;">/api/ci/config</td>
                             <td style="padding:8px;">GET/POST</td>
                             <td style="padding:8px;">获取/更新 CI 配置</td>
                         </tr>
-                        <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e2e8f0));">
+                        <tr style="border-bottom:1px solid var(--border-color,var(--color-v-e9e7e3));">
                             <td style="padding:8px;font-family:monospace;font-size:12px;">/api/scan/{id}/share</td>
                             <td style="padding:8px;">POST</td>
                             <td style="padding:8px;">生成分享链接</td>

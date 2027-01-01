@@ -8,13 +8,13 @@
     display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap;
 }
 .trends-toolbar .period-btn {
-    padding: 6px 16px; border-radius: 8px; border: 1px solid var(--border-color, var(--color-v-e2e8f0));
-    background: var(--bg-card, var(--color-bg-primary)); color: var(--text-secondary, var(--color-v-475569));
+    padding: 6px 16px; border-radius: 8px; border: 1px solid var(--border-color, var(--color-v-e9e7e3));
+    background: var(--bg-card, var(--color-bg-primary)); color: var(--text-secondary, var(--color-v-57534f));
     cursor: pointer; font-size: 13px; transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s, opacity .2s, transform .2s;
 }
-.trends-toolbar .period-btn:hover { border-color: var(--color-v-1a3a5c); color: var(--color-v-1a3a5c); }
+.trends-toolbar .period-btn:hover { border-color: var(--color-v-3c3834); color: var(--color-v-3c3834); }
 .trends-toolbar .period-btn.active {
-    background: var(--color-v-1a3a5c); color: var(--color-text-inverse); border-color: var(--color-v-1a3a5c);
+    background: var(--color-v-3c3834); color: var(--color-text-inverse); border-color: var(--color-v-3c3834);
 }
 
 /* 摘要卡片 */
@@ -23,17 +23,17 @@
     gap: 14px; margin-bottom: 24px;
 }
 .summary-card {
-    background: var(--bg-card, var(--color-bg-primary)); border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+    background: var(--bg-card, var(--color-bg-primary)); border: 1px solid var(--border-color, var(--color-v-e9e7e3));
     border-radius: 12px; padding: 16px 18px;
 }
-.summary-card .label { font-size: 12px; color: var(--text-muted, var(--color-v-64748b)); margin-bottom: 6px; }
-.summary-card .value { font-size: 24px; font-weight: 700; color: var(--text-primary, var(--color-v-0f172a)); }
+.summary-card .label { font-size: 12px; color: var(--text-muted, var(--color-v-76726e)); margin-bottom: 6px; }
+.summary-card .value { font-size: 24px; font-weight: 700; color: var(--text-primary, var(--color-v-1b1713)); }
 .summary-card .trend-badge {
     display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; margin-top: 4px;
 }
-.trend-up { background: var(--color-v-f7f8c5eb3); color: var(--color-success); }
-.trend-down { background: var(--color-danger-tint); color: var(--color-danger); }
-.trend-stable { background: var(--color-v-f03678454); color: var(--color-text-muted); }
+.trend-up { background: var(--color-v-rgba-20c28f-15); color: var(--color-success-ink); }
+.trend-down { background: var(--color-danger-tint); color: var(--color-danger-ink); }
+.trend-stable { background: var(--color-v-rgba-a4a19d-15); color: var(--color-text-muted); }
 
 /* 图表区域 */
 .charts-grid {
@@ -41,12 +41,12 @@
 }
 @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
 .chart-card {
-    background: var(--bg-card, var(--color-bg-primary)); border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+    background: var(--bg-card, var(--color-bg-primary)); border: 1px solid var(--border-color, var(--color-v-e9e7e3));
     border-radius: 12px; padding: 20px; position: relative;
 }
 .chart-card.full-width { grid-column: 1 / -1; }
 .chart-card h3 {
-    font-size: 14px; font-weight: 600; color: var(--text-primary, var(--color-v-0f172a));
+    font-size: 14px; font-weight: 600; color: var(--text-primary, var(--color-v-1b1713));
     margin: 0 0 14px 0;
 }
 .chart-card canvas { width: 100% !important; }
@@ -54,13 +54,13 @@
 /* 加载态 */
 .trends-loading {
     display: flex; align-items: center; justify-content: center;
-    min-height: 300px; color: var(--text-muted, var(--color-v-64748b)); font-size: 14px;
+    min-height: 300px; color: var(--text-muted, var(--color-v-76726e)); font-size: 14px;
 }
 
 /* 空状态 */
 .trends-empty {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    min-height: 300px; color: var(--text-muted, var(--color-v-64748b));
+    min-height: 300px; color: var(--text-muted, var(--color-v-76726e));
 }
 .trends-empty .icon { font-size: 48px; margin-bottom: 12px; opacity: .5; }
 .trends-empty .text { font-size: 14px; }
@@ -69,7 +69,7 @@
 
 {% block dashboard_content %}
 <div class="trends-container">
-    <h2 style="font-size:18px; font-weight:700; color:var(--text-primary, var(--color-v-0f172a)); margin-bottom:6px;">📈 技术债趋势</h2>
+    <h2 style="font-size:18px; font-weight:700; color:var(--text-primary, var(--color-v-1b1713)); margin-bottom:6px;">📈 技术债趋势</h2>
     <p class="page-desc">追踪每次扫描的代码质量变化。得分走势反映整体趋势，问题分布帮你定位短板，引擎对比看哪个维度最严格。</p>
 
     <!-- 工具栏 -->
@@ -210,8 +210,8 @@
         `;
 
         // 公共 chart options
-        const textColor = '#475569';
-        const gridColor = 'rgba(226,232,240,0.8)';
+        const textColor = '#57534F';
+        const gridColor = 'rgba(233,231,227,0.8)';
         const commonOpts = {
             responsive: true,
             maintainAspectRatio: true,
@@ -232,12 +232,12 @@
                 datasets: [{
                     label: '得分',
                     data: dataPoints.map(dp => dp.score),
-                    borderColor: '#1A3A5C',
-                    backgroundColor: 'rgba(26,58,92,0.1)',
+                    borderColor: xpColor('--chart-1'),
+                    backgroundColor: xpColor('--color-brand-alpha-15'),
                     fill: true,
                     tension: 0.3,
                     pointRadius: 4,
-                    pointBackgroundColor: '#1A3A5C',
+                    pointBackgroundColor: xpColor('--chart-1'),
                     borderWidth: 2,
                 }]
             },
@@ -258,10 +258,10 @@
             data: {
                 labels: labels,
                 datasets: [
-                    { label: '致命', data: dataPoints.map(dp => dp.critical), backgroundColor: '#ef4444', stack: 'sev' },
-                    { label: '高危', data: dataPoints.map(dp => dp.high), backgroundColor: xpColor('--color-sev-high'), stack: 'sev' },
-                    { label: '中危', data: dataPoints.map(dp => dp.medium), backgroundColor: xpColor('--color-sev-medium'), stack: 'sev' },
-                    { label: '低危', data: dataPoints.map(dp => dp.low), backgroundColor: '#22c55e', stack: 'sev' },
+                    { label: '致命', data: dataPoints.map(dp => dp.critical), backgroundColor: xpColor('--chart-5'), stack: 'sev' },
+                    { label: '高危', data: dataPoints.map(dp => dp.high), backgroundColor: xpColor('--chart-4'), stack: 'sev' },
+                    { label: '中危', data: dataPoints.map(dp => dp.medium), backgroundColor: xpColor('--chart-6'), stack: 'sev' },
+                    { label: '低危', data: dataPoints.map(dp => dp.low), backgroundColor: xpColor('--chart-3'), stack: 'sev' },
                 ]
             },
             options: {
@@ -280,7 +280,7 @@
             Object.keys(dp.brain_scores || {}).forEach(bid => brainIds.add(bid));
         });
         const brainIdList = Array.from(brainIds).sort((a, b) => parseInt(a) - parseInt(b));
-        const brainColors = ['#1A3A5C', '#3b82f6', '#22c55e', xpColor('--color-sev-medium'), '#a855f7', '#ec4899', '#06b6d4', xpColor('--color-sev-high'), '#6366f1'];
+        const brainColors = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (i) { return xpColor('--chart-' + i); });
 
         const brainDatasets = brainIdList.map((bid, i) => ({
             label: 'B' + bid,

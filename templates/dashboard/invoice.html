@@ -21,7 +21,7 @@
             {% if available_orders %}
             <div style="border:1px solid var(--border-color);border-radius:8px;overflow:hidden;">
                 <!-- 全选 -->
-                <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--color-v-fbb2c70ba);border-bottom:1px solid var(--border-color);">
+                <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--color-v-rgba-2b2622-02);border-bottom:1px solid var(--border-color);">
                     <input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)" style="width:16px;height:16px;cursor:pointer;accent-color:var(--accent-steel);">
                     <label for="selectAll" style="font-size:13px;color:var(--text-muted);cursor:pointer;margin:0;">全选</label>
                     <span style="margin-left:auto;font-size:13px;color:var(--text-muted);">
@@ -81,7 +81,7 @@
         {% endif %}
         <span id="submitMsg" style="margin-left:12px;font-size:13px;"></span>
     </form>
-<div style="margin-top:16px;padding:12px 16px;background:var(--color-v-f3775015e);border:1px solid var(--color-v-f359526f7);border-radius:8px;font-size:13px;color:var(--text-muted);line-height:1.8;">
+<div style="margin-top:16px;padding:12px 16px;background:var(--color-v-rgba-f27934-05);border:1px solid var(--color-v-rgba-f27934-15);border-radius:8px;font-size:13px;color:var(--text-muted);line-height:1.8;">
     <strong style="color:var(--text-primary);">📋 开票说明</strong><br>
     · 提交申请后 <strong style="color:var(--accent-steel);">3个工作日</strong> 内为您开具电子发票<br>
     · 发票将发送至您填写的邮箱，请注意查收<br>
@@ -119,7 +119,7 @@
                     {% if inv.status == 'pending' %}
                     <span style="color:var(--accent-steel);font-weight:500;">⏳ 待处理</span>
                     {% elif inv.status == 'completed' %}
-                    <span style="color:var(--success);font-weight:500;">✅ 已开票</span>
+                    <span style="color: var(--color-success-ink);font-weight:500;">✅ 已开票</span>
                     {% elif inv.status == 'rejected' %}
                     <span style="color:var(--danger);font-weight:500;">❌ 已驳回</span>
                     {% else %}
@@ -140,7 +140,7 @@
 </div>
 
 <style>
-    .order-row:hover { background: var(--color-v-fa1b6c5d9); }
+    .order-row:hover { background: var(--color-v-rgba-b84b0c-04); }
 </style>
 
 <script>

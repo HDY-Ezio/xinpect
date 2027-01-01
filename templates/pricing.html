@@ -6,6 +6,15 @@
 {% block og_title %}价格方案 - 免费版无限用 月卡99起 | 煋鉴{% endblock %}
 
 {% block content %}
+<style>
+/* 6 张套餐卡：桌面三列两行，移动端单列（2027-01-01 UI 优化） */
+.recharge-plans.plans-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .recharge-plans.plans-3 { grid-template-columns: minmax(0, 1fr); } }
+/* 能力对照表比屏幕宽时只有表格横滑，页头不动 */
+.pricing-compare { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pricing-compare table { min-width: 640px; }
+</style>
+
 <section class="section" style="padding-top:64px;">
     <div class="container">
         <div class="section-header">
@@ -15,7 +24,7 @@
         </div>
 
         <!-- 30 秒看懂：先给结论和下一步，别让人翻半天才看到要花多少钱 -->
-        <div class="info-card" style="border:1px solid var(--color-cool-edge);border-radius:16px;padding:22px 24px;background:var(--bg-card);margin-bottom:24px;">
+        <div class="info-card" style="border:1px solid var(--color-warm-edge);border-radius:16px;padding:22px 24px;background:var(--bg-card);margin-bottom:24px;">
           <div class="sell-quick-grid">
             <div>
               <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">只是想先看看</div>
@@ -43,7 +52,7 @@
         </div>
 
         <!-- 4 档订阅会员 -->
-        <div class="recharge-plans" style="max-width:none;margin-bottom:24px;">
+        <div class="recharge-plans plans-3" style="max-width:none;margin-bottom:24px;">
             <!-- 免费版 -->
             <div class="recharge-plan" style="cursor:default;">
                 <div class="recharge-plan-name">免费版</div>
@@ -53,11 +62,11 @@
                 <div class="recharge-plan-period">永久免费</div>
                 <div class="recharge-plan-desc">基础检查免费<br>不扣积分</div>
                 <ul style="text-align:left;font-size:13px;color:var(--text-secondary);margin-bottom:20px;display:flex;flex-direction:column;gap:6px;">
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 基础代码检查</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 无限次使用 · 0 积分</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 常见问题提示</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 不限文件数</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 组件契组合规（基础版）</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 基础代码检查</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 无限次使用 · 0 积分</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 常见问题提示</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 不限文件数</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 组件契组合规（基础版）</li>
                     <li style="display:flex;gap:8px;color:var(--text-muted);text-decoration:line-through;"><span>✕</span> 更深入的检查</li>
                     <li style="display:flex;gap:8px;color:var(--text-muted);text-decoration:line-through;"><span>✕</span> 深度分析与验证</li>
                     <li style="display:flex;gap:8px;color:var(--text-muted);text-decoration:line-through;"><span>✕</span> 报告下载</li>
@@ -74,12 +83,12 @@
                 <div class="recharge-plan-period">/ 月 · 300 积分</div>
                 <div class="recharge-plan-desc">按实际代码量计费<br>灵活便捷</div>
                 <ul style="text-align:left;font-size:13px;color:var(--text-secondary);margin-bottom:20px;display:flex;flex-direction:column;gap:6px;">
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 全面深入的检查</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 300 积分 / 月</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 深度分析与验证</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 报告下载</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 批量检测</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 邮件支持</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 全面深入的检查</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 300 积分 / 月</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 深度分析与验证</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 报告下载</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 批量检测</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 邮件支持</li>
                 </ul>
                 <a href="{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}" class="btn btn-primary btn-block">开通</a>
             </div>
@@ -93,12 +102,12 @@
                 <div class="recharge-plan-period">/ 季 · 每月发放 300 积分</div>
                 <div class="recharge-plan-desc">按实际代码量计费<br>性价比之选</div>
                 <ul style="text-align:left;font-size:13px;color:var(--text-secondary);margin-bottom:20px;display:flex;flex-direction:column;gap:6px;">
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 全面深入的检查</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 每月发放 300 积分，3个月累计 900 积分</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 深度分析与验证</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 报告下载</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 批量检测</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 优先技术支持</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 全面深入的检查</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 每月发放 300 积分，3个月累计 900 积分</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 深度分析与验证</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 报告下载</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 批量检测</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 优先技术支持</li>
                 </ul>
                 <a href="{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}" class="btn btn-primary btn-block">开通</a>
             </div>
@@ -113,19 +122,19 @@
                 <div class="recharge-plan-period">/ 半年 · 每月发放 300 积分</div>
                 <div class="recharge-plan-desc">按实际代码量计费<br>团队首选</div>
                 <ul style="text-align:left;font-size:13px;color:var(--text-secondary);margin-bottom:20px;display:flex;flex-direction:column;gap:6px;">
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 全面深入的检查</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 每月发放 300 积分，6个月累计 1,800 积分</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 深度分析与验证</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 报告下载</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 批量检测</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 优先技术支持</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 全面深入的检查</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 每月发放 300 积分，6个月累计 1,800 积分</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 深度分析与验证</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 报告下载</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 批量检测</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 优先技术支持</li>
                 </ul>
                 <a href="{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}" class="btn btn-primary btn-block">开通</a>
             </div>
 
             <!-- 年卡 推荐 -->
-            <div class="recharge-plan selected" onclick="window.location.href='{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}'" style="border-color:var(--accent-steel);background:linear-gradient(180deg, var(--color-v-f77bc440b) 0%, var(--bg-card) 100%);">
-                <div style="position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--gradient-steel);color:white;padding:3px 14px;border-radius:100px;font-size:12px;font-weight:600;">最划算</div>
+            <div class="recharge-plan selected" onclick="window.location.href='{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}'" style="border-color:var(--accent-steel);background:linear-gradient(180deg, var(--color-v-rgba-3c3834-06) 0%, var(--bg-card) 100%);">
+                <div style="position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--gradient-steel);color: var(--color-text-inverse);padding:3px 14px;border-radius:100px;font-size:12px;font-weight:600;">最划算</div>
                 <div class="recharge-plan-name">年卡</div>
                 <div class="recharge-plan-price">
                     <span class="currency">¥</span>899
@@ -133,23 +142,17 @@
                 <div class="recharge-plan-period">/ 年 · 每月发放 300 积分</div>
                 <div class="recharge-plan-desc">按实际代码量计费<br>超值优惠</div>
                 <ul style="text-align:left;font-size:13px;color:var(--text-secondary);margin-bottom:20px;display:flex;flex-direction:column;gap:6px;">
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 全面深入的检查</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 每月发放 300 积分，12个月累计 3,600 积分</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 深度分析与验证</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 报告下载</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 批量检测</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> VIP 专属支持</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 全面深入的检查</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 每月发放 300 积分，12个月累计 3,600 积分</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 深度分析与验证</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 报告下载</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 批量检测</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> VIP 专属支持</li>
                 </ul>
                 <a href="{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}" class="btn btn-orange btn-block">立即开通</a>
             </div>
-        </div>
-
-        <div style="text-align:center;color:var(--text-muted);font-size:13px;margin-bottom:48px;">
-            所有档位都能享受全面深入的检查，仅积分量不同；积分按月刷新，刷新时间跟充值时间挂钩
-        </div>
-
-            <div class="recharge-plan" onclick="window.location.href='{{ url_for('dashboard_page', page='team') if session.get('user_id') else url_for('register') }}'" style="border-color:var(--accent-steel);">
-                <div style="position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--gradient-steel);color:white;padding:3px 14px;border-radius:100px;font-size:12px;font-weight:600;">团队版</div>
+                    <div class="recharge-plan" onclick="window.location.href='{{ url_for('dashboard_page', page='team') if session.get('user_id') else url_for('register') }}'" style="border-color:var(--accent-steel);">
+                <div style="position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--gradient-steel);color: var(--color-text-inverse);padding:3px 14px;border-radius:100px;font-size:12px;font-weight:600;">团队版</div>
                 <div class="recharge-plan-name">团队版</div>
                 <div class="recharge-plan-price">
                     <span class="currency">¥</span>1,499
@@ -157,15 +160,21 @@
                 <div class="recharge-plan-period">/ 月 · 3000 共享积分池</div>
                 <div class="recharge-plan-desc">团队共享积分池<br>成员人数不限</div>
                 <ul style="text-align:left;font-size:13px;color:var(--text-secondary);margin-bottom:20px;display:flex;flex-direction:column;gap:6px;">
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 团队共享积分池（3000 积分/月）</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 成员人数不限，按积分消耗计费</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 团队协作与成员管理</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 共享扫描结果与治理报告</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 深度分析与验证</li>
-                    <li style="display:flex;gap:8px;"><span style="color:var(--success);">✓</span> 优先技术支持</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 团队共享积分池（3000 积分/月）</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 成员人数不限，按积分消耗计费</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 团队协作与成员管理</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 共享扫描结果与治理报告</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 深度分析与验证</li>
+                    <li style="display:flex;gap:8px;"><span style="color: var(--color-success-ink);">✓</span> 优先技术支持</li>
                 </ul>
                 <a href="{{ url_for('dashboard_page', page='team') if session.get('user_id') else url_for('register') }}" class="btn btn-orange btn-block">创建团队</a>
             </div>
+        </div>
+        <div style="text-align:center;color:var(--text-muted);font-size:13px;margin-bottom:48px;">
+            所有档位都能享受全面深入的检查，仅积分量不同；积分按月刷新，刷新时间跟充值时间挂钩
+        </div>
+
+
 
 
         <!-- 次要信息默认收起：首屏只留结论和主档位，数据一条没删 -->
@@ -215,7 +224,7 @@
                     <a href="{{ url_for('dashboard_page', page='recharge') if session.get('user_id') else url_for('register') }}" class="btn btn-secondary btn-block" style="font-size:13px;">购买</a>
                 </div>
 
-                <div class="credit-pack-card" style="border-color:var(--color-v-fcad925df);">
+                <div class="credit-pack-card" style="border-color:var(--color-v-rgba-3c3834-50);">
                     <div class="credit-pack-badge">最划算 · 省¥289</div>
                     <div class="credit-pack-name">企业包</div>
                     <div class="credit-pack-amount">15,000<span class="unit"> 积分</span></div>
@@ -379,7 +388,7 @@
 
         <!-- 留资：看完价格还在犹豫、或者需求超出现成套餐的人，有地方说话。
              看价格的是意向最强的访客，此前这一屏只有「注册」一个出口，不注册就走了。 -->
-        <div id="lead-box" style="max-width:860px;margin:44px auto 0;border:1px solid var(--color-cool-edge);border-radius:16px;padding:28px 32px;background:var(--bg-card);">
+        <div id="lead-box" style="max-width:860px;margin:44px auto 0;border:1px solid var(--color-warm-edge);border-radius:16px;padding:28px 32px;background:var(--bg-card);">
           <h3 style="font-size:20px;font-weight:700;margin-bottom:8px;">价格不合适，或者要私有化部署？</h3>
           <p style="color:var(--text-secondary);font-size:14px;line-height:1.8;margin-bottom:18px;">
             说说你的实际情况：代码量、主要语言、预算区间、能不能上云。<br>
@@ -432,7 +441,7 @@
                     <div style="font-size:14px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">注册即送</div>
                     <div style="font-size:13px;color:var(--text-secondary);">双方各得 <b style="color:var(--accent-steel);font-size:16px;">30</b> 积分</div>
                 </div>
-                <div style="background:var(--bg-card);border:1px solid var(--color-v-f6c3fa215);border-radius:12px;padding:18px 16px;box-shadow:var(--shadow-card);">
+                <div style="background:var(--bg-card);border:1px solid var(--color-v-rgba-3c3834-25);border-radius:12px;padding:18px 16px;box-shadow:var(--shadow-card);">
                     <div style="font-size:13px;font-weight:700;margin-bottom:4px;">返利</div>
                     <div style="font-size:14px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">首充返利</div>
                     <div style="font-size:13px;color:var(--text-secondary);">套餐积分 <b style="color:var(--accent-steel);font-size:16px;">1/3</b> 双方各得</div>
@@ -440,13 +449,13 @@
             </div>
 
             <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:20px;">
-                <span style="background:var(--color-v-f77bc440b);border:1px solid var(--color-metal-gold);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);">月卡 → 各 <b style="color:var(--accent-steel);">100</b></span>
-                <span style="background:var(--color-v-f77bc440b);border:1px solid var(--color-metal-gold);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);">季卡 → 各 <b style="color:var(--accent-steel);">300</b></span>
-                <span style="background:var(--color-v-f77bc440b);border:1px solid var(--color-metal-gold);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);">半年卡 → 各 <b style="color:var(--accent-steel);">600</b></span>
-                <span style="background:var(--color-v-f77bc440b);border:1px solid var(--color-metal-gold);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);">年卡 → 各 <b style="color:var(--accent-steel);">1200</b></span>
+                <span style="background:var(--color-v-rgba-3c3834-06);border:1px solid var(--color-metal-gold);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);">月卡 → 各 <b style="color:var(--accent-steel);">100</b></span>
+                <span style="background:var(--color-v-rgba-3c3834-06);border:1px solid var(--color-metal-gold);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);">季卡 → 各 <b style="color:var(--accent-steel);">300</b></span>
+                <span style="background:var(--color-v-rgba-3c3834-06);border:1px solid var(--color-metal-gold);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);">半年卡 → 各 <b style="color:var(--accent-steel);">600</b></span>
+                <span style="background:var(--color-v-rgba-3c3834-06);border:1px solid var(--color-metal-gold);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);">年卡 → 各 <b style="color:var(--accent-steel);">1200</b></span>
             </div>
 
-            <a href="{{ url_for('register') }}" style="display:inline-block;background:var(--gradient-steel);color:white;padding:10px 28px;border-radius:8px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px var(--color-metal-gold-alpha-08);transition:transform 0.2s ease, box-shadow 0.2s ease;" onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 6px 16px rgba(26,58,92,0.4)'" onmouseout="this.style.transform='';this.style.boxShadow='0 4px 12px rgba(26,58,92,0.3)'">
+            <a href="{{ url_for('register') }}" style="display:inline-block;background:var(--gradient-steel);color: var(--color-text-inverse);padding:10px 28px;border-radius:8px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px var(--color-metal-gold-alpha-08);transition:transform 0.2s ease, box-shadow 0.2s ease;" onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 6px 16px rgba(60,56,52,0.4)'" onmouseout="this.style.transform='';this.style.boxShadow='0 4px 12px rgba(60,56,52,0.3)'">
                 立即参与推荐
             </a>
         </div>
@@ -488,18 +497,18 @@ function submitLead() {
         })
     }).then(function (r) { return r.json(); }).then(function (d) {
         if (d.status === 'ok') {
-            msg.style.color = 'var(--success, #27ae60)';
+            msg.style.color = 'var(--success, #1CAD7F)';
             msg.textContent = d.message || '收到了，我们会尽快联系你';
             btn.textContent = '已提交';
             document.getElementById('lead-need').value = '';
         } else {
-            msg.style.color = 'var(--danger, #e74c3c)';
+            msg.style.color = 'var(--danger, #E15247)';
             msg.textContent = d.error || '提交失败，稍后再试';
             btn.disabled = false;
             btn.textContent = '让懂的人联系我';
         }
     }).catch(function () {
-        msg.style.color = 'var(--danger, #e74c3c)';
+        msg.style.color = 'var(--danger, #E15247)';
         msg.textContent = '网络错误，稍后再试，或邮件 hdyabcd@163.com';
         btn.disabled = false;
         btn.textContent = '让懂的人联系我';

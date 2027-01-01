@@ -4,8 +4,8 @@
 {% block extra_css %}
 <style>
 .repo-hero {
-    background: linear-gradient(135deg, var(--color-v-1a1040) 0%, var(--color-v-f1f5f9) 100%);
-    border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+    background: linear-gradient(135deg, var(--color-v-1c1814) 0%, var(--color-v-f6f4f0) 100%);
+    border: 1px solid var(--border-color, var(--color-v-e9e7e3));
     border-radius: 16px;
     padding: 28px 32px;
     margin-bottom: 24px;
@@ -21,61 +21,61 @@
     border-radius: 50%;
 }
 .repo-hero h1 { font-size: 22px; font-weight: 800; margin-bottom: 6px; position: relative; }
-.repo-hero p { color: var(--text-muted, var(--color-v-64748b)); font-size: 14px; position: relative; }
+.repo-hero p { color: var(--text-muted, var(--color-v-76726e)); font-size: 14px; position: relative; }
 
 .gh-status-bar {
     display: flex; align-items: center; gap: 12px;
     background: var(--bg-card, var(--color-bg-primary)); border-radius: 12px;
     padding: 16px 20px; margin-bottom: 20px;
-    border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+    border: 1px solid var(--border-color, var(--color-v-e9e7e3));
 }
 .gh-status-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-.gh-status-dot.connected { background: var(--color-v-22c55e); box-shadow: 0 0 6px var(--color-steel-alpha-15); }
-.gh-status-dot.disconnected { background: var(--color-v-ef4444); }
+.gh-status-dot.connected { background: var(--color-v-20c28f); box-shadow: 0 0 6px var(--color-steel-alpha-15); }
+.gh-status-dot.disconnected { background: var(--color-v-e1544a); }
 
 .repo-card {
     background: var(--bg-card, var(--color-bg-primary));
-    border: 1px solid var(--border-color, var(--color-v-e2e8f0));
+    border: 1px solid var(--border-color, var(--color-v-e9e7e3));
     border-radius: 12px;
     padding: 16px 20px;
     margin-bottom: 12px;
     display: flex; align-items: center; justify-content: space-between;
     transition: border-color .2s;
 }
-.repo-card:hover { border-color: var(--color-v-1a3a5c); }
-.repo-card.enabled { border-left: 3px solid var(--color-v-22c55e); }
+.repo-card:hover { border-color: var(--color-v-3c3834); }
+.repo-card.enabled { border-left: 3px solid var(--color-v-20c28f); }
 
 .repo-info { flex: 1; min-width: 0; }
-.repo-name { font-weight: 600; font-size: 15px; color: var(--text-primary, var(--color-v-e0e0e0)); margin-bottom: 4px; }
-.repo-meta { font-size: 12px; color: var(--text-muted, var(--color-v-64748b)); display: flex; gap: 12px; flex-wrap: wrap; }
+.repo-name { font-weight: 600; font-size: 15px; color: var(--text-primary, var(--color-v-e2e0dc)); margin-bottom: 4px; }
+.repo-meta { font-size: 12px; color: var(--text-muted, var(--color-v-76726e)); display: flex; gap: 12px; flex-wrap: wrap; }
 .repo-meta span { display: flex; align-items: center; gap: 4px; }
 
 .repo-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
 
 .btn-gh { padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s, opacity .2s, transform .2s; }
-.btn-gh-connect { background: var(--color-v-24292e); color: var(--color-text-inverse); }
-.btn-gh-connect:hover { background: var(--color-v-3a3f47); }
-.btn-gh-enable { background: var(--color-v-22c55e20); color: var(--color-success); border: 1px solid var(--color-v-22c55e40); }
-.btn-gh-enable:hover { background: var(--color-v-22c55e30); }
-.btn-gh-disable { background: var(--color-v-ef444420); color: var(--color-danger); border: 1px solid var(--color-v-ef444440); }
-.btn-gh-disable:hover { background: var(--color-v-ef444430); }
+.btn-gh-connect { background: var(--color-v-2c2824); color: var(--color-text-inverse); }
+.btn-gh-connect:hover { background: var(--color-v-423e3a); }
+.btn-gh-enable { background: var(--color-v-20c28f20); color: var(--color-success-ink); border: 1px solid var(--color-v-20c28f40); }
+.btn-gh-enable:hover { background: var(--color-v-20c28f30); }
+.btn-gh-disable { background: var(--color-v-e1544a20); color: var(--color-danger-ink); border: 1px solid var(--color-v-e1544a40); }
+.btn-gh-disable:hover { background: var(--color-v-e1544a30); }
 
 .scan-badge {
     display: inline-flex; align-items: center; gap: 4px;
     padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;
-    background: var(--color-v-1a3a5c20); color: var(--color-v-1a3a5c);
+    background: var(--color-v-3c383420); color: var(--color-v-3c3834);
 }
 
 .loading-spinner {
     display: inline-block; width: 16px; height: 16px;
-    border: 2px solid var(--border-color); border-top-color: var(--color-v-1a3a5c);
+    border: 2px solid var(--border-color); border-top-color: var(--color-v-3c3834);
     border-radius: 50%; animation: spin .6s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .empty-state {
     text-align: center; padding: 48px 24px;
-    color: var(--text-muted, var(--color-v-64748b));
+    color: var(--text-muted, var(--color-v-76726e));
 }
 .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
 </style>
@@ -144,7 +144,7 @@ function loadEnabledRepos() {
             const el = document.getElementById('enabled-repos');
             if (!el) return;
             if (data.status !== 'ok' || !data.repos || data.repos.length === 0) {
-                el.innerHTML = '<div style="text-align:center;padding:24px;color:var(--text-muted);background:var(--bg-card,var(--color-bg-primary));border-radius:12px;border:1px dashed var(--border-color,var(--color-v-e2e8f0))"><div style="font-size:32px;margin-bottom:8px">📭</div>暂未启用任何仓库<br><span style="font-size:13px">在下方选择仓库开启自动扫描</span></div>';
+                el.innerHTML = '<div style="text-align:center;padding:24px;color:var(--text-muted);background:var(--bg-card,var(--color-bg-primary));border-radius:12px;border:1px dashed var(--border-color,var(--color-v-e9e7e3))"><div style="font-size:32px;margin-bottom:8px">📭</div>暂未启用任何仓库<br><span style="font-size:13px">在下方选择仓库开启自动扫描</span></div>';
                 return;
             }
             el.innerHTML = data.repos.map(r => `
@@ -191,13 +191,13 @@ function loadGitHubRepos() {
                 const enabledSet = new Set((enabled.repos || []).map(r => r.repo_full_name));
                 el.innerHTML = data.repos.map(r => {
                     const isEnabled = enabledSet.has(r.name);
-                    const langColor = {'JavaScript':xpColor('--color-metal-gold-bright'),'Python':'#3776ab','Java':xpColor('--color-metal-gold-solid'),'TypeScript':'#3178c6','Go':'#00add8','Vue':'#4fc08d','HTML':'#e34f26','CSS':'#1572b6'}[r.language] || '#888';
+                    const langColor = {'JavaScript':xpColor('--chart-4'),'Python':xpColor('--chart-1'),'Java':xpColor('--chart-7'),'TypeScript':xpColor('--chart-5'),'Go':xpColor('--chart-3'),'Vue':xpColor('--chart-6'),'HTML':xpColor('--chart-9'),'CSS':xpColor('--chart-8')}[r.language] || xpColor('--chart-8');
                     return `
                     <div class="repo-card">
                         <div class="repo-info">
                             <div class="repo-name">
                                 <a href="${r.url}" target="_blank" style="color:inherit;text-decoration:none">${r.name}</a>
-                                ${r.private ? '<span style="font-size:11px;background:var(--color-v-1a3a5c20);color:var(--color-v-1a3a5c);padding:1px 6px;border-radius:4px;margin-left:6px">Private</span>' : ''}
+                                ${r.private ? '<span style="font-size:11px;background:var(--color-v-3c383420);color:var(--color-v-3c3834);padding:1px 6px;border-radius:4px;margin-left:6px">Private</span>' : ''}
                             </div>
                             <div class="repo-meta">
                                 ${r.description ? '<span>' + r.description + '</span>' : ''}

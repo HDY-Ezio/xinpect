@@ -31,22 +31,22 @@
     /* 首页招牌用的是「深墨字 + 冷白纸」的印刷感，结构保持不动。
        色温与全站统一：面/边/次字一律指回 tokens.css，不再自带一套暖米色。
        2026-11-09 前这里的页面底与深底区是暖米色（红>绿>蓝），全站唯一偏暖的底，已归入冷调。 */
-    --ink:#0f1720;
-    --ink-soft:#39424e;
+    --ink:var(--color-v-1a1612);
+    --ink-soft:var(--color-v-44413d);
     --muted:var(--color-text-muted);
     --line:var(--color-border);
     --line-strong:var(--color-border-strong);
     --paper:var(--color-surface-page);
     --paper-deep:var(--color-surface-inset);
     --card:var(--color-surface-card);
-    --navy:#14294a;
-    --navy-deep:#0c1c34;
+    --navy:var(--color-v-2c2925);
+    --navy-deep:var(--color-v-1f1b17);
     /* 主按钮：钢蓝，白字对比度 6.38:1（2026-11-09 由旧暖棕改来，暖棕已停用） */
     --accent:var(--color-accent-steel);
     --accent-hover:var(--color-accent-steel-hover);
-    --accent-glow:rgba(62,92,138,.55);
+    --accent-glow:var(--color-v-rgba-9b3f0a-55);
     --accent-ink:var(--color-accent-steel-hover);
-    --night-soft:#101722;
+    --night-soft:var(--color-v-1a1612);
   }
   *{margin:0;padding:0;box-sizing:border-box}
   html{scroll-behavior:smooth;overflow-x:clip}
@@ -60,27 +60,27 @@
   .serif{font-family:var(--font-v-noto-serif-sc-f486ae)}
   .mono{font-family:var(--font-v-jetbrains-mono-97c959)}
 
-  .nav{position:sticky;top:0;z-index:50;background:var(--color-v-f03946679);backdrop-filter:saturate(1.2) blur(8px);border-bottom:1px solid var(--color-v-1a2a42)}
+  .nav{position:sticky;top:0;z-index:50;background:var(--color-v-rgba-1f1b17-97);backdrop-filter:saturate(1.2) blur(8px);border-bottom:1px solid var(--color-v-2d2925)}
   .nav-inner{display:flex;align-items:center;justify-content:space-between;height:64px}
   .brand{display:flex;align-items:center;gap:10px}
   .brand-logo{height:48px;width:auto;flex-shrink:0}
   .brand-name{font-family:var(--font-v-noto-serif-sc-0e618c);font-weight:600;font-size:19px;letter-spacing:.06em;line-height:1;color: var(--color-text-inverse)}
   .nav-menu{display:flex;gap:30px;align-items:center}
-  .nav-menu a{font-size:14px;color:var(--color-v-aebdce);transition:color .15s}
+  .nav-menu a{font-size:14px;color:var(--color-v-bebbb7);transition:color .15s}
   .nav-menu a:hover{color: var(--color-text-inverse)}
   .nav-cta{display:flex;align-items:center;gap:18px}
-  .link-login{font-size:14px;color:var(--color-v-aebdce)}
+  .link-login{font-size:14px;color:var(--color-v-bebbb7)}
   .link-login:hover{color: var(--color-text-inverse)}
-  .nav .btn-solid{background:var(--accent);border-color:var(--accent);color: var(--color-text-inverse)}
-  .nav .btn-solid:hover{background:var(--accent-hover)}
+  .nav .btn-solid{background:var(--color-cta);border-color:var(--color-cta);color: var(--color-cta-ink)}
+  .nav .btn-solid:hover{transform:translateY(-1px);box-shadow:0 6px 18px var(--color-cta-alpha-30)}
   .btn{display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:500;letter-spacing:.01em;padding:9px 20px;border-radius:6px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
-  .btn-solid{background:var(--navy);color: var(--color-text-inverse);border:1px solid var(--navy)}
-  .btn-solid:hover{background:var(--navy-deep)}
+  .btn-solid{background:var(--color-bg-secondary);color: var(--color-text-inverse);border:1px solid var(--color-bg-secondary)}
+  .btn-solid:hover{transform:translateY(-1px);box-shadow:0 6px 18px var(--color-blue-alpha-30)}
   .btn-ghost{border:1px solid var(--line-strong);color:var(--ink);background:transparent}
   .btn-ghost:hover{border-color:var(--ink)}
   .btn-lg{padding:13px 30px;font-size:15px;border-radius:7px}
   .btn-light{background:var(--color-bg-primary);color:var(--navy);border:1px solid var(--color-bg-primary)}
-  .btn-light:hover{background:var(--color-v-eef2f7);border-color:var(--color-v-eef2f7)}
+  .btn-light:hover{background:var(--color-v-f3f1ed);border-color:var(--color-v-f3f1ed)}
 
     /* ===== HERO：代码墙当夜景，文案压在上面 =====
        2026-11-23 改版。原来是「左文案 + 右笔记本」：16:10 的屏幕里跑假代码流光，
@@ -94,13 +94,13 @@
 
        codeflow / scanline 两个 class 名不能改：tests/verify_cool_palette.py 靠
        「codeflow + scanline 都存在」判断这一页是否自带首页招牌，改名会被换一套尺子量。 */
-  .hero{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 70% 30%, var(--color-v-141d2b) 0%, var(--color-v-0a0f18) 55%, var(--color-v-070b12) 100%);color:var(--color-v-e6ecf5);border-bottom:1px solid var(--color-v-1a2434)}
+  .hero{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 70% 30%, var(--color-v-201c18) 0%, var(--color-v-17130f) 55%, var(--color-v-17130f) 100%);color:var(--color-v-edebe7);border-bottom:1px solid var(--color-v-27231f)}
 
   /* 代码墙：装饰层，不承载任何信息 */
   .hero-code{
     position:absolute;inset:0;z-index:0;display:flex;
     font-family:var(--font-v-jetbrains-mono-97c959);
-    font-size:12px;line-height:2.05;color:var(--color-v-5b7ba6);
+    font-size:12px;line-height:2.05;color:var(--color-v-cc530d);
     overflow:hidden;opacity:.42;pointer-events:none;padding:28px 0;
   }
   .codeflow{position:relative;flex:1 1 auto;min-width:0;height:100%;overflow:hidden}
@@ -116,9 +116,9 @@
     0%{transform:translateY(0)}
     100%{transform:translateY(-50%)}
   }
-  .cfline{display:block;color:var(--color-v-5b7ba6)}
-  .cfline .k{color:var(--color-v-7aa2d6)}
-  .cfline .s{color:var(--color-v-8fa8c8)}
+  .cfline{display:block;color:var(--color-v-cc530d)}
+  .cfline .k{color:var(--color-v-f3803e)}
+  .cfline .s{color:var(--color-v-f48a4d)}
   .cfline .f{color:var(--color-info-on-dark)}
 
   /* 遮罩：左侧压到近乎全黑（文案区），右侧留一条缝让代码透出来。
@@ -135,7 +135,7 @@
   /* 扫描光带：整块 hero 缓慢扫一遍。只动合成层位移，不动 top，避免每帧重排。 */
   .scanline{
     position:absolute;left:0;right:0;top:0;height:100%;z-index:1;pointer-events:none;
-    background:linear-gradient(180deg, transparent 0%, var(--color-v-f61ddfec6) 50%, transparent 100%);
+    background:linear-gradient(180deg, transparent 0%, var(--color-v-rgba-f3803e-18) 50%, transparent 100%);
     background-size:100% 180px;background-repeat:no-repeat;
     transform:translateY(2%);
     animation:scan 11s ease-in-out infinite;
@@ -150,17 +150,17 @@
      上限 720px 是防止超宽屏把 hero 拉到一屏都放不下别的。 */
   .hero-inner{position:relative;z-index:2;display:flex;align-items:center;padding:104px 0 118px;min-height:min(74vh,720px)}
   .hero-left{max-width:620px}
-  .kicker{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--color-cool-beam);letter-spacing:.04em;margin-bottom:26px}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--color-warm-beam);letter-spacing:.04em;margin-bottom:26px}
   .kicker .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent-glow)}
-  .hero h1{text-wrap:balance;font-family:var(--font-v-noto-serif-sc-0e618c);font-size:54px;line-height:1.24;font-weight:600;letter-spacing:.01em;margin-bottom:26px;color:var(--color-v-f4f7fb)}
-  .hero h1 .thin{font-weight:500;color:var(--color-v-c8d2e0)}
-  .hero p.lede{font-size:17px;color:var(--color-v-aeb9c9);max-width:33em;margin-bottom:38px}
+  .hero h1{text-wrap:balance;font-family:var(--font-v-noto-serif-sc-0e618c);font-size:54px;line-height:1.24;font-weight:600;letter-spacing:.01em;margin-bottom:26px;color:var(--color-v-f9f7f3)}
+  .hero h1 .thin{font-weight:500;color:var(--color-v-d3d1cd)}
+  .hero p.lede{font-size:17px;color:var(--color-v-bab8b4);max-width:33em;margin-bottom:38px}
   .hero-actions{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-  .hero .btn-solid{background:var(--accent);border-color:var(--accent);color: var(--color-text-inverse)}
-  .hero .btn-solid:hover{background:var(--accent-hover)}
+  .hero .btn-solid{background:var(--color-cta);border-color:var(--color-cta);color: var(--color-cta-ink)}
+  .hero .btn-solid:hover{transform:translateY(-1px);box-shadow:0 6px 18px var(--color-cta-alpha-30)}
   /* 幽灵按钮原来是全透明，代码墙会从按钮里透出来显得脏，给它垫一层半透明深底 */
-  .hero .btn-ghost{border-color:var(--color-v-3a4a60);color:var(--color-v-dce5f0);background:var(--hero-btn-veil)}
-  .hero .btn-ghost:hover{border-color:var(--color-v-aeb9c9);color: var(--color-text-inverse)}
+  .hero .btn-ghost{border-color:var(--color-v-4c4844);color:var(--color-v-e6e4e0);background:var(--hero-btn-veil)}
+  .hero .btn-ghost:hover{border-color:var(--color-v-bab8b4);color: var(--color-text-inverse)}
   .hero-note{font-size:13px;color:var(--color-dark-faint);margin-top:22px}  /* 深底上 5.55:1，原 4.04 */
 
   /* ===== 数据条 ===== */
@@ -205,15 +205,15 @@
   .cta{background:var(--navy);color: var(--color-text-inverse)}
   .cta-inner{padding:80px 0;text-align:left}
   .cta h2{font-family:var(--font-v-noto-serif-sc-0e618c);font-size:34px;font-weight:600;margin-bottom:16px}
-  .cta p{font-size:16px;color:var(--color-v-f73a06625);margin-bottom:36px;max-width:36em}
+  .cta p{font-size:16px;color:var(--color-v-rgba-fffdf9-70);margin-bottom:36px;max-width:36em}
 
-  .footer{background:var(--navy-deep);color:var(--color-v-f73a06625);font-size:14px}
+  .footer{background:var(--navy-deep);color:var(--color-v-rgba-fffdf9-70);font-size:14px}
   .footer-inner{padding:56px 0 32px;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:48px}
-  .footer-brand p{font-size:13px;color:var(--color-v-f760a9c2b);margin-top:14px;max-width:26em;line-height:1.8}
-  .footer h3{font-size:12px;color:var(--color-v-fc22384a1);letter-spacing:.08em;margin-bottom:16px;font-weight:500}
-  .footer a{display:block;color:var(--color-v-f73a06625);margin-bottom:10px;font-size:13px;transition:color .15s}
+  .footer-brand p{font-size:13px;color:var(--color-v-rgba-fffdf9-65);margin-top:14px;max-width:26em;line-height:1.8}
+  .footer h3{font-size:12px;color:var(--color-v-rgba-fffdf9-65);letter-spacing:.08em;margin-bottom:16px;font-weight:500}
+  .footer a{display:block;color:var(--color-v-rgba-fffdf9-70);margin-bottom:10px;font-size:13px;transition:color .15s}
   .footer a:hover{color: var(--color-text-inverse)}
-  .footer-bottom{border-top:1px solid var(--color-v-f895780ff);padding:20px 0;font-size:12px;color:var(--color-v-fc22384a1);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  .footer-bottom{border-top:1px solid var(--color-v-rgba-fffdf9-12);padding:20px 0;font-size:12px;color:var(--color-v-rgba-fffdf9-65);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
 
   @media(max-width:900px){
     /* 手机上代码墙只会变成噪点。第一版只降 opacity，横向遮罩在 390 宽下
@@ -323,13 +323,13 @@
     <!-- 版本更新补偿公告条（仅老用户可见） -->
     {% set comp = compensation_banner(session.get('user_id')) %}
     {% if comp == 'eligible' %}
-    <div id="compensation-banner" style="background:var(--color-accent-blue);border-left:4px solid var(--color-danger-on-dark);color: var(--color-text-inverse);text-align:center;padding:12px 48px 12px 16px;font-size:15px;position:relative;box-shadow:0 2px 8px var(--color-v-fa6f87266);">
+    <div id="compensation-banner" style="background:var(--color-accent-blue);border-left:4px solid var(--color-danger-on-dark);color: var(--color-text-inverse);text-align:center;padding:12px 48px 12px 16px;font-size:15px;position:relative;box-shadow:0 2px 8px var(--color-v-rgba-2b2622-12);">
         <span style="font-weight:700;">v7.0 版本更新补偿</span>
         <span style="margin-left:10px;opacity:.96;">为补偿 v7.0 更新期间服务受影响，<strong>10 月 30 日前注册的老用户</strong>可领取 <strong style="font-size:17px;">50 积分</strong></span>
         <button id="claim-compensation-btn" onclick="claimCompensation()" style="margin-left:12px;background:var(--color-bg-primary);color:var(--color-bg-secondary);border:none;border-radius:20px;padding:6px 18px;font-weight:700;font-size:14px;cursor:pointer;vertical-align:middle;">立即领取</button>
     </div>
     {% elif comp == 'claimed' %}
-    <div id="compensation-banner" style="background:var(--color-success);color: var(--color-text-inverse);text-align:center;padding:10px 48px 10px 16px;font-size:14px;position:relative;">
+    <div id="compensation-banner" style="background:var(--color-success);color: var(--color-cta-ink);text-align:center;padding:10px 48px 10px 16px;font-size:14px;position:relative;">
         <span>✅ 您已领取 v7.0 版本更新补偿（50 积分）</span>
     </div>
     {% endif %}
@@ -395,8 +395,6 @@
     </div>
   </div>
 </section>
-
-<section class="stats"></section>
 
 <section class="stats">
   <div class="wrap stats-inner">

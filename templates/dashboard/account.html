@@ -28,7 +28,7 @@
                 <span class="info-value">
                     <span style="font-family:monospace;font-weight:700;letter-spacing:1px;color:var(--color-accent-steel);">{{ referral_code or '-' }}</span>
                     {% if referral_code %}
-                    <button onclick="copyReferralLink()" style="margin-left:8px;padding:2px 8px;font-size:12px;border:1px solid var(--color-v-e5e7eb);background:transparent;border-radius:6px;cursor:pointer;color:var(--color-v-6b7280);">复制链接</button>
+                    <button onclick="copyReferralLink()" style="margin-left:8px;padding:2px 8px;font-size:12px;border:1px solid var(--color-v-e9e7e3);background:transparent;border-radius:6px;cursor:pointer;color:var(--color-v-74716d);">复制链接</button>
                     {% endif %}
                 </span>
             </div>
@@ -71,7 +71,7 @@
         <div class="info-list">
             <div class="info-item">
                 <span class="info-label">今日剩余</span>
-                <span class="info-value" style="font-size:20px;font-weight:700;color:var(--success);">无限次</span>
+                <span class="info-value" style="font-size:20px;font-weight:700;color: var(--color-success-ink);">无限次</span>
             </div>
             <div class="info-item">
                 <span class="info-label">检测维度</span>
@@ -104,54 +104,54 @@
 </div>
 
 <!-- 修改密码弹窗 -->
-<div id="change-pwd-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--color-v-f70cab986);align-items:center;justify-content:center;">
-    <div style="background:var(--color-bg-primary);border-radius:16px;padding:32px;width:420px;max-width:90vw;box-shadow:0 20px 60px var(--color-v-f2bdb9741);">
+<div id="change-pwd-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--color-v-rgba-2b2622-45);align-items:center;justify-content:center;">
+    <div style="background:var(--color-bg-primary);border-radius:16px;padding:32px;width:420px;max-width:90vw;box-shadow:0 20px 60px var(--color-v-rgba-2b2622-20);">
         <div style="font-size:18px;font-weight:700;margin-bottom:20px;">修改密码</div>
-        <div id="pwd-error" style="display:none;background:var(--color-v-fef2f2);border:1px solid var(--color-v-fecaca);color: var(--color-danger);padding:10px 14px;border-radius:8px;margin-bottom:16px;font-size:13px;"></div>
+        <div id="pwd-error" style="display:none;background:var(--color-v-f7f4f0);border:1px solid var(--color-v-f1cfcc);color: var(--color-danger);padding:10px 14px;border-radius:8px;margin-bottom:16px;font-size:13px;"></div>
         <div style="margin-bottom:16px;">
             <label style="display:block;font-size:13px;font-weight:500;margin-bottom:6px;color:var(--text-muted);">当前密码</label>
-            <input id="pwd-current" type="password" style="width:100%;padding:10px 14px;border:1px solid var(--color-v-d1d5db);border-radius:8px;font-size:14px;box-sizing:border-box;" placeholder="输入当前密码">
+            <input id="pwd-current" type="password" style="width:100%;padding:10px 14px;border:1px solid var(--color-v-d7d4d0);border-radius:8px;font-size:14px;box-sizing:border-box;" placeholder="输入当前密码">
         </div>
         <div style="margin-bottom:16px;">
             <label style="display:block;font-size:13px;font-weight:500;margin-bottom:6px;color:var(--text-muted);">新密码</label>
-            <input id="pwd-new" type="password" style="width:100%;padding:10px 14px;border:1px solid var(--color-v-d1d5db);border-radius:8px;font-size:14px;box-sizing:border-box;" placeholder="至少 6 位字符">
+            <input id="pwd-new" type="password" style="width:100%;padding:10px 14px;border:1px solid var(--color-v-d7d4d0);border-radius:8px;font-size:14px;box-sizing:border-box;" placeholder="至少 6 位字符">
         </div>
         <div style="margin-bottom:24px;">
             <label style="display:block;font-size:13px;font-weight:500;margin-bottom:6px;color:var(--text-muted);">确认新密码</label>
-            <input id="pwd-confirm" type="password" style="width:100%;padding:10px 14px;border:1px solid var(--color-v-d1d5db);border-radius:8px;font-size:14px;box-sizing:border-box;" placeholder="再次输入新密码">
+            <input id="pwd-confirm" type="password" style="width:100%;padding:10px 14px;border:1px solid var(--color-v-d7d4d0);border-radius:8px;font-size:14px;box-sizing:border-box;" placeholder="再次输入新密码">
         </div>
         <div style="display:flex;gap:12px;justify-content:flex-end;">
-            <button onclick="closeChangePasswordModal()" style="padding:10px 24px;font-size:14px;background:var(--color-v-f3f4f6);color:var(--color-v-374151);border:none;border-radius:8px;cursor:pointer;font-weight:500;">取消</button>
+            <button onclick="closeChangePasswordModal()" style="padding:10px 24px;font-size:14px;background:var(--color-v-f6f4f0);color:var(--color-v-43403c);border:none;border-radius:8px;cursor:pointer;font-weight:500;">取消</button>
             <button onclick="submitChangePassword()" id="pwd-submit-btn" style="padding:10px 24px;font-size:14px;background:var(--accent-steel);color: var(--color-text-inverse);border:none;border-radius:8px;cursor:pointer;font-weight:600;">确认修改</button>
         </div>
     </div>
 </div>
 
 <!-- 推荐赚积分卡片 -->
-<div class="referral-card" id="referral" style="background:linear-gradient(135deg,var(--color-v-eff6ff),var(--color-v-dbeafe));border:1px solid var(--color-v-93c5fd);border-radius:16px;padding:24px;margin-bottom:24px;">
+<div class="referral-card" id="referral" style="background:linear-gradient(135deg,var(--color-v-f7f5f1),var(--color-v-eae8e4));border:1px solid var(--color-v-f7b189);border-radius:16px;padding:24px;margin-bottom:24px;">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;">
         <div>
-            <div style="font-size:18px;font-weight:700;color: var(--color-warning);margin-bottom:6px;">&#127873; 推荐好友，充值送积分</div>
-            <div style="font-size:13px;color: var(--color-warning);margin-bottom:12px;">分享你的专属推荐链接，好友首次充值你得积分奖励！</div>
+            <div style="font-size:18px;font-weight:700;color: var(--color-warning-ink);margin-bottom:6px;">&#127873; 推荐好友，充值送积分</div>
+            <div style="font-size:13px;color: var(--color-warning-ink);margin-bottom:12px;">分享你的专属推荐链接，好友首次充值你得积分奖励！</div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <div style="background:var(--color-bg-primary);border:1px solid var(--color-v-93c5fd);border-radius:8px;padding:8px 14px;font-family:monospace;font-weight:700;letter-spacing:2px;color: var(--color-warning);" id="referral-code-display">{{ referral_code }}</div>
+                <div style="background:var(--color-bg-primary);border:1px solid var(--color-v-f7b189);border-radius:8px;padding:8px 14px;font-family:monospace;font-weight:700;letter-spacing:2px;color: var(--color-warning-ink);" id="referral-code-display">{{ referral_code }}</div>
                 <button onclick="copyReferralCode()" style="padding:8px 14px;font-size:13px;background:var(--color-metal-gold-deep);color: var(--color-text-inverse);border:none;border-radius:8px;cursor:pointer;font-weight:600;">复制推荐码</button>
-                <button onclick="copyReferralLink()" style="padding:8px 14px;font-size:13px;background:var(--color-bg-primary);color: var(--color-warning);border:1px solid var(--color-metal-gold);border-radius:8px;cursor:pointer;font-weight:500;">复制链接</button>
-                <button onclick="copyReferralPitch()" style="padding:8px 14px;font-size:13px;background:var(--color-v-1e40af);color: var(--color-text-inverse);border:none;border-radius:8px;cursor:pointer;font-weight:600;">&#128231; 复制推荐语</button>
+                <button onclick="copyReferralLink()" style="padding:8px 14px;font-size:13px;background:var(--color-bg-primary);color: var(--color-warning-ink);border:1px solid var(--color-metal-gold);border-radius:8px;cursor:pointer;font-weight:500;">复制链接</button>
+                <button onclick="copyReferralPitch()" style="padding:8px 14px;font-size:13px;background:var(--color-v-803408);color: var(--color-text-inverse);border:none;border-radius:8px;cursor:pointer;font-weight:600;">&#128231; 复制推荐语</button>
             </div>
         </div>
         <div style="display:flex;gap:24px;text-align:center;">
             <div>
-                <div style="font-size:24px;font-weight:700;color: var(--color-warning);" id="referred-count">{{ referral_stats.referred_count }}</div>
-                <div style="font-size:12px;color: var(--color-warning);">已推荐好友</div>
+                <div style="font-size:24px;font-weight:700;color: var(--color-warning-ink);" id="referred-count">{{ referral_stats.referred_count }}</div>
+                <div style="font-size:12px;color: var(--color-warning-ink);">已推荐好友</div>
             </div>
             <div>
-                <div style="font-size:24px;font-weight:700;color: var(--color-warning);" id="total-reward">{{ referral_stats.total_reward_credits }}</div>
-                <div style="font-size:12px;color: var(--color-warning);">累计获得积分</div>
+                <div style="font-size:24px;font-weight:700;color: var(--color-warning-ink);" id="total-reward">{{ referral_stats.total_reward_credits }}</div>
+                <div style="font-size:12px;color: var(--color-warning-ink);">累计获得积分</div>
             </div>
         </div>
     </div>
-    <div style="margin-top:14px;padding-top:14px;border-top:1px dashed var(--color-v-93c5fd);font-size:12px;color: var(--color-warning);line-height:1.7;">
+    <div style="margin-top:14px;padding-top:14px;border-top:1px dashed var(--color-v-f7b189);font-size:12px;color: var(--color-warning-ink);line-height:1.7;">
         <strong>&#127873; 双向奖励规则：</strong><br>
         &nbsp;&nbsp;• 好友通过你的链接注册 → 好友得 <strong>50</strong> 积分<br>
         &nbsp;&nbsp;• 好友首次充值 → 你得积分（月卡100/季卡300/半年卡800/年卡2000）
@@ -202,11 +202,11 @@
     </div>
 
     <!-- 新生成的密钥展示区 -->
-    <div id="new-key-display" style="display:none;background:var(--color-v-f0fdf4);border:2px solid var(--color-v-22c55e);border-radius:12px;padding:16px;margin-bottom:16px;">
-        <div style="font-size:13px;font-weight:700;color: var(--color-success);margin-bottom:8px;">✅ 新密钥已生成，请立即复制保存（关闭后无法再查看）：</div>
+    <div id="new-key-display" style="display:none;background:var(--color-v-fcfaf6);border:2px solid var(--color-v-20c28f);border-radius:12px;padding:16px;margin-bottom:16px;">
+        <div style="font-size:13px;font-weight:700;color: var(--color-success-ink);margin-bottom:8px;">✅ 新密钥已生成，请立即复制保存（关闭后无法再查看）：</div>
         <div style="display:flex;align-items:center;gap:8px;">
-            <code id="new-key-value" style="flex:1;background:var(--color-bg-primary);border:1px solid var(--color-v-86efac);border-radius:6px;padding:10px 14px;font-family:monospace;font-size:14px;letter-spacing:1px;word-break:break-all;"></code>
-            <button onclick="copyNewKey()" style="padding:8px 16px;background:var(--color-v-22c55e);color: var(--color-text-inverse);border:none;border-radius:6px;cursor:pointer;font-weight:600;white-space:nowrap;">复制</button>
+            <code id="new-key-value" style="flex:1;background:var(--color-bg-primary);border:1px solid var(--color-v-abe6d3);border-radius:6px;padding:10px 14px;font-family:monospace;font-size:14px;letter-spacing:1px;word-break:break-all;"></code>
+            <button onclick="copyNewKey()" style="padding:8px 16px;background:var(--color-v-20c28f);color: var(--color-cta-ink);border:none;border-radius:6px;cursor:pointer;font-weight:600;white-space:nowrap;">复制</button>
         </div>
     </div>
 
@@ -220,7 +220,7 @@
                     <span style="margin-left:8px;font-size:12px;color:var(--text-muted);">({{ key.name }})</span>
                     <span style="margin-left:8px;font-size:11px;color:var(--text-muted);">{{ key.created_at[:16] if key.created_at else '' }}</span>
                 </div>
-                <button onclick="deleteApiKey({{ key.id }})" style="padding:4px 12px;font-size:12px;background:var(--color-v-fef2f2);color: var(--color-danger);border:1px solid var(--color-v-fecaca);border-radius:6px;cursor:pointer;">删除</button>
+                <button onclick="deleteApiKey({{ key.id }})" style="padding:4px 12px;font-size:12px;background:var(--color-v-f7f4f0);color: var(--color-danger);border:1px solid var(--color-v-f1cfcc);border-radius:6px;cursor:pointer;">删除</button>
             </div>
             {% endfor %}
         {% else %}
@@ -327,9 +327,9 @@ function fallbackCopy(text, msg) {
 
 function showToast(msg, type) {
     var toast = document.createElement('div');
-    var bg = type === 'success' ? xpColor('--color-success') : '#ef4444';
-    toast.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);background:' + bg + ';color:#fff;padding:10px 20px;border-radius:8px;' +
-        'font-size:14px;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.15);';
+    var bg = type === 'success' ? xpColor('--color-success') : '#E1544A';
+    toast.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);background:' + bg + ';color:#FFFDF9;padding:10px 20px;border-radius:8px;' +
+        'font-size:14px;z-index:9999;box-shadow:0 4px 12px rgba(43,38,34,.15);';
     toast.textContent = msg;
     document.body.appendChild(toast);
     setTimeout(function() { toast.style.opacity = '0'; toast.style.transition = 'opacity .3s'; }, 2000);

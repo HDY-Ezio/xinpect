@@ -9,8 +9,8 @@
 {% block extra_head %}
 <style>
 .whitepaper-hero {
-    background: linear-gradient(135deg, var(--color-bg-secondary) 0%, var(--color-v-2c4a7c) 100%);
-    color: white;
+    background: linear-gradient(135deg, var(--color-bg-secondary) 0%, var(--color-v-7e3308) 100%);
+    color: var(--color-text-inverse);
     padding: 60px 0 50px;
     text-align: center;
 }
@@ -18,7 +18,7 @@
     font-size: 2.2rem;
     font-weight: 700;
     margin-bottom: 12px;
-    color: white;
+    color: var(--color-text-inverse);
 }
 .whitepaper-hero .subtitle {
     font-size: 1.15rem;
@@ -27,14 +27,14 @@
 }
 .whitepaper-hero .version {
     font-size: 0.95rem;
-    color: var(--color-v-ff0252325);
+    color: var(--color-v-rgba-fffdf9-65);
     margin-bottom: 30px;
 }
 .wp-download-btn {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    background: white;
+    background: var(--color-bg-primary);
     color: var(--color-bg-secondary);
     padding: 14px 36px;
     border-radius: 10px;
@@ -42,12 +42,12 @@
     font-weight: 600;
     text-decoration: none;
     transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease, transform 0.25s ease;
-    box-shadow: 0 4px 15px var(--color-v-f391df974);
+    box-shadow: 0 4px 15px var(--color-v-rgba-2b2622-20);
 }
 .wp-download-btn:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 25px var(--color-v-f86967987);
-    background: var(--color-v-f0f4f8);
+    box-shadow: 0 6px 25px var(--color-v-rgba-2b2622-30);
+    background: var(--color-v-f5f3ef);
 }
 .wp-download-btn .icon {
     font-size: 1.3rem;
@@ -63,10 +63,10 @@
     color: var(--color-bg-secondary);
     margin: 30px 0 16px;
     padding-bottom: 8px;
-    border-bottom: 2px solid var(--color-v-e8e8e8);
+    border-bottom: 2px solid var(--color-v-eae8e4);
 }
 .whitepaper-content p {
-    color: var(--color-v-333333);
+    color: var(--color-v-36322e);
     line-height: 1.8;
     font-size: 1.05rem;
     margin-bottom: 16px;
@@ -91,7 +91,7 @@
     margin-bottom: 8px;
 }
 .wp-highlight-card p {
-    color: var(--color-v-555555);
+    color: var(--color-v-585551);
     font-size: 0.95rem;
     margin-bottom: 0;
     line-height: 1.6;
@@ -105,7 +105,7 @@
 .wp-stat {
     text-align: center;
     padding: 20px 10px;
-    background: var(--color-v-f0f4f8);
+    background: var(--color-v-f5f3ef);
     border-radius: 10px;
 }
 .wp-stat .number {
@@ -115,7 +115,7 @@
 }
 .wp-stat .label {
     font-size: 0.85rem;
-    color: var(--color-v-666666);
+    color: var(--color-v-696662);
     margin-top: 4px;
 }
 .wp-bottom-cta {
@@ -186,7 +186,7 @@
     <h2>在线阅读</h2>
     <p>您可以直接下载PDF版本离线阅读，或点击下方按钮在新窗口中打开：</p>
     <div style="text-align:center;margin:20px 0;">
-        <a href="/static/whitepaper.pdf" target="_blank" class="wp-download-btn" style="background:var(--color-bg-secondary);color:white;font-size:1rem;padding:12px 28px;">
+        <a href="/static/whitepaper.pdf" target="_blank" class="wp-download-btn" style="background:var(--color-bg-secondary);color: var(--color-text-inverse);font-size:1rem;padding:12px 28px;">
             &#128214; 在线查看白皮书
         </a>
     </div>

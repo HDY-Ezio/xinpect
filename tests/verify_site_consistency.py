@@ -87,6 +87,17 @@ def import_playwright():
         return None
 
 
+def is_cold(hexstr):
+    """2027-01-01 新红线：色相落在青蓝紫（180–300°）且有饱和度，判冷色。"""
+    try:
+        r, g, b = (int(hexstr[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    except ValueError:
+        return False
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    deg = h * 360
+    return 180 <= deg <= 300 and s >= 0.08
+
+
 def is_warm(hexstr):
     """从颜色本身算色相：红橙黄（0–70°）且饱和度够，判暖色。不是色值白名单。"""
     try:
@@ -252,7 +263,7 @@ def check_lang_number(root):
 
 
 def check_decor_warm(root):
-    """装饰色消费方：按颜色本身算冷暖，按语义区分「提醒」与「装饰」。"""
+    """装饰色消费方（2027-01-01 起禁冷色）：按颜色本身算冷暖，按语义区分「提醒」与「装饰」。"""
     errs = []
     pal = load_palette(root)
     if not pal:
@@ -268,25 +279,25 @@ def check_decor_warm(root):
             hx = resolve_color(m.group(1), pal)
             if not hx:
                 errs.append(f"S5 首页 .kicker 颜色解析不出色值: {m.group(1).strip()}")
-            elif is_warm(hx):
-                errs.append(f"S5 首页 .kicker 小字是暖色 #{hx}（装饰忌红橙土黄）")
+            elif is_cold(hx):
+                errs.append(f"S5 首页 .kicker 小字是冷色 #{hx}（装饰忌深蓝/藏青/银灰）")
     for rel in ("static/pages/product.html", "static/pages/about.html"):
         t = read(root, rel)
         if t is None:
             errs.append(f"S5 缺 {rel}")
             continue
-        if "🔥" in t:
-            errs.append(f"S5 {rel} 品牌位仍是火焰 emoji（暖色装饰）")
+        if "❄" in t or "💧" in t:
+            errs.append(f"S5 {rel} 品牌位仍是冷色 emoji（冷色装饰）")
         blk = re.search(r"\.page-header\s+\.brand-logo\s*\{([^}]*)\}", t)
         if not blk or "color:" not in blk.group(1):
-            errs.append(f"S5 {rel} 品牌方块没声明冷色")
+            errs.append(f"S5 {rel} 品牌方块没声明颜色")
         else:
             val = re.search(r"color:\s*([^;]+);", blk.group(1)).group(1)
             hx = resolve_color(val, pal)
             if not hx:
                 errs.append(f"S5 {rel} 品牌方块颜色解析不出色值: {val.strip()}")
-            elif is_warm(hx):
-                errs.append(f"S5 {rel} 品牌方块是暖色 #{hx}")
+            elif is_cold(hx):
+                errs.append(f"S5 {rel} 品牌方块是冷色 #{hx}")
     # 全站氛围层：所有直接写死的色值必须是冷色（提醒语义除外）
     fx = read(root, "static/css/cool-fx.css")
     if fx is None:
@@ -296,8 +307,8 @@ def check_decor_warm(root):
             if ":" not in line or REMINDER_WORDS.search(line):
                 continue
             for hx in list(WARM_VAR.finditer(line)) + list(WARM_HEX.finditer(line)):
-                if is_warm(hx.group(1)):
-                    errs.append(f"S5 cool-fx.css:{i} 装饰用了暖色 #{hx.group(1)}")
+                if is_cold(hx.group(1)):
+                    errs.append(f"S5 cool-fx.css:{i} 装饰用了冷色 #{hx.group(1)}")
     return errs
 
 
@@ -489,16 +500,16 @@ def self_test(root, base):
             re.sub(r"23(\s*)种主流编程语言", r"17\1种主流编程语言",
                    (d / "static/pages/product.html").read_text(encoding="utf-8"), count=1),
             encoding="utf-8"), "S4")
-    add("kicker 小字改回暖色（按声明行注入，不认当前色值）",
+    add("kicker 小字改回冷色（按声明行注入，不认当前色值）",
         lambda d: (d / "templates/index.html").write_text(re.sub(
             r"(\.kicker\{[^}]*color:\s*)[^;]+;",
-            r"\1#d9a877;",
+            r"\1#1a2a44;",
             (d / "templates/index.html").read_text(encoding="utf-8"), count=1),
             encoding="utf-8"), "S5")
-    add("品牌方块换回火苗",
+    add("品牌方块换回冷色 emoji",
         lambda d: (d / "static/pages/product.html").write_text(
             (d / "static/pages/product.html").read_text(encoding="utf-8").replace(
-                '<div class="brand-logo">◆</div>', '<div class="brand-logo">🔥</div>', 1),
+                '<div class="brand-logo">◆</div>', '<div class="brand-logo">❄️</div>', 1),
             encoding="utf-8"), "S5")
     add("数字条多塞一项",
         lambda d: (d / "templates/index.html").write_text(
